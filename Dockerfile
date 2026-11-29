@@ -1,4 +1,3 @@
-
 FROM mcr.microsoft.com/dotnet/sdk:8.0 AS build
 WORKDIR /src
 
@@ -17,7 +16,11 @@ WORKDIR /app
 COPY --from=build /app/publish .
 
 ENV ASPNETCORE_ENVIRONMENT=Production
+ENV ASPNETCORE_FORWARDEDHEADERS_ENABLED=true
+
+# The platform supplies PORT. Keep the image usable locally as well.
+ENV PORT=10000
 
 EXPOSE 10000
 
-CMD ["sh", "-c", "dotnet NoxServer.dll --urls http://0.0.0.0:${PORT:-10000}"]
+CMD ["sh", "-c", "exec dotnet NoxServer.dll --urls http://0.0.0.0:${PORT}"]

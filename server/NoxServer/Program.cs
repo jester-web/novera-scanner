@@ -8,6 +8,7 @@ using Microsoft.AspNetCore.Authentication;
 using Microsoft.AspNetCore.Authentication.Cookies;
 using Microsoft.AspNetCore.DataProtection;
 using Microsoft.Extensions.FileProviders;
+using Microsoft.AspNetCore.HttpOverrides;
 using NoxServer;
 
 var builder = WebApplication.CreateBuilder(args);
@@ -26,6 +27,17 @@ builder.Services.AddSingleton(opts);
 builder.Services.AddSingleton(db);
 builder.Services.AddDataProtection().PersistKeysToFileSystem(new DirectoryInfo(Path.Combine(dataDir, "keys")));
 builder.Services.AddRequestDecompression();
+// Docker deployments are normally behind a reverse proxy (Railway, Render,
+// nginx, etc.). Trust the forwarded host/scheme so generated download and
+// panel links point to the public URL instead of an internal container URL.
+builder.Services.Configure<ForwardedHeadersOptions>(o =>
+{
+    o.ForwardedHeaders = ForwardedHeaders.XForwardedFor |
+                         ForwardedHeaders.XForwardedProto |
+                         ForwardedHeaders.XForwardedHost;
+    o.KnownNetworks.Clear();
+    o.KnownProxies.Clear();
+});
 builder.WebHost.ConfigureKestrel(k => k.Limits.MaxRequestBodySize = 64 * 1024 * 1024);
 
 builder.Services.AddAuthentication(CookieAuthenticationDefaults.AuthenticationScheme).AddCookie(o =>
@@ -66,6 +78,7 @@ builder.Services.AddRateLimiter(o =>
 });
 
 var app = builder.Build();
+app.UseForwardedHeaders();
 Seed.Run(db, opts, dataDir, app.Logger);
 if (!File.Exists(template.Path))
     app.Logger.LogWarning("Scanner EXE bulunamadı: {Path} — önce build.ps1 çalıştır.", template.Path);
@@ -482,11 +495,24 @@ app.MapPost("/api/team/redeem", (CodeReq req, ClaimsPrincipal user) =>
 }).RequireAuthorization().RequireRateLimiting("login");
 
 // ---------- public ----------
-app.MapGet("/api/public/info", () =>
+app.MapGet("/api/public/info", (HttpContext ctx) =>
 {
     var plans = db.Rows("SELECT sessions,price,badge FROM plans WHERE active=1 ORDER BY sort, sessions");
     var discord = db.Scalar("SELECT value FROM settings WHERE key='discord_url'") as string;
-    return Results.Json(new { plans, discord_url = discord, panel_url = panelUrl });
+    // Prefer the explicitly configured panel URL. When it is omitted, use the
+    // forwarded public origin in production; keep the two-port localhost
+    // default for local development.
+    var configuredPanelHost = opts.PanelHosts.FirstOrDefault(h =>
+        !string.IsNullOrWhiteSpace(h) &&
+        !h.Equals("panel.noxscanner.com", StringComparison.OrdinalIgnoreCase));
+    var resolvedPanelUrl = !string.IsNullOrWhiteSpace(opts.PanelUrl)
+        ? opts.PanelUrl.TrimEnd('/')
+        : configuredPanelHost != null
+            ? $"{ctx.Request.Scheme}://{configuredPanelHost}"
+            : (ctx.Request.Host.Host is "localhost" or "127.0.0.1"
+                ? panelUrl
+                : $"{ctx.Request.Scheme}://{ctx.Request.Host}");
+    return Results.Json(new { plans, discord_url = discord, panel_url = resolvedPanelUrl });
 });
 
 app.MapPost("/api/download", (DownloadReq req, HttpContext ctx) =>
