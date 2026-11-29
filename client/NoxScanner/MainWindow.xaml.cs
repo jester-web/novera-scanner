@@ -453,14 +453,6 @@ namespace NoxScanner
             if (e.ButtonState == MouseButtonState.Pressed) { try { DragMove(); } catch { } }
         }
 
-        private void OnMinimize(object sender, RoutedEventArgs e) => WindowState = WindowState.Minimized;
-
-        private void OnClose(object sender, RoutedEventArgs e)
-        {
-            _cts.Cancel();
-            Close();
-        }
-
         protected override void OnClosed(EventArgs e)
         {
             base.OnClosed(e);
