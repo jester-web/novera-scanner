@@ -87,8 +87,8 @@ ${me.role === 'super' ? `<div class="sep"></div>${link('/panel/super.html', 'sup
           <button class="btn ghost sm" id="logout" title="Çıkış">${icon('out').replace('<svg', '<svg width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"')}</button>
         </div>
       </aside>`;
-    shellEl.querySelector('.side-foot b').textContent = me.username;
-    shellEl.querySelector('.profile-avatar').textContent = (me.username || '?').slice(0, 2).toUpperCase();
+    shellEl.querySelector('.side-foot b').textContent = me.display_name || me.username;
+    shellEl.querySelector('.profile-avatar').textContent = (me.display_name || me.username || '?').slice(0, 2).toUpperCase();
     body.insertBefore(shellEl, main);
     shellEl.appendChild(main);
     if (title) {

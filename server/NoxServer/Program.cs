@@ -176,9 +176,10 @@ UserCtx CtxById(long userId)
 object Me(UserCtx c)
 {
     var team = db.Row("SELECT server_name,credits,brand_name FROM users WHERE id=$id", new { id = c.TeamId })!;
+    var displayName = db.Scalar("SELECT COALESCE(NULLIF(discord_username,''),username) FROM users WHERE id=$id", new { id = c.Id }) as string ?? c.Username;
     return new
     {
-        id = c.Id, username = c.Username, role = c.IsSuper ? "super" : "admin", team_role = c.TeamRole, team_id = c.TeamId,
+        id = c.Id, username = c.Username, display_name = displayName, role = c.IsSuper ? "super" : "admin", team_role = c.TeamRole, team_id = c.TeamId,
         team_name = team["server_name"], credits = team["credits"], unlimited = c.Unlimited
     };
 }
