@@ -9,6 +9,7 @@
   };
 
   const b = await api('/api/team/branding');
+  let pick, pv;
   const state = {
     name: b.brand_name || '',
     color: b.brand_color || '#f4f4f5',
@@ -31,16 +32,16 @@
   designerTabs.after(extraPanel);
   const defaults={brandName:'',brandTag:'Scanner',warning:'Only download this tool from noxscanner.com — other sources cannot be trusted.',pinTitle:'Enter your PIN',pinDesc:'6 digits, from your server administrator',pinButton:'Start Scan',loadTitle:'Finalizing report…',scanTitle:'Analyzing your system',doneTitle:'Scan complete',doneDesc:'You may now close this window.'};
   Object.entries(defaults).forEach(([k,v])=>{state.texts[k]=state.texts[k]||v;const el=extraPanel.querySelector(`[data-tx="${k}"]`);if(el){el.value=state.texts[k];el.addEventListener('input',()=>{state.texts[k]=el.value;localStorage.setItem('nox_design_texts',JSON.stringify(state.texts));draw()})}});
-  const opacity=extraPanel.querySelector('#bgOpacity'),blur=extraPanel.querySelector('#bgBlur');opacity.value=state.bgOpacity*100;blur.value=state.bgBlur;const updateOptions=()=>{state.bgOpacity=opacity.value/100;state.bgBlur=+blur.value;localStorage.setItem('nox_bg_opacity',state.bgOpacity);localStorage.setItem('nox_bg_blur',state.bgBlur);extraPanel.querySelector('#bgOpacityOut').textContent=Math.round(state.bgOpacity*100)+'%';extraPanel.querySelector('#bgBlurOut').textContent=state.bgBlur+'px';draw()};opacity.oninput=updateOptions;blur.oninput=updateOptions;updateOptions();
+  const opacity=extraPanel.querySelector('#bgOpacity'),blur=extraPanel.querySelector('#bgBlur');opacity.value=state.bgOpacity*100;blur.value=state.bgBlur;const updateOptions=()=>{state.bgOpacity=opacity.value/100;state.bgBlur=+blur.value;localStorage.setItem('nox_bg_opacity',state.bgOpacity);localStorage.setItem('nox_bg_blur',state.bgBlur);extraPanel.querySelector('#bgOpacityOut').textContent=Math.round(state.bgOpacity*100)+'%';extraPanel.querySelector('#bgBlurOut').textContent=state.bgBlur+'px';if(pick&&pv)draw()};opacity.oninput=updateOptions;blur.oninput=updateOptions;updateOptions();
   designerTabs.addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;designerTabs.querySelectorAll('button').forEach(x=>x.classList.toggle('active',x===b));const tab=['palette','texts','brand','options'][[...designerTabs.children].indexOf(b)];palettePanel.hidden=tab!=='palette';extraPanel.querySelectorAll('[data-extra]').forEach(x=>x.hidden=x.dataset.extra!==tab)});
 
   const nameEl = document.getElementById('brandName');
   const hookEl = document.getElementById('webhook');
-  const pick = document.getElementById('colorPick');
+  pick = document.getElementById('colorPick');
   nameEl.value = state.name;
   hookEl.value = b.webhook_url || '';
 
-  const pv = document.getElementById('pv');
+  pv = document.getElementById('pv');
   function draw() {
     const base = T[state.lang];
     const t = { pin: state.texts.pinTitle || base.pin, sub: state.texts.pinDesc || base.sub, start: state.texts.pinButton || base.start, scan: state.texts.scanTitle || base.scan, stage: state.texts.loadTitle || base.stage, done: state.texts.doneTitle || base.done, close: state.texts.doneDesc || base.close, foot: state.texts.warning || base.foot };
