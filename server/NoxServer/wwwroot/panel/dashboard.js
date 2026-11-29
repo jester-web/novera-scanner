@@ -124,10 +124,6 @@ try {
     try {
       const r = await api('/api/pins', { body: { label: create.label.value } });
       document.getElementById('newPinValue').textContent = r.pin;
-      const link = `${location.origin}/d/${encodeURIComponent(r.pin)}`;
-      const linkEl = document.getElementById('newPinLink');
-      linkEl.href = link;
-      linkEl.textContent = link;
       document.getElementById('newPinExp').textContent = `Son indirme: ${fmt(r.expires_at)}`;
       document.getElementById('newPin').hidden = false;
       create.reset();
@@ -145,7 +141,7 @@ try {
   document.getElementById('copyPin').addEventListener('click', e => copy(document.getElementById('newPinValue').textContent, e.currentTarget, "PIN'i kopyala"));
   document.getElementById('copyMsg').addEventListener('click', e => {
     const pin = document.getElementById('newPinValue').textContent;
-    copy(`Screenshare için NOX Scanner'ı indirmek için bu linki aç: ${location.origin}/d/${pin} — inen dosyayı çalıştır ve Windows sorunca "Evet" de. Tarama 1-2 dakika sürer.`, e.currentTarget, 'Oyuncu mesajını kopyala');
+    copy(`${location.origin}/d/${pin}`, e.currentTarget, 'Bağlantıyı kopyala');
   });
 
   load();
