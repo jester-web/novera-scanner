@@ -1,7 +1,7 @@
 (async () => {
   const { esc, api, toast, say, contrastOn } = Nox;
   const me = await Nox.shell('custom', { title: 'Özelleştirme', subtitle: 'Tarama aracının görünüşü ve Discord bildirimi.' });
-  if (!(me.role === 'super' || me.team_role === 'owner')) { location.href = '/'; return; }
+  if (!(me.role === 'super' || me.team_role === 'owner' || me.team_role === 'staff')) { location.href = '/panel/'; return; }
 
   const T = {
     en: { pin: 'Enter your PIN', sub: '6 digits, from your server administrator', start: 'Start Scan', scan: 'Analyzing your system', stage: 'Scanning process memory traces…', done: 'Scan complete', close: 'You may now close this window.', foot: 'Only download this tool from noxscanner.com — other sources cannot be trusted.' },

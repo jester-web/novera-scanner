@@ -453,15 +453,15 @@ app.MapGet("/api/team/branding", (ClaimsPrincipal user) =>
 {
     var c = Ctx(user);
     var b = db.Row("SELECT server_name,brand_name,brand_color,brand_logo,scan_lang,webhook_url FROM users WHERE id=$t", new { t = c.TeamId })!;
-    if (!c.CanManage) b["webhook_url"] = null;
-    b["can_manage"] = c.CanManage;
+    if (!c.CanCustomize) b["webhook_url"] = null;
+    b["can_manage"] = c.CanCustomize;
     return Results.Json(b);
 }).RequireAuthorization();
 
 app.MapPost("/api/team/branding", (BrandingReq req, ClaimsPrincipal user) =>
 {
     var c = Ctx(user);
-    if (!c.CanManage) return Err(403, "Özelleştirmeyi yalnızca hesap sahibi değiştirebilir.");
+    if (!c.CanCustomize) return Err(403, "Bu hesabın özelleştirme yetkisi yok.");
     var name = (req.BrandName ?? "").Trim();
     if (name.Length > 40) return Err(400, "Görünen ad en fazla 40 karakter olabilir.");
     var color = string.IsNullOrWhiteSpace(req.BrandColor) ? null : req.BrandColor.Trim();
@@ -492,7 +492,7 @@ app.MapPost("/api/team/branding", (BrandingReq req, ClaimsPrincipal user) =>
 app.MapPost("/api/team/webhook-test", async (ClaimsPrincipal user) =>
 {
     var c = Ctx(user);
-    if (!c.CanManage) return Err(403, "Yetkin yok.");
+    if (!c.CanCustomize) return Err(403, "Bu hesabın özelleştirme yetkisi yok.");
     var hook = db.Scalar("SELECT webhook_url FROM users WHERE id=$t", new { t = c.TeamId }) as string;
     if (hook == null) return Err(400, "Önce webhook adresini kaydet.");
     using var res = await http.PostAsJsonAsync(hook, Embed("NOX bağlantı testi", "Tarama sonuçları bu kanala düşecek.", 0xF4F4F5, [], panelUrl));

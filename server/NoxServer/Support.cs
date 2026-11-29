@@ -28,6 +28,7 @@ public sealed record UserCtx(long Id, string Username, long TeamId, string TeamR
     public bool CanOperate => IsSuper || TeamRole is "owner" or "staff";
     public bool CanManage => IsSuper || TeamRole == "owner";
     public bool Unlimited => IsSuper || TeamRole == "staff";
+    public bool CanCustomize => IsSuper || TeamRole is "owner" or "staff";
 }
 
 public static class Passwords

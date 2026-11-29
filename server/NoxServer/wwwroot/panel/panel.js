@@ -59,6 +59,7 @@ const Nox = (() => {
   async function shell(active, { title, subtitle, actions } = {}) {
     me = await api('/api/auth/me');
     const manage = me.role === 'super' || me.team_role === 'owner';
+    const customize = manage || me.team_role === 'staff';
     const link = (href, key, label, show = true) => show
       ? `<a href="${href}" class="${active === key ? 'active' : ''}">${icon(key)}${label}</a>` : '';
     const credits = me.unlimited ? 'Sınırsız' : me.credits;
@@ -76,7 +77,7 @@ const Nox = (() => {
         </div>
         <nav class="side-nav">
           ${link('/panel/', 'scans', 'Taramalar')}
-          ${link('/panel/customize.html', 'custom', 'Özelleştirme', manage)}
+          ${link('/panel/customize.html', 'custom', 'Özelleştirme', customize)}
           ${link('/panel/team.html', 'team', 'Ekip', manage)}
           ${link('/panel/sessions.html', 'sessions', 'Oturumlar')}
           ${link('/panel/account.html', 'account', 'Hesap')}
