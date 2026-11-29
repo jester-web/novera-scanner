@@ -15,6 +15,9 @@ public sealed class NoxOptions
     // Optional deployment-managed recovery password. Set Nox__SuperAdminPassword
     // in the hosting dashboard when shell access is unavailable.
     public string SuperAdminPassword { get; set; } = "";
+    public string DiscordClientId { get; set; } = "";
+    public string DiscordClientSecret { get; set; } = "";
+    public string DiscordRedirectUri { get; set; } = "";
     /// <summary>Requests on this local port are served the admin panel (dev). In production use PanelHosts.</summary>
     public int PanelPort { get; set; } = 5081;
     public string[] PanelHosts { get; set; } = ["panel.noxscanner.com"];

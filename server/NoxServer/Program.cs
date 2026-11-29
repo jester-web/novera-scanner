@@ -282,6 +282,32 @@ app.MapPost("/api/auth/register", async (RegisterReq req, HttpContext ctx) =>
 
 app.MapPost("/api/auth/logout", async (HttpContext ctx) => { await ctx.SignOutAsync(); return Results.Ok(); });
 
+app.MapGet("/api/auth/discord", (HttpContext ctx) =>
+{
+    if (string.IsNullOrWhiteSpace(opts.DiscordClientId) || string.IsNullOrWhiteSpace(opts.DiscordClientSecret)) return Results.Redirect("/panel/login.html?discord=unconfigured");
+    var redirect = string.IsNullOrWhiteSpace(opts.DiscordRedirectUri) ? $"{ctx.Request.Scheme}://{ctx.Request.Host}/api/auth/discord/callback" : opts.DiscordRedirectUri;
+    var state = Keys.Token();
+    ctx.Response.Cookies.Append("nox_discord_state", state, new CookieOptions { HttpOnly = true, Secure = ctx.Request.IsHttps, SameSite = SameSiteMode.Lax, MaxAge = TimeSpan.FromMinutes(10) });
+    return Results.Redirect("https://discord.com/oauth2/authorize?client_id=" + Uri.EscapeDataString(opts.DiscordClientId) + "&response_type=code&redirect_uri=" + Uri.EscapeDataString(redirect) + "&scope=identify&state=" + Uri.EscapeDataString(state));
+});
+
+app.MapGet("/api/auth/discord/callback", async (HttpContext ctx) =>
+{
+    var state = ctx.Request.Query["state"].ToString(); var saved = ctx.Request.Cookies["nox_discord_state"]; var code = ctx.Request.Query["code"].ToString();
+    if (string.IsNullOrWhiteSpace(code) || string.IsNullOrWhiteSpace(state) || saved != state) return Results.Redirect("/panel/login.html?discord=cancelled");
+    var redirect = string.IsNullOrWhiteSpace(opts.DiscordRedirectUri) ? $"{ctx.Request.Scheme}://{ctx.Request.Host}/api/auth/discord/callback" : opts.DiscordRedirectUri;
+    using var tokenRes = await http.PostAsync("https://discord.com/api/oauth2/token", new FormUrlEncodedContent(new Dictionary<string,string> { ["client_id"] = opts.DiscordClientId, ["client_secret"] = opts.DiscordClientSecret, ["grant_type"] = "authorization_code", ["code"] = code, ["redirect_uri"] = redirect }));
+    if (!tokenRes.IsSuccessStatusCode) return Results.Redirect("/panel/login.html?discord=failed");
+    var token = JsonNode.Parse(await tokenRes.Content.ReadAsStringAsync())?["access_token"]?.ToString(); if (string.IsNullOrWhiteSpace(token)) return Results.Redirect("/panel/login.html?discord=failed");
+    using var userReq = new HttpRequestMessage(HttpMethod.Get, "https://discord.com/api/users/@me"); userReq.Headers.Authorization = new System.Net.Http.Headers.AuthenticationHeaderValue("Bearer", token);
+    using var userRes = await http.SendAsync(userReq); if (!userRes.IsSuccessStatusCode) return Results.Redirect("/panel/login.html?discord=failed");
+    var du = JsonNode.Parse(await userRes.Content.ReadAsStringAsync()); var discordId = du?["id"]?.ToString(); var discordName = du?["username"]?.ToString() ?? "Discord user";
+    if (string.IsNullOrWhiteSpace(discordId)) return Results.Redirect("/panel/login.html?discord=failed");
+    var row = db.Row("SELECT * FROM users WHERE discord_id=$d", new { d = discordId });
+    if (row == null) { var username = "discord_" + discordId; var id = db.Insert("INSERT INTO users(username,pass_hash,role,team_role,server_name,discord_id,discord_username,created_at) VALUES($u,$h,'admin','owner',$s,$d,$dn,$t)", new { u = username, h = Passwords.Hash(Keys.Password()), s = discordName + " Server", d = discordId, dn = discordName, t = Db.Now() }); row = db.Row("SELECT * FROM users WHERE id=$id", new { id }); }
+    await SignIn(ctx, row!); return Results.Redirect("/panel/");
+});
+
 app.MapGet("/api/auth/me", (ClaimsPrincipal user) => Results.Json(Me(Ctx(user)))).RequireAuthorization();
 
 app.MapPost("/api/auth/password", (PasswordReq req, ClaimsPrincipal user) =>

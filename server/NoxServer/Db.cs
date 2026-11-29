@@ -191,6 +191,8 @@ public sealed class Db
         EnsureColumn(c, "users", "scan_lang", "TEXT");
         EnsureColumn(c, "users", "webhook_url", "TEXT");
         EnsureColumn(c, "users", "vt_api_key", "TEXT");
+        EnsureColumn(c, "users", "discord_id", "TEXT");
+        EnsureColumn(c, "users", "discord_username", "TEXT");
         EnsureColumn(c, "users", "brand_tag", "TEXT");
         EnsureColumn(c, "users", "warning_text", "TEXT");
         EnsureColumn(c, "users", "pin_title", "TEXT");
