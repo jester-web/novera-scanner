@@ -10,6 +10,8 @@
 <body>
   <main>
     <div class="content">
+      <div class="license-head"><span>LICENSING</span><h1>Buy License</h1><p>Bir lisans, tarama PIN'leri oluşturmak için gereklidir. Aşağıdan paket satın alabilir veya anahtar kullanabilirsin.</p></div>
+      <section class="card license-status"><span>STATUS</span><div><b>⚠</b><strong id="licenseStatus">Aktif lisans yok.</strong></div></section>
       <div class="balance">
         <section class="card card-pad" style="display:grid;gap:10px;align-content:start">
           <span class="muted">Kalan oturum</span>
@@ -17,7 +19,7 @@
           <span class="dim" id="used"></span>
         </section>
         <section class="card card-pad" style="display:grid;gap:12px;align-content:start">
-          <h2>Kod kullan</h2>
+          <h2>Lisans anahtarı kullan</h2>
           <p class="muted" style="margin:0">Discord'dan aldığın kodu gir, oturumlar hemen hesabına eklenir.</p>
           <form class="row" id="redeem">
             <input class="input mono grow" name="code" placeholder="NOX-XXXX-XXXX-XXXX-XXXX" required>
@@ -28,7 +30,7 @@
       </div>
 
       <section class="card">
-        <div class="card-head"><h2>Paketler</h2><p>Satın alma Discord üzerinden yapılır</p><div class="spacer"></div><a class="btn sm" id="buy" target="_blank" rel="noopener" hidden>Discord'a git</a></div>
+        <div class="card-head"><h2>Paketler</h2><p>İhtiyacına uygun paketi seç</p><div class="spacer"></div><a class="btn sm" id="buy" target="_blank" rel="noopener" hidden>Satın al</a></div>
         <div class="card-pad"><div class="plans" id="plans"></div></div>
       </section>
 

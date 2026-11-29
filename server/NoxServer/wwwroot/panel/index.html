@@ -12,12 +12,7 @@
 <body>
   <main>
     <div class="content">
-      <div class="stats">
-        <div class="card stat"><span>Son 7 gün tarama</span><strong id="sWeek">—</strong></div>
-        <div class="card stat"><span>Eşleşme çıkan</span><strong id="sHit">—</strong></div>
-        <div class="card stat"><span>Devam eden PIN</span><strong id="sActive">—</strong></div>
-        <div class="card stat"><span>Kalan oturum</span><strong id="sCredits">—</strong></div>
-      </div>
+      <div class="results-head"><span>RESULTS</span><h1>Scans</h1><p>Oluşturduğun tüm PIN'ler ve sonuçları burada görünür.</p></div>
 
       <section class="card" id="createCard" hidden>
         <div class="create">
@@ -41,14 +36,9 @@
 
       <section class="card">
         <div class="card-head">
-          <div class="tabs" id="filters">
-            <button data-f="all" class="active">Tümü<span class="n" id="nAll"></span></button>
-            <button data-f="live">Devam eden<span class="n" id="nLive"></span></button>
-            <button data-f="done">Tamamlanan<span class="n" id="nDone"></span></button>
-            <button data-f="undecided">Karar bekleyen<span class="n" id="nUndecided"></span></button>
-          </div>
+          <div><b>YOUR SCANS</b></div>
           <div class="spacer"></div>
-          <input class="input" id="search" placeholder="PIN, oyuncu, bilgisayar ara" style="max-width:260px;height:34px">
+          <button class="btn ghost" id="refreshScans">Refresh</button>
         </div>
         <div class="table-wrap">
           <table>

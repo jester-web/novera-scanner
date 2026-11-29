@@ -29,7 +29,7 @@
   }
 
   function render() {
-    const q = search.value.trim().toLowerCase();
+    const q = search ? search.value.trim().toLowerCase() : '';
     document.getElementById('nAll').textContent = rows.length;
     document.getElementById('nLive').textContent = rows.filter(live).length;
     document.getElementById('nDone').textContent = rows.filter(done).length;
@@ -67,10 +67,11 @@
   function stats() {
     const week = Date.now() - 7 * 864e5;
     const recent = rows.filter(r => r.verdict && new Date(r.created_at) > week);
-    document.getElementById('sWeek').textContent = recent.length;
-    document.getElementById('sHit').textContent = rows.filter(r => r.verdict === 'detected' || r.decision === 'cheat').length;
-    document.getElementById('sActive').textContent = rows.filter(live).length;
-    document.getElementById('sCredits').textContent = me.unlimited ? '∞' : me.credits;
+    const set = (id, value) => { const el = document.getElementById(id); if (el) el.textContent = value; };
+    set('sWeek', recent.length);
+    set('sHit', rows.filter(r => r.verdict === 'detected' || r.decision === 'cheat').length);
+    set('sActive', rows.filter(live).length);
+    set('sCredits', me.unlimited ? '∞' : me.credits);
   }
 
   async function load() {
@@ -94,14 +95,16 @@ try {
     timer = setTimeout(load, rows.some(r => r.status === 'scanning' || r.status === 'downloaded') ? 2500 : 8000);
   }
 
-  document.getElementById('filters').addEventListener('click', e => {
+  document.getElementById('filters')?.addEventListener('click', e => {
     const b = e.target.closest('button');
     if (!b) return;
     filter = b.dataset.f;
     document.querySelectorAll('#filters button').forEach(x => x.classList.toggle('active', x === b));
     render();
   });
-  search.addEventListener('input', render);
+  search?.addEventListener('input', render);
+
+  document.getElementById('refreshScans')?.addEventListener('click', load);
 
   rowsEl.addEventListener('click', async e => {
     const id = e.target.getAttribute('data-del');

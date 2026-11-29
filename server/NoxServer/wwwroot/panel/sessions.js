@@ -5,6 +5,7 @@
   async function load() {
     const d = await api('/api/team/sessions');
     document.getElementById('credits').textContent = d.unlimited ? '∞' : d.credits;
+    document.getElementById('licenseStatus').textContent = d.unlimited || d.credits > 0 ? 'Aktif lisans / oturum hakkı mevcut.' : 'Aktif lisans yok.';
     document.getElementById('used').textContent = `Bugüne kadar ${d.used} tarama tamamlandı.`;
     if (!d.can_manage) document.getElementById('redeem').closest('section').hidden = true;
     document.getElementById('log').innerHTML = d.log.length ? d.log.map(l => `
