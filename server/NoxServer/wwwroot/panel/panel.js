@@ -83,12 +83,12 @@ const Nox = (() => {
 ${me.role === 'super' ? `<div class="sep"></div>${link('/panel/super.html', 'super', 'Yönetim')}` : ''}
         </nav>
         <div class="side-foot">
-          <div class="profile-avatar"></div><div><b></b><span>${esc(L.role[me.role === 'super' ? 'super' : me.team_role])}</span></div>
+          <div class="profile-avatar">${me.avatar_url ? `<img src="${esc(me.avatar_url)}" alt="">` : ''}</div><div><b></b><span>${esc(L.role[me.role === 'super' ? 'super' : me.team_role])}</span></div>
           <button class="btn ghost sm" id="logout" title="Çıkış">${icon('out').replace('<svg', '<svg width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"')}</button>
         </div>
       </aside>`;
     shellEl.querySelector('.side-foot b').textContent = me.display_name || me.username;
-    shellEl.querySelector('.profile-avatar').textContent = (me.display_name || me.username || '?').slice(0, 2).toUpperCase();
+    if (!me.avatar_url) shellEl.querySelector('.profile-avatar').textContent = (me.display_name || me.username || '?').slice(0, 2).toUpperCase();
     body.insertBefore(shellEl, main);
     shellEl.appendChild(main);
     if (title) {

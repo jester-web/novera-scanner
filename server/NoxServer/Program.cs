@@ -177,9 +177,11 @@ object Me(UserCtx c)
 {
     var team = db.Row("SELECT server_name,credits,brand_name FROM users WHERE id=$id", new { id = c.TeamId })!;
     var displayName = db.Scalar("SELECT COALESCE(NULLIF(discord_username,''),username) FROM users WHERE id=$id", new { id = c.Id }) as string ?? c.Username;
+    var avatar = db.Row("SELECT discord_id,discord_avatar FROM users WHERE id=$id", new { id = c.Id });
+    var avatarUrl = avatar?["discord_id"] is string did && avatar["discord_avatar"] is string ah && !string.IsNullOrWhiteSpace(ah) ? $"https://cdn.discordapp.com/avatars/{did}/{ah}.png?size=64" : null;
     return new
     {
-        id = c.Id, username = c.Username, display_name = displayName, role = c.IsSuper ? "super" : "admin", team_role = c.TeamRole, team_id = c.TeamId,
+        id = c.Id, username = c.Username, display_name = displayName, avatar_url = avatarUrl, role = c.IsSuper ? "super" : "admin", team_role = c.TeamRole, team_id = c.TeamId,
         team_name = team["server_name"], credits = team["credits"], unlimited = c.Unlimited
     };
 }
@@ -302,10 +304,11 @@ app.MapGet("/api/auth/discord/callback", async (HttpContext ctx) =>
     var token = JsonNode.Parse(await tokenRes.Content.ReadAsStringAsync())?["access_token"]?.ToString(); if (string.IsNullOrWhiteSpace(token)) return Results.Redirect("/panel/login.html?discord=failed");
     using var userReq = new HttpRequestMessage(HttpMethod.Get, "https://discord.com/api/users/@me"); userReq.Headers.Authorization = new System.Net.Http.Headers.AuthenticationHeaderValue("Bearer", token);
     using var userRes = await http.SendAsync(userReq); if (!userRes.IsSuccessStatusCode) return Results.Redirect("/panel/login.html?discord=failed");
-    var du = JsonNode.Parse(await userRes.Content.ReadAsStringAsync()); var discordId = du?["id"]?.ToString(); var discordName = du?["username"]?.ToString() ?? "Discord user";
+    var du = JsonNode.Parse(await userRes.Content.ReadAsStringAsync()); var discordId = du?["id"]?.ToString(); var discordName = du?["username"]?.ToString() ?? "Discord user"; var discordAvatar = du?["avatar"]?.ToString();
     if (string.IsNullOrWhiteSpace(discordId)) return Results.Redirect("/panel/login.html?discord=failed");
     var row = db.Row("SELECT * FROM users WHERE discord_id=$d", new { d = discordId });
-    if (row == null) { var username = "discord_" + discordId; var id = db.Insert("INSERT INTO users(username,pass_hash,role,team_role,server_name,discord_id,discord_username,created_at) VALUES($u,$h,'admin','owner',$s,$d,$dn,$t)", new { u = username, h = Passwords.Hash(Keys.Password()), s = discordName + " Server", d = discordId, dn = discordName, t = Db.Now() }); row = db.Row("SELECT * FROM users WHERE id=$id", new { id }); }
+    if (row == null) { var username = "discord_" + discordId; var id = db.Insert("INSERT INTO users(username,pass_hash,role,team_role,server_name,discord_id,discord_username,discord_avatar,created_at) VALUES($u,$h,'admin','owner',$s,$d,$dn,$da,$t)", new { u = username, h = Passwords.Hash(Keys.Password()), s = discordName + " Server", d = discordId, dn = discordName, da = discordAvatar, t = Db.Now() }); row = db.Row("SELECT * FROM users WHERE id=$id", new { id }); }
+    else db.Exec("UPDATE users SET discord_username=$n,discord_avatar=$a WHERE discord_id=$d", new { n = discordName, a = discordAvatar, d = discordId });
     await SignIn(ctx, row!); return Results.Redirect("/panel/");
 });
 
