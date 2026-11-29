@@ -10,9 +10,11 @@
 <body>
   <main>
     <div class="content">
-      <div class="custom">
+      <div class="designer-title"><span>BRANDING</span><h1>Tool Designer</h1><p>Tarayıcının renklerini, metinlerini ve markasını özelleştir — değişiklikler önizlemede anında görünür.</p></div>
+      <div class="custom designer-layout">
         <div style="display:grid;gap:18px">
-          <section class="card">
+          <div class="designer-tabs"><button class="active" type="button">◉ Palette</button><button type="button">T Texts</button><button type="button">▧ Brand</button><button type="button">☷ Options</button></div>
+          <section class="card designer-panel">
             <div class="card-head"><h2>Tarama ekranı</h2><p>Oyuncunun indirdiği araçta görünür</p></div>
             <div class="card-pad" style="display:grid;gap:18px">
               <label class="field">Görünen ad
@@ -63,7 +65,7 @@
           <div class="row"><button class="btn primary" id="save">Değişiklikleri kaydet</button><span class="msg" id="saveMsg"></span></div>
         </div>
 
-        <div class="preview-wrap">
+        <div class="preview-wrap designer-preview">
           <div class="tabs" id="pvTabs"><button data-v="pin" class="active">PIN</button><button data-v="scan">Tarama</button><button data-v="done">Bitti</button></div>
           <div class="app" id="pv"></div>
           <p class="dim" style="text-align:center;margin:0;font-size:12.5px">Önizleme. Değişiklikler kaydettikten sonra indirilen yeni PIN'lerde geçerli olur.</p>
