@@ -30,10 +30,11 @@
 
   function render() {
     const q = search ? search.value.trim().toLowerCase() : '';
-    document.getElementById('nAll').textContent = rows.length;
-    document.getElementById('nLive').textContent = rows.filter(live).length;
-    document.getElementById('nDone').textContent = rows.filter(done).length;
-    document.getElementById('nUndecided').textContent = rows.filter(undecided).length;
+    const setCount = (id, value) => { const el = document.getElementById(id); if (el) el.textContent = value; };
+    setCount('nAll', rows.length);
+    setCount('nLive', rows.filter(live).length);
+    setCount('nDone', rows.filter(done).length);
+    setCount('nUndecided', rows.filter(undecided).length);
 
     let list = rows;
     if (filter === 'live') list = list.filter(live);
