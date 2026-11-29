@@ -1,0 +1,53 @@
+<!doctype html>
+<html lang="tr">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Taramalar · NOX Panel</title>
+  <link rel="icon" href="/shared/logo.svg">
+  <link rel="stylesheet" href="/panel/panel.css">
+  <script src="/panel/panel.js"></script>
+  <script src="/panel/dashboard.js"></script>
+</head>
+<body>
+  <main>
+    <div class="content">
+      <div class="results-head"><span>RESULTS</span><h1>Scans</h1><p>Oluşturduğun tüm PIN'ler ve sonuçları burada görünür.</p></div>
+
+      <section class="card" id="createCard" hidden>
+        <div class="create">
+          <div>
+            <h2>Yeni tarama</h2>
+            <p class="muted" style="margin:4px 0 0">PIN 60 dakika içinde indirilmezse oturumun geri yüklenir.</p>
+          </div>
+          <form id="create">
+            <input class="input" name="label" maxlength="80" placeholder="Oyuncu adı veya Discord etiketi" aria-label="Oyuncu notu">
+            <button class="btn primary" type="submit">PIN oluştur</button>
+          </form>
+        </div>
+        <div class="newpin" id="newPin" hidden>
+          <div class="big" id="newPinValue"></div>
+          <div class="muted">Oyuncu bu PIN'i <b style="color:var(--fg)">noxscanner.com/pin</b> sayfasına girecek.<br><span id="newPinExp" class="dim"></span></div>
+          <div class="spacer"></div>
+          <button class="btn" id="copyPin">PIN'i kopyala</button>
+          <button class="btn" id="copyMsg">Bağlantıyı kopyala</button>
+        </div>
+      </section>
+
+      <section class="card">
+        <div class="card-head">
+          <div><b>YOUR SCANS</b></div>
+          <div class="spacer"></div>
+          <button class="btn ghost" id="refreshScans">Refresh</button>
+        </div>
+        <div class="table-wrap">
+          <table>
+            <thead><tr><th>PIN</th><th>Oyuncu</th><th>Durum</th><th>Sonuç</th><th>Karar</th><th>Bilgisayar</th><th>Oluşturan</th><th>Zaman</th><th></th></tr></thead>
+            <tbody id="rows"><tr><td colspan="9" class="empty">Yükleniyor…</td></tr></tbody>
+          </table>
+        </div>
+      </section>
+    </div>
+  </main>
+</body>
+</html>

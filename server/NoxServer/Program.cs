@@ -102,7 +102,7 @@ var legacyPanelPages = new HashSet<string>(StringComparer.OrdinalIgnoreCase)
 var panelAssetNames = new HashSet<string>(StringComparer.OrdinalIgnoreCase)
 {
     "/panel.css", "/panel.js", "/login.js", "/dashboard.js", "/customize.js",
-    "/team.js", "/sessions.js", "/account.js", "/scan.js", "/super.js"
+    "/custom-strings.js", "/overview.js", "/team.js", "/sessions.js", "/account.js", "/scan.js", "/super.js"
 };
 
 app.Use(async (ctx, next) =>

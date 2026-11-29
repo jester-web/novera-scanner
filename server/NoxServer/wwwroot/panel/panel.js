@@ -77,10 +77,10 @@ const Nox = (() => {
           <a href="/panel/sessions.html">Oturum ekle</a>
         </div>
         <nav class="side-nav">
-          ${link('/panel/', 'scans', 'Taramalar')}
+          ${link('/panel/scans.html', 'scans', 'Taramalar')}
           ${link('/panel/customize.html', 'custom', 'Özelleştirme', customize)}
           ${link('/panel/custom-strings.html', 'custom', 'Custom Strings', customize)}
-          ${link('/panel/overview.html', 'overview', 'Overview')}
+          ${link('/panel/', 'overview', 'Overview')}
           ${link('/panel/team.html', 'team', 'Ekip', manage)}
           ${link('/panel/sessions.html', 'sessions', 'Oturumlar')}
           ${link('/panel/account.html', 'account', 'Hesap')}
