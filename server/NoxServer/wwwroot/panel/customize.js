@@ -121,12 +121,5 @@
     finally { btn.disabled = false; }
   });
 
-  document.getElementById('testHook').addEventListener('click', async () => {
-    const msg = document.getElementById('hookMsg');
-    say(msg, 'Gönderiliyor…');
-    try { await api('/api/team/webhook-test', { body: {} }); say(msg, 'Mesaj gönderildi. Kanalı kontrol et.', 'ok'); }
-    catch (err) { say(msg, err.message, 'err'); }
-  });
-
   draw();
 })();
