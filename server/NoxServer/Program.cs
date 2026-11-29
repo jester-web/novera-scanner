@@ -179,7 +179,7 @@ object Me(UserCtx c)
     return new
     {
         id = c.Id, username = c.Username, role = c.IsSuper ? "super" : "admin", team_role = c.TeamRole, team_id = c.TeamId,
-        team_name = team["server_name"], credits = team["credits"], unlimited = c.IsSuper
+        team_name = team["server_name"], credits = team["credits"], unlimited = c.Unlimited
     };
 }
 
@@ -327,12 +327,12 @@ app.MapPost("/api/pins", (PinReq req, ClaimsPrincipal user) =>
         if (++tries > 50) return Err(500, "PIN üretilemedi, tekrar dene.");
     } while (db.Scalar($"SELECT COUNT(*) FROM pins WHERE pin=$pin AND {ActivePin}", new { pin, now = Db.Now() }) is long n && n > 0);
 
-    if (!c.IsSuper && db.Exec("UPDATE users SET credits=credits-1 WHERE id=$t AND credits>0", new { t = c.TeamId }) != 1)
+    if (!c.Unlimited && db.Exec("UPDATE users SET credits=credits-1 WHERE id=$t AND credits>0", new { t = c.TeamId }) != 1)
         return Err(402, "Oturum hakkın kalmadı. Oturumlar sayfasından kod kullan veya paket satın al.");
 
     var id = db.Insert("INSERT INTO pins(pin,owner_id,created_by,label,status,charged,created_at,expires_at) VALUES($pin,$team,$uid,$label,'waiting',$ch,$t,$e)",
-        new { pin, team = c.TeamId, uid = c.Id, label, ch = c.IsSuper ? 0 : 1, t = Db.Now(), e = Db.Iso(DateTime.UtcNow.AddMinutes(opts.PinTtlMinutes)) });
-    if (!c.IsSuper)
+        new { pin, team = c.TeamId, uid = c.Id, label, ch = c.Unlimited ? 0 : 1, t = Db.Now(), e = Db.Iso(DateTime.UtcNow.AddMinutes(opts.PinTtlMinutes)) });
+    if (!c.Unlimited)
         db.Exec("INSERT INTO credit_log(team_id,delta,reason,user_id,pin,created_at) VALUES($t,-1,'PIN oluşturuldu',$u,$p,$now)",
             new { t = c.TeamId, u = c.Id, p = pin, now = Db.Now() });
     return Results.Json(new { id, pin, expires_at = db.Scalar("SELECT expires_at FROM pins WHERE id=$id", new { id }) });
@@ -509,7 +509,7 @@ app.MapGet("/api/team/sessions", (ClaimsPrincipal user) =>
         WHERE l.team_id=$t ORDER BY l.id DESC LIMIT 100
         """, new { t = c.TeamId });
     var used = db.Scalar("SELECT COUNT(*) FROM pins p JOIN scans s ON s.pin_id=p.id WHERE p.owner_id=$t", new { t = c.TeamId });
-    return Results.Json(new { credits, unlimited = c.IsSuper, used, can_manage = c.CanManage, log });
+    return Results.Json(new { credits, unlimited = c.Unlimited, used, can_manage = c.CanManage, log });
 }).RequireAuthorization();
 
 app.MapPost("/api/team/redeem", (CodeReq req, ClaimsPrincipal user) =>
