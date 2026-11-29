@@ -71,11 +71,6 @@ const Nox = (() => {
     shellEl.innerHTML = `
       <aside>
         <a class="brand" href="/panel/"><img src="/shared/logo.svg" alt="">Nox Scanner</a>
-        <div class="teambox">
-          <b></b>
-          <div class="credits ${!me.unlimited && me.credits <= 0 ? 'zero' : ''}"><strong>${esc(credits)}</strong><span class="dim">oturum</span></div>
-          <a href="/panel/sessions.html">Oturum ekle</a>
-        </div>
         <nav class="side-nav">
           ${link('/panel/', 'overview', 'Overview')}
           ${link('/panel/scans.html', 'scans', 'Taramalar')}
@@ -91,7 +86,6 @@ ${me.role === 'super' ? `<div class="sep"></div>${link('/panel/super.html', 'sup
           <button class="btn ghost sm" id="logout" title="Çıkış">${icon('out').replace('<svg', '<svg width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"')}</button>
         </div>
       </aside>`;
-    shellEl.querySelector('.teambox b').textContent = me.team_name || me.username;
     shellEl.querySelector('.side-foot b').textContent = me.username;
     body.insertBefore(shellEl, main);
     shellEl.appendChild(main);
