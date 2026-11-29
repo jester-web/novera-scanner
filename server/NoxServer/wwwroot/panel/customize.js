@@ -39,7 +39,6 @@
   const nameEl = document.getElementById('brandName');
   pick = document.getElementById('colorPick');
   nameEl.value = state.name;
-  hookEl.value = b.webhook_url || '';
 
   pv = document.getElementById('pv');
   function draw() {
