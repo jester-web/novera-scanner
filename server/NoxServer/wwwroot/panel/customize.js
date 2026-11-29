@@ -15,8 +15,23 @@
     lang: b.scan_lang || 'en',
     logo: b.brand_logo || null,
     logoChanged: false, removeLogo: false,
-    view: 'pin'
+    view: 'pin',
+    texts: JSON.parse(localStorage.getItem('nox_design_texts') || '{}'),
+    bgOpacity: +(localStorage.getItem('nox_bg_opacity') || .35),
+    bgBlur: +(localStorage.getItem('nox_bg_blur') || 0)
   };
+
+  const designerTabs = document.querySelector('.designer-tabs');
+  const palettePanel = document.querySelector('.designer-panel');
+  const extraPanel = document.createElement('section');
+  extraPanel.className = 'card card-pad designer-extra';
+  extraPanel.innerHTML = `<div data-extra="texts" hidden><div class="card-eyebrow">TEXTS</div><div class="tx-grid">
+    <label class="field">Brand name<input class="input" data-tx="brandName" maxlength="40"></label><label class="field">Brand tag<input class="input" data-tx="brandTag" maxlength="40"></label><label class="field">Warning line<textarea class="input" data-tx="warning"></textarea></label><label class="field">PIN title<input class="input" data-tx="pinTitle"></label><label class="field">Hint under the boxes<input class="input" data-tx="pinDesc"></label><label class="field">Button label<input class="input" data-tx="pinButton"></label><label class="field">Loading title<input class="input" data-tx="loadTitle"></label><label class="field">Scanning title<input class="input" data-tx="scanTitle"></label><label class="field">Finish title<input class="input" data-tx="doneTitle"></label><label class="field">Finish hint<input class="input" data-tx="doneDesc"></label></div></div><div data-extra="brand" hidden><div class="card-eyebrow">BRAND</div><p class="muted">Logo, renk ve araç dili ayarlarını Palette bölümündeki alanlardan yönetebilirsin.</p></div><div data-extra="options" hidden><div class="card-eyebrow">BACKGROUND TUNING</div><label class="range-label">Opacity <output id="bgOpacityOut"></output></label><input type="range" id="bgOpacity" min="0" max="100"><label class="range-label">Blur <output id="bgBlurOut"></output></label><input type="range" id="bgBlur" min="0" max="24"><p class="hint">Düşük opacity ve hafif blur metinlerin okunabilirliğini artırır.</p></div>`;
+  designerTabs.after(extraPanel);
+  const defaults={brandName:'',brandTag:'Scanner',warning:'Only download this tool from noxscanner.com — other sources cannot be trusted.',pinTitle:'Enter your PIN',pinDesc:'6 digits, from your server administrator',pinButton:'Start Scan',loadTitle:'Finalizing report…',scanTitle:'Analyzing your system',doneTitle:'Scan complete',doneDesc:'You may now close this window.'};
+  Object.entries(defaults).forEach(([k,v])=>{state.texts[k]=state.texts[k]||v;const el=extraPanel.querySelector(`[data-tx="${k}"]`);if(el){el.value=state.texts[k];el.addEventListener('input',()=>{state.texts[k]=el.value;localStorage.setItem('nox_design_texts',JSON.stringify(state.texts));draw()})}});
+  const opacity=extraPanel.querySelector('#bgOpacity'),blur=extraPanel.querySelector('#bgBlur');opacity.value=state.bgOpacity*100;blur.value=state.bgBlur;const updateOptions=()=>{state.bgOpacity=opacity.value/100;state.bgBlur=+blur.value;localStorage.setItem('nox_bg_opacity',state.bgOpacity);localStorage.setItem('nox_bg_blur',state.bgBlur);extraPanel.querySelector('#bgOpacityOut').textContent=Math.round(state.bgOpacity*100)+'%';extraPanel.querySelector('#bgBlurOut').textContent=state.bgBlur+'px';draw()};opacity.oninput=updateOptions;blur.oninput=updateOptions;updateOptions();
+  designerTabs.addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;designerTabs.querySelectorAll('button').forEach(x=>x.classList.toggle('active',x===b));const tab=['palette','texts','brand','options'][[...designerTabs.children].indexOf(b)];palettePanel.hidden=tab!=='palette';extraPanel.querySelectorAll('[data-extra]').forEach(x=>x.hidden=x.dataset.extra!==tab)});
 
   const nameEl = document.getElementById('brandName');
   const hookEl = document.getElementById('webhook');
@@ -26,7 +41,8 @@
 
   const pv = document.getElementById('pv');
   function draw() {
-    const t = T[state.lang];
+    const base = T[state.lang];
+    const t = { pin: state.texts.pinTitle || base.pin, sub: state.texts.pinDesc || base.sub, start: state.texts.pinButton || base.start, scan: state.texts.scanTitle || base.scan, stage: state.texts.loadTitle || base.stage, done: state.texts.doneTitle || base.done, close: state.texts.doneDesc || base.close, foot: state.texts.warning || base.foot };
     pv.style.setProperty('--accent', state.color);
     pv.style.setProperty('--on-accent', contrastOn(state.color));
     pv.classList.toggle('named', !!state.name);
