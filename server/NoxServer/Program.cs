@@ -499,6 +499,65 @@ app.MapPost("/api/team/webhook-test", async (ClaimsPrincipal user) =>
     return res.IsSuccessStatusCode ? Results.Ok() : Err(400, $"Discord isteği reddetti ({(int)res.StatusCode}). Adresi kontrol et.");
 }).RequireAuthorization().RequireRateLimiting("webhook");
 
+// ---------- team: custom detection strings ----------
+app.MapGet("/api/team/custom-strings", (ClaimsPrincipal user) =>
+{
+    var c = Ctx(user);
+    if (!c.CanCustomize) return Err(403, "Bu hesabın özelleştirme yetkisi yok.");
+    var rows = db.Rows("SELECT id,type,value,label,severity,created_at FROM signatures WHERE owner_id=$team ORDER BY id DESC", new { team = c.TeamId });
+    var key = db.Scalar("SELECT vt_api_key FROM users WHERE id=$team", new { team = c.TeamId }) as string;
+    return Results.Json(new { strings = rows, virustotal = !string.IsNullOrWhiteSpace(key) });
+}).RequireAuthorization();
+
+app.MapPost("/api/team/custom-strings", (CustomStringsReq req, ClaimsPrincipal user) =>
+{
+    var c = Ctx(user);
+    if (!c.CanCustomize) return Err(403, "Bu hesabın özelleştirme yetkisi yok.");
+    var type = (req.Type ?? "keyword").Trim().ToLowerInvariant();
+    if (!sigTypes.Contains(type)) return Err(400, "Geçersiz imza tipi.");
+    var value = (req.Value ?? "").Trim();
+    var label = Clean(req.Label, 120) ?? value;
+    if (value.Length is < 1 or > 500) return Err(400, "String 1-500 karakter olmalı.");
+    if (type == "sha256" && !Regex.IsMatch(value, "^[0-9a-fA-F]{64}$")) return Err(400, "SHA-256 64 hex karakter olmalı.");
+    if (type == "sha1" && !Regex.IsMatch(value, "^[0-9a-fA-F]{40}$")) return Err(400, "SHA-1 40 hex karakter olmalı.");
+    var id = db.Insert("INSERT INTO signatures(type,value,label,severity,enabled,created_at,owner_id) VALUES($type,$value,$label,$sev,1,$t,$team)",
+        new { type, value, label, sev = req.Severity is "high" or "medium" or "low" or "info" ? req.Severity : "medium", t = Db.Now(), team = c.TeamId });
+    return Results.Json(new { id });
+}).RequireAuthorization();
+
+app.MapPost("/api/team/custom-strings/bulk", (BulkStringsReq req, ClaimsPrincipal user) =>
+{
+    var c = Ctx(user);
+    if (!c.CanCustomize) return Err(403, "Bu hesabın özelleştirme yetkisi yok.");
+    var count = 0;
+    foreach (var line in (req.Lines ?? "").Split('\n', StringSplitOptions.RemoveEmptyEntries))
+    {
+        var parts = line.Trim().Split(new[] { ':' }, 2);
+        if (parts.Length != 2) continue;
+        var value = parts[1].Trim(); if (value.Length == 0) continue;
+        db.Exec("INSERT INTO signatures(type,value,label,severity,enabled,created_at,owner_id) VALUES('keyword',$v,$l,'medium',1,$t,$team)",
+            new { v = value, l = parts[0].Trim(), t = Db.Now(), team = c.TeamId }); count++;
+    }
+    return Results.Json(new { count });
+}).RequireAuthorization();
+
+app.MapDelete("/api/team/custom-strings/{id:long}", (long id, ClaimsPrincipal user) =>
+{
+    var c = Ctx(user);
+    if (!c.CanCustomize) return Err(403, "Bu hesabın özelleştirme yetkisi yok.");
+    return db.Exec("DELETE FROM signatures WHERE id=$id AND owner_id=$team", new { id, team = c.TeamId }) > 0 ? Results.Ok() : Err(404, "String bulunamadı.");
+}).RequireAuthorization();
+
+app.MapPost("/api/team/virustotal", (VirusTotalReq req, ClaimsPrincipal user) =>
+{
+    var c = Ctx(user);
+    if (!c.CanCustomize) return Err(403, "Bu hesabın özelleştirme yetkisi yok.");
+    var key = (req.ApiKey ?? "").Trim();
+    if (key.Length > 200) return Err(400, "API key geçersiz.");
+    db.Exec("UPDATE users SET vt_api_key=$key WHERE id=$team", new { key = key.Length == 0 ? null : key, team = c.TeamId });
+    return Results.Ok();
+}).RequireAuthorization();
+
 app.MapGet("/api/team/sessions", (ClaimsPrincipal user) =>
 {
     var c = Ctx(user);
@@ -592,7 +651,7 @@ app.MapPost("/api/client/hello", (HttpContext ctx) =>
     if (st is not ("downloaded" or "scanning")) return Err(410, st == "completed" ? "already_completed" : "expired");
     db.Exec("UPDATE pins SET status='scanning', started_at=$t, client_ip=$ip, progress=0, stage=NULL WHERE id=$id",
         new { t = Db.Now(), ip = ctx.Connection.RemoteIpAddress?.ToString(), id = p["id"] });
-    var sigs = db.Rows("SELECT id,type,value,label,severity FROM signatures WHERE enabled=1");
+    var sigs = db.Rows("SELECT id,type,value,label,severity FROM signatures WHERE enabled=1 AND (owner_id IS NULL OR owner_id=$team)", new { team = p["owner_id"] });
     return Results.Json(new { pin = p["pin"], signatures = sigs });
 }).RequireRateLimiting("client");
 
@@ -813,3 +872,6 @@ record CodeCreateReq(int Sessions, int Count, string? Note);
 record PlanReq(int Sessions, string? Price, string? Badge, int Sort, bool Active);
 record SettingsReq(string? DiscordUrl);
 record SignatureReq(string? Type, string? Value, string? Label, string? Severity);
+record CustomStringsReq(string? Type, string? Value, string? Label, string? Severity);
+record BulkStringsReq(string? Lines);
+record VirusTotalReq(string? ApiKey);

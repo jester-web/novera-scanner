@@ -190,6 +190,7 @@ public sealed class Db
         EnsureColumn(c, "users", "brand_logo", "TEXT");
         EnsureColumn(c, "users", "scan_lang", "TEXT");
         EnsureColumn(c, "users", "webhook_url", "TEXT");
+        EnsureColumn(c, "users", "vt_api_key", "TEXT");
         EnsureColumn(c, "pins", "created_by", "INTEGER");
         EnsureColumn(c, "pins", "progress", "INTEGER");
         EnsureColumn(c, "pins", "stage", "TEXT");
@@ -200,6 +201,7 @@ public sealed class Db
         EnsureColumn(c, "scans", "decision_note", "TEXT");
         EnsureColumn(c, "scans", "decided_by", "TEXT");
         EnsureColumn(c, "scans", "decided_at", "TEXT");
+        EnsureColumn(c, "signatures", "owner_id", "INTEGER REFERENCES users(id) ON DELETE CASCADE");
 
         using var idx = c.CreateCommand();
         idx.CommandText = "CREATE INDEX IF NOT EXISTS ix_scans_hwid ON scans(hwid); CREATE INDEX IF NOT EXISTS ix_pins_owner ON pins(owner_id);";
