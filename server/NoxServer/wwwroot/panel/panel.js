@@ -69,7 +69,7 @@ const Nox = (() => {
     shellEl.className = 'shell';
     shellEl.innerHTML = `
       <aside>
-        <a class="brand" href="/panel/"><img src="/shared/logo.svg" alt="">NOX<small>PANEL</small></a>
+        <a class="brand" href="/panel/"><img src="/shared/logo.svg" alt="">Nox Scanner</a>
         <div class="teambox">
           <b></b>
           <div class="credits ${!me.unlimited && me.credits <= 0 ? 'zero' : ''}"><strong>${esc(credits)}</strong><span class="dim">oturum</span></div>
