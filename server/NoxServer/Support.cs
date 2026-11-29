@@ -12,6 +12,9 @@ public sealed class NoxOptions
     public int PinTtlMinutes { get; set; } = 60;
     public int RunWindowMinutes { get; set; } = 120;
     public string SuperAdminUser { get; set; } = "superadmin";
+    // Optional deployment-managed recovery password. Set Nox__SuperAdminPassword
+    // in the hosting dashboard when shell access is unavailable.
+    public string SuperAdminPassword { get; set; } = "";
     /// <summary>Requests on this local port are served the admin panel (dev). In production use PanelHosts.</summary>
     public int PanelPort { get; set; } = 5081;
     public string[] PanelHosts { get; set; } = ["panel.noxscanner.com"];
@@ -120,7 +123,7 @@ public static class Seed
     {
         if (db.Scalar("SELECT COUNT(*) FROM users WHERE role='super'") is long n && n == 0)
         {
-            var pass = Keys.Password();
+            var pass = string.IsNullOrWhiteSpace(opts.SuperAdminPassword) ? Keys.Password() : opts.SuperAdminPassword;
             db.Exec("INSERT INTO users(username,pass_hash,role,server_name,created_at) VALUES($u,$h,'super','NOX',$t)",
                 new { u = opts.SuperAdminUser, h = Passwords.Hash(pass), t = Db.Now() });
             var file = System.IO.Path.Combine(dataDir, "ilk-giris.txt");
@@ -128,6 +131,12 @@ public static class Seed
                 $"NOX Scanner süper admin hesabı\r\nKullanıcı adı: {opts.SuperAdminUser}\r\nŞifre: {pass}\r\n\r\nİlk girişten sonra şifreni panelden değiştir ve bu dosyayı sil.\r\n");
             log.LogWarning("Süper admin oluşturuldu. Giriş bilgileri: {File}", file);
         }
+
+        // Allows password recovery through the hosting dashboard without
+        // exposing a reset endpoint or requiring paid container shell access.
+        if (!string.IsNullOrWhiteSpace(opts.SuperAdminPassword) && opts.SuperAdminPassword.Length >= 8)
+            db.Exec("UPDATE users SET pass_hash=$h WHERE username=$u AND role='super'",
+                new { h = Passwords.Hash(opts.SuperAdminPassword), u = opts.SuperAdminUser });
 
         if (db.Scalar("SELECT COUNT(*) FROM plans") is long pl && pl == 0)
         {
