@@ -32,6 +32,7 @@
                     <RowDefinition Height="*" />
                     <RowDefinition Height="Auto" />
                 </Grid.RowDefinitions>
+                <Image x:Name="BackgroundImage" Stretch="UniformToFill" Opacity="0" IsHitTestVisible="False" />
 
                 <!-- logo -->
                 <StackPanel Grid.Row="0" HorizontalAlignment="Center" Margin="0,46,0,0">

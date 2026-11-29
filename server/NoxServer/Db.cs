@@ -200,6 +200,9 @@ public sealed class Db
         EnsureColumn(c, "users", "scan_title", "TEXT");
         EnsureColumn(c, "users", "done_title", "TEXT");
         EnsureColumn(c, "users", "done_desc", "TEXT");
+        EnsureColumn(c, "users", "background_image", "TEXT");
+        EnsureColumn(c, "users", "bg_opacity", "REAL NOT NULL DEFAULT 0.35");
+        EnsureColumn(c, "users", "bg_blur", "INTEGER NOT NULL DEFAULT 0");
         EnsureColumn(c, "pins", "created_by", "INTEGER");
         EnsureColumn(c, "pins", "progress", "INTEGER");
         EnsureColumn(c, "pins", "stage", "TEXT");

@@ -50,6 +50,7 @@ namespace NoxScanner
         public string BrandColor = "";
         public string Lang = "en";
         public byte[] BrandLogo;
+        public byte[] BackgroundImage; public double BackgroundOpacity = .35; public int BackgroundBlur;
         public string BrandTag = "", Warning = "", PinTitle = "", PinDesc = "", PinButton = "", LoadTitle = "", ScanTitle = "", DoneTitle = "", DoneDesc = "";
 
         private static readonly byte[] Magic = Encoding.ASCII.GetBytes("NOXCFG01");
@@ -93,6 +94,10 @@ namespace NoxScanner
                         c.Lang = brand.Str("lang") == "tr" ? "tr" : "en";
                         var logo = brand.Str("logo");
                         if (!string.IsNullOrEmpty(logo)) { try { c.BrandLogo = Convert.FromBase64String(logo); } catch { } }
+                        var bg = brand.Str("background");
+                        if (!string.IsNullOrEmpty(bg)) { try { c.BackgroundImage = Convert.FromBase64String(bg); } catch { } }
+                        if (brand.TryGetValue("bgOpacity", out var bo)) double.TryParse(Convert.ToString(bo, CultureInfo.InvariantCulture), NumberStyles.Any, CultureInfo.InvariantCulture, out c.BackgroundOpacity);
+                        if (brand.TryGetValue("bgBlur", out var bb)) int.TryParse(Convert.ToString(bb, CultureInfo.InvariantCulture), out c.BackgroundBlur);
                     }
                     return c;
                 }

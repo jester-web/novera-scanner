@@ -452,7 +452,7 @@ app.MapDelete("/api/team/members/{id:long}", (long id, ClaimsPrincipal user) =>
 app.MapGet("/api/team/branding", (ClaimsPrincipal user) =>
 {
     var c = Ctx(user);
-    var b = db.Row("SELECT server_name,brand_name,brand_tag,warning_text,pin_title,pin_desc,pin_button,load_title,scan_title,done_title,done_desc,brand_color,brand_logo,scan_lang,webhook_url FROM users WHERE id=$t", new { t = c.TeamId })!;
+    var b = db.Row("SELECT server_name,brand_name,brand_tag,warning_text,pin_title,pin_desc,pin_button,load_title,scan_title,done_title,done_desc,brand_color,brand_logo,background_image,bg_opacity,bg_blur,scan_lang FROM users WHERE id=$t", new { t = c.TeamId })!;
     if (!c.CanCustomize) b["webhook_url"] = null;
     b["can_manage"] = c.CanCustomize;
     return Results.Json(b);
@@ -484,8 +484,11 @@ app.MapPost("/api/team/branding", (BrandingReq req, ClaimsPrincipal user) =>
         if (!png && !jpg) return Err(400, "Logo PNG veya JPG olmalı.");
         logo = req.Logo;
     }
-    db.Exec("""UPDATE users SET brand_name=$n, brand_tag=$tag, warning_text=$warning, pin_title=$pt, pin_desc=$pd, pin_button=$pb, load_title=$load, scan_title=$scan, done_title=$done, done_desc=$dd, brand_color=$c, scan_lang=$l, webhook_url=$w, brand_logo=$logo WHERE id=$t""",
-        new { n = name.Length == 0 ? null : name, tag = Clean(req.BrandTag, 40), warning = Clean(req.Warning, 220), pt = Clean(req.PinTitle, 120), pd = Clean(req.PinDesc, 220), pb = Clean(req.PinButton, 80), load = Clean(req.LoadTitle, 120), scan = Clean(req.ScanTitle, 120), done = Clean(req.DoneTitle, 120), dd = Clean(req.DoneDesc, 220), c = color, l = lang, w = hook, logo, t = c.TeamId });
+    string? background = db.Scalar("SELECT background_image FROM users WHERE id=$t", new { t = c.TeamId }) as string;
+    if (req.RemoveBackground) background = null;
+    else if (!string.IsNullOrEmpty(req.Background)) { if (!Regex.IsMatch(req.Background, "^data:image/(png|jpeg|webp);base64,[A-Za-z0-9+/=]+$")) return Err(400, "Arka plan PNG, JPG veya WEBP olmalı."); if (req.Background.Length > 900000) return Err(400, "Arka plan en fazla 650 KB olabilir."); background = req.Background; }
+    db.Exec("""UPDATE users SET brand_name=$n, brand_tag=$tag, warning_text=$warning, pin_title=$pt, pin_desc=$pd, pin_button=$pb, load_title=$load, scan_title=$scan, done_title=$done, done_desc=$dd, brand_color=$c, scan_lang=$l, brand_logo=$logo, background_image=$bg, bg_opacity=$opacity, bg_blur=$blur WHERE id=$t""",
+        new { n = name.Length == 0 ? null : name, tag = Clean(req.BrandTag, 40), warning = Clean(req.Warning, 220), pt = Clean(req.PinTitle, 120), pd = Clean(req.PinDesc, 220), pb = Clean(req.PinButton, 80), load = Clean(req.LoadTitle, 120), scan = Clean(req.ScanTitle, 120), done = Clean(req.DoneTitle, 120), dd = Clean(req.DoneDesc, 220), c = color, l = lang, logo, bg = background, opacity = Math.Clamp(req.BgOpacity, 0, 1), blur = Math.Clamp(req.BgBlur, 0, 24), t = c.TeamId });
     return Results.Ok();
 }).RequireAuthorization();
 
@@ -610,7 +613,7 @@ app.MapPost("/api/download", (DownloadReq req, HttpContext ctx) =>
     var pin = (req.Pin ?? "").Trim();
     if (!Regex.IsMatch(pin, "^[0-9]{6}$")) return Err(400, "pin_format");
     var p = db.Row("""
-        SELECT p.*, u.disabled, u.server_name, u.brand_name, u.brand_tag, u.warning_text, u.pin_title, u.pin_desc, u.pin_button, u.load_title, u.scan_title, u.done_title, u.done_desc, u.brand_color, u.brand_logo, u.scan_lang
+        SELECT p.*, u.disabled, u.server_name, u.brand_name, u.brand_tag, u.warning_text, u.pin_title, u.pin_desc, u.pin_button, u.load_title, u.scan_title, u.done_title, u.done_desc, u.brand_color, u.brand_logo, u.background_image, u.bg_opacity, u.bg_blur, u.scan_lang
         FROM pins p JOIN users u ON u.id=p.owner_id
         WHERE p.pin=$pin AND p.status IN ('waiting','downloaded') AND p.expires_at > $now ORDER BY p.id DESC LIMIT 1
         """, new { pin, now = Db.Now() });
@@ -638,6 +641,8 @@ app.MapPost("/api/download", (DownloadReq req, HttpContext ctx) =>
         color = (p["brand_color"] as string) ?? "",
         lang = (p["scan_lang"] as string) ?? "en",
         logo = logo == null ? "" : logo[(logo.IndexOf(',') + 1)..],
+        background = p["background_image"] is string bg && bg.Contains(',') ? bg[(bg.IndexOf(',') + 1)..] : (p["background_image"] as string) ?? "",
+        bgOpacity = p["bg_opacity"], bgBlur = p["bg_blur"],
     };
     var bytes = template.Build(JsonSerializer.Serialize(new { pin, server, token, brand }));
     if (bytes == null) return Err(503, "exe_missing");
@@ -872,7 +877,7 @@ record DownloadReq(string? Pin);
 record DecisionReq(string? Decision, string? Note);
 record MemberReq(string? Username, string? Password, string? Role);
 record MemberUpdateReq(string? Role, bool? Disabled, string? Password);
-record BrandingReq(string? BrandName, string? BrandColor, string? ScanLang, string? WebhookUrl, string? Logo, bool RemoveLogo, string? BrandTag, string? Warning, string? PinTitle, string? PinDesc, string? PinButton, string? LoadTitle, string? ScanTitle, string? DoneTitle, string? DoneDesc);
+record BrandingReq(string? BrandName, string? BrandColor, string? ScanLang, string? WebhookUrl, string? Logo, bool RemoveLogo, string? BrandTag, string? Warning, string? PinTitle, string? PinDesc, string? PinButton, string? LoadTitle, string? ScanTitle, string? DoneTitle, string? DoneDesc, string? Background, bool RemoveBackground, double BgOpacity, int BgBlur);
 record CodeReq(string? Code);
 record ProgressReq(int Percent, string? Stage);
 record CreateUserReq(string? Username, string? Password, string? ServerName, int Credits);

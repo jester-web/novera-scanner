@@ -247,6 +247,18 @@ namespace NoxScanner
                 }
                 catch { /* keep the NOX shield */ }
             }
+            if (_cfg.BackgroundImage != null)
+            {
+                try
+                {
+                    using (var ms = new System.IO.MemoryStream(_cfg.BackgroundImage))
+                    {
+                        var bmp = new System.Windows.Media.Imaging.BitmapImage(); bmp.BeginInit(); bmp.CacheOption = System.Windows.Media.Imaging.BitmapCacheOption.OnLoad; bmp.StreamSource = ms; bmp.EndInit(); bmp.Freeze();
+                        BackgroundImage.Source = bmp; BackgroundImage.Opacity = Math.Max(0, Math.Min(1, _cfg.BackgroundOpacity));
+                    }
+                }
+                catch { }
+            }
 
             if (!string.IsNullOrEmpty(_cfg.BrandColor))
             {
