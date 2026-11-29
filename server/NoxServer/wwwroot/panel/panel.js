@@ -9,7 +9,7 @@ const Nox = (() => {
       body: body !== undefined ? JSON.stringify(body) : undefined,
       credentials: 'same-origin'
     });
-    if (res.status === 401 && !noRedirect) { location.href = '/login.html'; throw new Error('Oturum kapalı.'); }
+    if (res.status === 401 && !noRedirect) { location.href = '/panel/login.html'; throw new Error('Oturum kapalı.'); }
     const text = await res.text();
     let data = null;
     if (text) { try { data = JSON.parse(text); } catch { data = null; } }
@@ -68,19 +68,19 @@ const Nox = (() => {
     shellEl.className = 'shell';
     shellEl.innerHTML = `
       <aside>
-        <a class="brand" href="/"><img src="/shared/logo.svg" alt="">NOX<small>PANEL</small></a>
+        <a class="brand" href="/panel/"><img src="/shared/logo.svg" alt="">NOX<small>PANEL</small></a>
         <div class="teambox">
           <b></b>
           <div class="credits ${!me.unlimited && me.credits <= 0 ? 'zero' : ''}"><strong>${esc(credits)}</strong><span class="dim">oturum</span></div>
-          <a href="/sessions.html">Oturum ekle</a>
+          <a href="/panel/sessions.html">Oturum ekle</a>
         </div>
         <nav class="side-nav">
-          ${link('/', 'scans', 'Taramalar')}
-          ${link('/customize.html', 'custom', 'Özelleştirme', manage)}
-          ${link('/team.html', 'team', 'Ekip', manage)}
-          ${link('/sessions.html', 'sessions', 'Oturumlar')}
-          ${link('/account.html', 'account', 'Hesap')}
-          ${me.role === 'super' ? `<div class="sep"></div>${link('/super.html', 'super', 'Yönetim')}` : ''}
+          ${link('/panel/', 'scans', 'Taramalar')}
+          ${link('/panel/customize.html', 'custom', 'Özelleştirme', manage)}
+          ${link('/panel/team.html', 'team', 'Ekip', manage)}
+          ${link('/panel/sessions.html', 'sessions', 'Oturumlar')}
+          ${link('/panel/account.html', 'account', 'Hesap')}
+${me.role === 'super' ? `<div class="sep"></div>${link('/panel/super.html', 'super', 'Yönetim')}` : ''}
         </nav>
         <div class="side-foot">
           <div><b></b><span>${esc(L.role[me.role === 'super' ? 'super' : me.team_role])}</span></div>
@@ -101,7 +101,7 @@ const Nox = (() => {
     }
     shellEl.querySelector('#logout').addEventListener('click', async () => {
       await api('/api/auth/logout', { body: {} });
-      location.href = '/login.html';
+      location.href = '/panel/login.html';
     });
     return me;
   }
