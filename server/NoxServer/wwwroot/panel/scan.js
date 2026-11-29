@@ -113,7 +113,7 @@
           <section class="card">
             <div class="card-head"><h2>HWID geçmişi</h2><p>${history.length ? `${history.length} önceki tarama` : 'İlk kez taranıyor'}</p></div>
             ${history.length ? `<div class="hist">${history.map(h => `
-              <a href="/scan.html?id=${encodeURIComponent(h.id)}">
+              <a href="/panel/scan.html?id=${encodeURIComponent(h.id)}">
                 <span><span class="pin-cell">${esc(h.pin)}</span> ${esc(h.label || '')}</span>
                 <span>${h.decision ? badge(h.decision, L.decision[h.decision]) : badge(h.verdict, L.verdict[h.verdict])}</span>
                 <small>${esc(fmt(h.received_at))}${h.team ? ' · ' + esc(h.team) : ''}</small>

@@ -58,7 +58,7 @@
         <td>${esc(r.created_by_name || '—')}</td>
         <td title="${esc(fmt(r.created_at))}" class="muted">${esc(ago(r.created_at))}</td>
         <td class="actions">
-          ${r.verdict || r.status === 'scanning' ? `<a class="btn sm" href="/scan.html?id=${encodeURIComponent(r.id)}">${r.verdict ? 'Rapor' : 'İzle'}</a>` : ''}
+          ${r.verdict || r.status === 'scanning' ? `<a class="btn sm" href="/panel/scan.html?id=${encodeURIComponent(r.id)}">${r.verdict ? 'Rapor' : 'İzle'}</a>` : ''}
           ${canOperate ? `<button class="btn sm ghost" data-del="${esc(r.id)}" title="Sil">Sil</button>` : ''}
         </td>
       </tr>`).join('');

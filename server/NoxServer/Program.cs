@@ -94,6 +94,11 @@ var web = app.Environment.WebRootPath;
 var siteFiles = new PhysicalFileProvider(Path.Combine(web, "site"));
 var panelFiles = new PhysicalFileProvider(Path.Combine(web, "panel"));
 var sharedFiles = new PhysicalFileProvider(Path.Combine(web, "shared"));
+var legacyPanelPages = new HashSet<string>(StringComparer.OrdinalIgnoreCase)
+{
+    "/login.html", "/scan.html", "/customize.html", "/team.html",
+    "/sessions.html", "/account.html", "/super.html"
+};
 var panelAssetNames = new HashSet<string>(StringComparer.OrdinalIgnoreCase)
 {
     "/panel.css", "/panel.js", "/login.js", "/dashboard.js", "/customize.js",
@@ -110,6 +115,15 @@ app.Use(async (ctx, next) =>
     await next();
 });
 app.UseRequestDecompression();
+app.Use(async (ctx, next) =>
+{
+    if (legacyPanelPages.Contains(ctx.Request.Path.Value ?? ""))
+    {
+        ctx.Response.Redirect($"/panel{ctx.Request.Path}{ctx.Request.QueryString}");
+        return;
+    }
+    await next();
+});
 app.UseStaticFiles(new StaticFileOptions { FileProvider = sharedFiles, RequestPath = "/shared" });
 // Panel pages use root-relative asset URLs. Serve those assets independently
 // of host detection so they also work behind a single-host Docker proxy.
