@@ -293,7 +293,7 @@ td.actions { text-align: right; white-space: nowrap; }
 .delta-neg { color: var(--muted); font-variant-numeric: tabular-nums; font-weight: 600; }
 
 /* ---------- auth ---------- */
-.auth { min-height: 100vh; display: grid; grid-template-columns: 1fr 1fr; }
+.auth { min-height: 100vh; display: grid; grid-template-columns: 1fr 1fr; background: radial-gradient(700px 500px at 25% 20%, rgba(124,140,255,.18), transparent 70%), radial-gradient(600px 500px at 90% 80%, rgba(166,117,255,.12), transparent 70%); }
 .auth .left { padding: 48px; display: flex; flex-direction: column; border-right: 1px solid var(--line);
   background: radial-gradient(800px 400px at 0% 0%, rgba(255, 255, 255, .05), transparent 60%); }
 .auth .left h1 { font-size: 38px; letter-spacing: -.035em; line-height: 1.08; margin: auto 0 14px; max-width: 460px; font-weight: 650; }
@@ -301,8 +301,8 @@ td.actions { text-align: right; white-space: nowrap; }
 .auth .left ul { margin: 28px 0 0; padding: 0; list-style: none; display: grid; gap: 10px; color: var(--muted); }
 .auth .left li::before { content: "— "; color: var(--dim); }
 .auth .right { display: grid; place-items: center; padding: 48px 24px; }
-.auth form { width: min(380px, 100%); display: grid; gap: 14px; }
-.auth form h2 { margin: 0 0 4px; font-size: 22px; letter-spacing: -.02em; }
+.auth form { width: min(410px, 100%); display: grid; gap: 14px; padding: 30px; border: 1px solid var(--line-2); border-radius: 22px; background: linear-gradient(145deg, rgba(20,29,51,.94), rgba(10,15,29,.94)); box-shadow: 0 24px 70px rgba(0,0,0,.3); }
+.auth form h2 { margin: 0 0 8px; font-size: 27px; letter-spacing: -.03em; }
 .auth form .btn { height: 42px; }
 .auth .switch { color: var(--muted); font-size: 13px; text-align: center; }
 .auth .switch button { background: none; border: 0; padding: 0; color: var(--fg); text-decoration: underline; text-underline-offset: 3px; cursor: pointer; }
