@@ -1,6 +1,6 @@
 (async () => {
   const { esc, api, fmt, toast, say } = Nox;
-  await Nox.shell('sessions', { title: 'Oturumlar', subtitle: 'Bir oturum, bir oyuncunun bir taraması.' });
+  await Nox.shell('sessions');
 
   async function load() {
     const d = await api('/api/team/sessions');

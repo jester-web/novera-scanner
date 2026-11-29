@@ -1,6 +1,6 @@
 (async () => {
   const { esc, api, fmt, ago, L, badge, toast } = Nox;
-  const me = await Nox.shell('scans', { title: 'Taramalar', subtitle: 'PIN oluştur, oyuncuya ver, sonucu burada gör.' });
+  const me = await Nox.shell('scans');
   const canOperate = me.role === 'super' || me.team_role !== 'viewer';
   if (canOperate) document.getElementById('createCard').hidden = false;
 

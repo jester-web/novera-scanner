@@ -1,6 +1,6 @@
 (async () => {
   const { esc, api, toast, say, contrastOn } = Nox;
-  const me = await Nox.shell('custom', { title: 'Özelleştirme', subtitle: 'Tarama aracının görünüşü ve Discord bildirimi.' });
+  const me = await Nox.shell('custom');
   if (!(me.role === 'super' || me.team_role === 'owner' || me.team_role === 'staff')) { location.href = '/panel/'; return; }
 
   const T = {
@@ -14,8 +14,8 @@
     name: b.brand_name || '',
     color: b.brand_color || '#f4f4f5',
     lang: b.scan_lang || 'en',
-    logo: b.brand_logo || null,
-    logoChanged: false, removeLogo: false,
+    logo: b.brand_logo || null, background: b.background_image || null,
+    logoChanged: false, removeLogo: false, backgroundChanged: false, removeBackground: false,
     view: 'pin',
     texts: JSON.parse(localStorage.getItem('nox_design_texts') || '{}'),
     bgOpacity: +(localStorage.getItem('nox_bg_opacity') || .35),
@@ -29,6 +29,7 @@
   extraPanel.className = 'card card-pad designer-extra';
   extraPanel.innerHTML = `<div data-extra="texts" hidden><div class="card-eyebrow">TEXTS</div><div class="tx-grid">
     <label class="field">Brand name<input class="input" data-tx="brandName" maxlength="40"></label><label class="field">Brand tag<input class="input" data-tx="brandTag" maxlength="40"></label><label class="field">Warning line<textarea class="input" data-tx="warning"></textarea></label><label class="field">PIN title<input class="input" data-tx="pinTitle"></label><label class="field">Hint under the boxes<input class="input" data-tx="pinDesc"></label><label class="field">Button label<input class="input" data-tx="pinButton"></label><label class="field">Loading title<input class="input" data-tx="loadTitle"></label><label class="field">Scanning title<input class="input" data-tx="scanTitle"></label><label class="field">Finish title<input class="input" data-tx="doneTitle"></label><label class="field">Finish hint<input class="input" data-tx="doneDesc"></label></div></div><div data-extra="brand" hidden><div class="card-eyebrow">BRAND</div><p class="muted">Logo, renk ve araç dili ayarlarını Palette bölümündeki alanlardan yönetebilirsin.</p></div><div data-extra="options" hidden><div class="card-eyebrow">BACKGROUND TUNING</div><label class="range-label">Opacity <output id="bgOpacityOut"></output></label><input type="range" id="bgOpacity" min="0" max="100"><label class="range-label">Blur <output id="bgBlurOut"></output></label><input type="range" id="bgBlur" min="0" max="24"><p class="hint">Düşük opacity ve hafif blur metinlerin okunabilirliğini artırır.</p></div>`;
+  extraPanel.querySelector('[data-extra="brand"]').innerHTML += '<label class="field" style="margin-top:16px">Background image<input type="file" id="backgroundFile" accept="image/png,image/jpeg,image/webp"></label><button class="btn sm ghost" type="button" id="backgroundRemove">Remove background</button>';
   designerTabs.after(extraPanel);
   const defaults={brandName:'',brandTag:'Scanner',warning:'Only download this tool from noxscanner.com — other sources cannot be trusted.',pinTitle:'Enter your PIN',pinDesc:'6 digits, from your server administrator',pinButton:'Start Scan',loadTitle:'Finalizing report…',scanTitle:'Analyzing your system',doneTitle:'Scan complete',doneDesc:'You may now close this window.'};
   Object.entries(defaults).forEach(([k,v])=>{state.texts[k]=state.texts[k]||v;const el=extraPanel.querySelector(`[data-tx="${k}"]`);if(el){el.value=state.texts[k];el.addEventListener('input',()=>{state.texts[k]=el.value;localStorage.setItem('nox_design_texts',JSON.stringify(state.texts));draw()})}});
@@ -36,7 +37,6 @@
   designerTabs.addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;designerTabs.querySelectorAll('button').forEach(x=>x.classList.toggle('active',x===b));const tab=['palette','texts','brand','options'][[...designerTabs.children].indexOf(b)];palettePanel.hidden=tab!=='palette';extraPanel.querySelectorAll('[data-extra]').forEach(x=>x.hidden=x.dataset.extra!==tab)});
 
   const nameEl = document.getElementById('brandName');
-  const hookEl = document.getElementById('webhook');
   pick = document.getElementById('colorPick');
   nameEl.value = state.name;
   hookEl.value = b.webhook_url || '';
@@ -98,6 +98,8 @@
     e.target.value = '';
   });
   document.getElementById('logoRemove').addEventListener('click', () => { state.logo = null; state.removeLogo = true; state.logoChanged = false; draw(); });
+  document.getElementById('backgroundFile').addEventListener('change', async e => { const file=e.target.files[0]; if(!file)return; const img=await new Promise((ok,no)=>{const i=new Image();i.onload=()=>ok(i);i.onerror=no;i.src=URL.createObjectURL(file)}); const c=document.createElement('canvas'); const s=Math.min(1,1600/Math.max(img.width,img.height)); c.width=Math.round(img.width*s); c.height=Math.round(img.height*s); c.getContext('2d').drawImage(img,0,0,c.width,c.height); state.background=c.toDataURL('image/jpeg',.82); state.backgroundChanged=true; state.removeBackground=false; draw(); e.target.value=''; });
+  document.getElementById('backgroundRemove').addEventListener('click',()=>{state.background=null;state.backgroundChanged=false;state.removeBackground=true;draw()});
 
   document.getElementById('save').addEventListener('click', async ev => {
     const btn = ev.currentTarget;
@@ -105,13 +107,14 @@
     try {
       await api('/api/team/branding', {
         body: {
-          brandName: state.name, brandColor: state.color, scanLang: state.lang, webhookUrl: hookEl.value.trim(),
+          brandName: state.name, brandColor: state.color, scanLang: state.lang, webhookUrl: null,
           logo: state.logoChanged ? state.logo : null, removeLogo: state.removeLogo,
+          background: state.backgroundChanged ? state.background : null, removeBackground: state.removeBackground, bgOpacity: state.bgOpacity, bgBlur: state.bgBlur,
           brandTag: state.texts.brandTag, warning: state.texts.warning, pinTitle: state.texts.pinTitle, pinDesc: state.texts.pinDesc,
           pinButton: state.texts.pinButton, loadTitle: state.texts.loadTitle, scanTitle: state.texts.scanTitle, doneTitle: state.texts.doneTitle, doneDesc: state.texts.doneDesc
         }
       });
-      state.logoChanged = false; state.removeLogo = false;
+      state.logoChanged = false; state.removeLogo = false; state.backgroundChanged = false; state.removeBackground = false;
       say(document.getElementById('saveMsg'), '');
       toast('Kaydedildi. Yeni indirilen tarayıcılarda geçerli.');
     } catch (err) { say(document.getElementById('saveMsg'), err.message, 'err'); }
