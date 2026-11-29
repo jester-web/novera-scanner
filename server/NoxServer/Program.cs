@@ -74,11 +74,8 @@ if (!File.Exists(template.Path))
 bool IsPanel(HttpContext ctx) =>
     ctx.Request.Path.StartsWithSegments("/panel") ||
     ctx.Connection.LocalPort == opts.PanelPort ||
-    opts.PanelHosts.Any(h => string.Equals(
-        h,
-        ctx.Request.Host.Host,
-        StringComparison.OrdinalIgnoreCase
-    ));
+    opts.PanelHosts.Any(h =>
+        string.Equals(h, ctx.Request.Host.Host, StringComparison.OrdinalIgnoreCase));
 
 var web = app.Environment.WebRootPath;
 var siteFiles = new PhysicalFileProvider(Path.Combine(web, "site"));
