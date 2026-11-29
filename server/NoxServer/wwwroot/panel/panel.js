@@ -46,6 +46,7 @@ const Nox = (() => {
 
   const icons = {
     scans: 'M4 6h16M4 12h16M4 18h10',
+    overview: 'M4 19V5M4 19h16M8 15v-3M12 15V8M16 15v-6',
     custom: 'M12 3a9 9 0 1 0 0 18c1.1 0 1.6-.8 1.6-1.6 0-.9-.7-1.4-.7-2.2 0-.9.7-1.5 1.6-1.5H17a4 4 0 0 0 4-4c0-4.7-4-8.7-9-8.7ZM7.5 11.5h.01M10.5 7.5h.01M15 8.5h.01',
     team: 'M16 19v-1a4 4 0 0 0-4-4H7a4 4 0 0 0-4 4v1M9.5 10a3 3 0 1 0 0-6 3 3 0 0 0 0 6ZM21 19v-1a4 4 0 0 0-3-3.9M15 4.1a3 3 0 0 1 0 5.8',
     sessions: 'M4 7a2 2 0 0 1 2-2h12a2 2 0 0 1 2 2v2a2 2 0 0 0 0 6v2a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2v-2a2 2 0 0 0 0-6ZM14 5v14',
@@ -79,6 +80,7 @@ const Nox = (() => {
           ${link('/panel/', 'scans', 'Taramalar')}
           ${link('/panel/customize.html', 'custom', 'Özelleştirme', customize)}
           ${link('/panel/custom-strings.html', 'custom', 'Custom Strings', customize)}
+          ${link('/panel/overview.html', 'overview', 'Overview')}
           ${link('/panel/team.html', 'team', 'Ekip', manage)}
           ${link('/panel/sessions.html', 'sessions', 'Oturumlar')}
           ${link('/panel/account.html', 'account', 'Hesap')}

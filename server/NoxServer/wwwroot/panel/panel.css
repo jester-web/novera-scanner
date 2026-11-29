@@ -62,6 +62,24 @@ main { min-width: 0; }
 .page-head p { margin: 2px 0 0; color: var(--muted); }
 .page-head .spacer { flex: 1; }
 .content { padding: 22px 36px 56px; display: grid; gap: 18px; max-width: 1240px; }
+.overview-top { display:flex; align-items:end; justify-content:space-between; gap:20px; }
+.overview-top h1 { margin:0; font-size:32px; letter-spacing:-.04em; }
+.overview-top p { margin:3px 0 0; color:var(--muted); }
+.license-banner { display:flex; align-items:center; justify-content:center; gap:16px; min-height:112px; text-align:center; flex-wrap:wrap; }
+.license-banner strong { width:100%; font-size:16px; }
+.license-banner span { color:var(--muted); }
+.overview-stats { display:grid; grid-template-columns:repeat(4,1fr); gap:12px; }
+.stat { padding:16px 18px; }
+.stat span,.stat em { color:var(--muted); font-size:12px; font-style:normal; }
+.stat strong { display:block; font-size:30px; margin:5px 0 1px; }
+.overview-columns { display:grid; grid-template-columns:1fr 320px; gap:18px; }
+.overview-chart { min-height:270px; }
+.chart-grid { height:190px; margin:18px 20px; display:flex; align-items:end; gap:5px; border-bottom:1px solid var(--line); background:repeating-linear-gradient(to bottom,transparent 0,transparent 46px,var(--line) 47px); }
+.chart-grid i { flex:1; background:#8fb7ff; border-radius:4px 4px 0 0; opacity:.8; min-height:3px; }
+.distribution { min-height:270px; }
+.donut { width:128px; height:128px; border:14px solid #242428; border-radius:50%; margin:20px auto 14px; display:grid; place-content:center; text-align:center; }
+.donut strong { font-size:25px; }.donut span { color:var(--dim); font-size:11px; }
+.legend { display:grid; gap:8px; padding:0 20px 18px; color:var(--muted); }.legend span { display:flex; justify-content:space-between; }.legend b { color:var(--fg); }.latest { min-height:130px; }.latest .card-head a { margin-left:auto; color:var(--muted); }.overview-empty { padding:38px 20px; text-align:center; color:var(--dim); }.latest a { display:flex; justify-content:space-between; padding:12px 20px; border-top:1px solid var(--line); }.latest small { color:var(--dim); }
 .results-head, .license-head { display: grid; gap: 2px; max-width: 720px; }
 .results-head > span, .license-head > span { color: #8fb7ff; font: 600 11px var(--mono); letter-spacing: .04em; }
 .results-head h1, .license-head h1 { margin: 0; font-size: 32px; letter-spacing: -.04em; line-height: 1.1; }
