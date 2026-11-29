@@ -75,10 +75,21 @@
 
   async function load() {
     clearTimeout(timer);
-    try {
-      rows = await api('/api/pins');
-      render(); stats();
-    } catch { }
+try {
+  rows = await api('/api/pins');
+  render();
+  stats();
+} catch (err) {
+  console.error('NOX API Hatası:', err);
+
+  rowsEl.innerHTML = `
+    <tr>
+      <td colspan="9" class="empty">
+        Veri yüklenemedi: ${esc(err.message || 'Bilinmeyen hata')}
+      </td>
+    </tr>
+  `;
+}
     // Poll quickly while a player is downloading or scanning, slowly otherwise.
     timer = setTimeout(load, rows.some(r => r.status === 'scanning' || r.status === 'downloaded') ? 2500 : 8000);
   }
