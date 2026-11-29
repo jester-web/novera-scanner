@@ -72,8 +72,13 @@ if (!File.Exists(template.Path))
 
 // ---------- two websites on one server: panel (by port or host) and the public site ----------
 bool IsPanel(HttpContext ctx) =>
+    ctx.Request.Path.StartsWithSegments("/panel") ||
     ctx.Connection.LocalPort == opts.PanelPort ||
-    opts.PanelHosts.Any(h => string.Equals(h, ctx.Request.Host.Host, StringComparison.OrdinalIgnoreCase));
+    opts.PanelHosts.Any(h => string.Equals(
+        h,
+        ctx.Request.Host.Host,
+        StringComparison.OrdinalIgnoreCase
+    ));
 
 var web = app.Environment.WebRootPath;
 var siteFiles = new PhysicalFileProvider(Path.Combine(web, "site"));
@@ -91,8 +96,14 @@ app.Use(async (ctx, next) =>
 });
 app.UseRequestDecompression();
 app.UseStaticFiles(new StaticFileOptions { FileProvider = sharedFiles, RequestPath = "/shared" });
-app.UseWhen(IsPanel, b =>
+app.UseWhen(ctx => ctx.Request.Path.StartsWithSegments("/panel"), b =>
 {
+    b.Use(async (ctx, next) =>
+    {
+        ctx.Request.Path = ctx.Request.Path.Value!["/panel".Length..];
+        await next();
+    });
+
     b.UseDefaultFiles(new DefaultFilesOptions { FileProvider = panelFiles });
     b.UseStaticFiles(new StaticFileOptions { FileProvider = panelFiles });
 });
