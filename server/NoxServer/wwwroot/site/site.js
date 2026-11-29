@@ -222,6 +222,14 @@
       } catch { say(t('pin.err.network'), 'err'); }
       finally { go.disabled = false; }
     });
+
+    // Short /d/{PIN} links arrive here with a prefilled PIN and start the
+    // download automatically, while the normal /pin.html page stays manual.
+    const preset = new URLSearchParams(location.search).get('pin') || '';
+    if (/^\d{6}$/.test(preset)) {
+      preset.split('').forEach((c, i) => { boxes[i].value = c; });
+      setTimeout(() => form.requestSubmit(), 120);
+    }
   }
 
   applyLang();

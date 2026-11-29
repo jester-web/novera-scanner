@@ -520,6 +520,12 @@ app.MapPost("/api/team/redeem", (CodeReq req, ClaimsPrincipal user) =>
 }).RequireAuthorization().RequireRateLimiting("login");
 
 // ---------- public ----------
+app.MapGet("/d/{pin}", (string pin) =>
+{
+    if (!Regex.IsMatch(pin ?? "", "^[0-9]{6}$")) return Results.NotFound();
+    return Results.Redirect($"/pin.html?pin={pin}");
+});
+
 app.MapGet("/api/public/info", (HttpContext ctx) =>
 {
     var plans = db.Rows("SELECT sessions,price,badge FROM plans WHERE active=1 ORDER BY sort, sessions");
