@@ -94,6 +94,11 @@ var web = app.Environment.WebRootPath;
 var siteFiles = new PhysicalFileProvider(Path.Combine(web, "site"));
 var panelFiles = new PhysicalFileProvider(Path.Combine(web, "panel"));
 var sharedFiles = new PhysicalFileProvider(Path.Combine(web, "shared"));
+var panelAssetNames = new HashSet<string>(StringComparer.OrdinalIgnoreCase)
+{
+    "/panel.css", "/panel.js", "/login.js", "/dashboard.js", "/customize.js",
+    "/team.js", "/sessions.js", "/account.js", "/scan.js", "/super.js"
+};
 
 app.Use(async (ctx, next) =>
 {
@@ -106,6 +111,12 @@ app.Use(async (ctx, next) =>
 });
 app.UseRequestDecompression();
 app.UseStaticFiles(new StaticFileOptions { FileProvider = sharedFiles, RequestPath = "/shared" });
+// Panel pages use root-relative asset URLs. Serve those assets independently
+// of host detection so they also work behind a single-host Docker proxy.
+app.UseWhen(ctx => panelAssetNames.Contains(ctx.Request.Path.Value ?? ""), b =>
+{
+    b.UseStaticFiles(new StaticFileOptions { FileProvider = panelFiles });
+});
 app.UseWhen(ctx => ctx.Request.Path.StartsWithSegments("/panel"), b =>
 {
     b.Use(async (ctx, next) =>
