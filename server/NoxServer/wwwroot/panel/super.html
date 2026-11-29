@@ -1,0 +1,122 @@
+<!doctype html>
+<html lang="tr">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Yönetim · NOX Panel</title>
+  <link rel="icon" href="/shared/logo.svg">
+  <link rel="stylesheet" href="/panel.css">
+</head>
+<body>
+  <main>
+    <div class="content">
+      <div class="tabs" id="tabs">
+        <button data-t="servers" class="active">Sunucular</button>
+        <button data-t="codes">Oturum kodları</button>
+        <button data-t="plans">Paketler</button>
+        <button data-t="sigs">İmzalar</button>
+        <button data-t="settings">Ayarlar</button>
+      </div>
+
+      <!-- servers -->
+      <div data-p="servers" style="display:grid;gap:18px">
+        <section class="card">
+          <div class="card-head"><h2>Sunucu hesabı aç</h2><p>Kullanıcılar siteden kendileri de kayıt olabilir</p></div>
+          <form class="card-pad row" id="userForm">
+            <label class="field grow">Sunucu adı<input class="input" name="serverName" required maxlength="64"></label>
+            <label class="field grow">Kullanıcı adı<input class="input" name="username" required></label>
+            <label class="field grow">Şifre<input class="input" name="password" type="password" minlength="8" required autocomplete="new-password"></label>
+            <label class="field">Başlangıç oturumu<input class="input" name="credits" type="number" min="0" max="10000" value="0" style="width:120px"></label>
+            <button class="btn primary" type="submit">Oluştur</button>
+          </form>
+        </section>
+        <section class="card">
+          <div class="card-head"><h2>Sunucular</h2><div class="spacer"></div><input class="input" id="userSearch" placeholder="Ara" style="max-width:220px;height:34px"></div>
+          <div class="table-wrap"><table>
+            <thead><tr><th>Sunucu</th><th>Kullanıcı</th><th>Oturum</th><th>Ekip</th><th>PIN / Rapor</th><th>Durum</th><th></th></tr></thead>
+            <tbody id="userRows"></tbody>
+          </table></div>
+        </section>
+      </div>
+
+      <!-- codes -->
+      <div data-p="codes" style="display:grid;gap:18px" hidden>
+        <section class="card">
+          <div class="card-head"><h2>Kod oluştur</h2><p>Discord'da satış yaptıktan sonra müşteriye bu kodu ver</p></div>
+          <form class="card-pad" id="codeForm" style="display:grid;gap:14px">
+            <div class="field">Oturum
+              <div class="row" style="align-items:center">
+                <div class="seg" id="quick"><button type="button" data-n="1">1</button><button type="button" data-n="3">3</button><button type="button" data-n="5">5</button><button type="button" data-n="7">7</button></div>
+                <input class="input" name="sessions" type="number" min="1" max="1000" value="1" style="width:100px">
+              </div>
+            </div>
+            <div class="row">
+              <label class="field">Adet<input class="input" name="count" type="number" min="1" max="50" value="1" style="width:100px"></label>
+              <label class="field grow">Not<input class="input" name="note" maxlength="100" placeholder="Örn. Discord kullanıcı adı, ödeme bilgisi"></label>
+              <button class="btn primary" type="submit">Oluştur</button>
+            </div>
+          </form>
+          <div class="card-pad" id="newCodes" hidden style="border-top:1px solid var(--line);display:grid;gap:6px"></div>
+        </section>
+        <section class="card">
+          <div class="card-head"><h2>Kodlar</h2></div>
+          <div class="table-wrap scroll"><table>
+            <thead><tr><th>Kod</th><th>Oturum</th><th>Not</th><th>Durum</th><th>Oluşturuldu</th><th></th></tr></thead>
+            <tbody id="codeRows"></tbody>
+          </table></div>
+        </section>
+      </div>
+
+      <!-- plans -->
+      <div data-p="plans" hidden>
+        <section class="card">
+          <div class="card-head"><h2>Paketler</h2><p>Ana sitedeki fiyat bölümünde ve panelde görünür</p><div class="spacer"></div><button class="btn sm" id="addPlan">Paket ekle</button></div>
+          <div class="table-wrap"><table>
+            <thead><tr><th>Oturum</th><th>Fiyat (metin)</th><th>Etiket</th><th>Sıra</th><th>Görünür</th><th></th></tr></thead>
+            <tbody id="planRows"></tbody>
+          </table></div>
+          <p class="dim card-pad" style="margin:0;padding-top:4px">Fiyatı boş bırakırsan sitede "Fiyat Discord'da" yazar. Etiket (ör. Popüler) paketi öne çıkarır.</p>
+        </section>
+      </div>
+
+      <!-- signatures -->
+      <div data-p="sigs" style="display:grid;gap:18px" hidden>
+        <section class="card">
+          <div class="card-head"><h2>İmza ekle</h2><p>Tarayıcı her taramadan önce aktif imzaları çeker</p></div>
+          <form class="card-pad row" id="sigForm">
+            <label class="field">Tip<select class="input" name="type" style="width:140px"><option>keyword</option><option>filename</option><option>sha256</option><option>sha1</option><option>memstring</option></select></label>
+            <label class="field grow">Değer<input class="input mono" name="value" required></label>
+            <label class="field grow">Açıklama<input class="input" name="label" maxlength="100"></label>
+            <label class="field">Önem<select class="input" name="severity" style="width:120px"><option value="high">Yüksek</option><option value="medium" selected>Orta</option><option value="low">Düşük</option><option value="info">Bilgi</option></select></label>
+            <button class="btn primary" type="submit">Ekle</button>
+          </form>
+          <p class="dim card-pad" style="margin:0;padding-top:0"><b>keyword</b>: yol/ad içinde geçen kelime · <b>filename</b>: tam dosya adı · <b>sha256/sha1</b>: dosya özeti (sha1 Amcache için) · <b>memstring</b>: FiveM belleğinde aranan metin</p>
+        </section>
+        <section class="card">
+          <div class="card-head"><h2>İmzalar</h2><div class="spacer"></div><input class="input" id="sigSearch" placeholder="Ara" style="max-width:220px;height:34px"></div>
+          <div class="table-wrap scroll"><table>
+            <thead><tr><th>Tip</th><th>Değer</th><th>Açıklama</th><th>Önem</th><th>Durum</th><th></th></tr></thead>
+            <tbody id="sigRows"></tbody>
+          </table></div>
+        </section>
+      </div>
+
+      <!-- settings -->
+      <div data-p="settings" hidden>
+        <section class="card">
+          <div class="card-head"><h2>Satış</h2></div>
+          <form class="card-pad" id="setForm" style="display:grid;gap:14px;max-width:560px">
+            <label class="field">Discord davet linki
+              <input class="input mono" name="discordUrl" placeholder="https://discord.gg/…">
+              <span class="hint">Ana sitedeki "Discord'dan al" butonları ve paneldeki satın alma linki buraya gider. Boşsa "Satış yakında" yazar.</span>
+            </label>
+            <div class="row"><button class="btn primary" type="submit">Kaydet</button><span class="msg" id="setMsg"></span></div>
+          </form>
+        </section>
+      </div>
+    </div>
+  </main>
+  <script src="/panel.js"></script>
+  <script src="/super.js"></script>
+</body>
+</html>

@@ -1,0 +1,77 @@
+<!doctype html>
+<html lang="tr">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Özelleştirme · NOX Panel</title>
+  <link rel="icon" href="/shared/logo.svg">
+  <link rel="stylesheet" href="/panel.css">
+</head>
+<body>
+  <main>
+    <div class="content">
+      <div class="custom">
+        <div style="display:grid;gap:18px">
+          <section class="card">
+            <div class="card-head"><h2>Tarama ekranı</h2><p>Oyuncunun indirdiği araçta görünür</p></div>
+            <div class="card-pad" style="display:grid;gap:18px">
+              <label class="field">Görünen ad
+                <input class="input" id="brandName" maxlength="40" placeholder="Örn. Nova Roleplay">
+                <span class="hint">Logonun altında küçük yazı olarak çıkar. Boş bırakırsan gösterilmez.</span>
+              </label>
+
+              <div class="field">Logo
+                <div class="logo-drop">
+                  <div class="thumb" id="logoThumb"><img src="/shared/logo.svg" alt=""></div>
+                  <label class="btn sm">Görsel seç<input type="file" id="logoFile" accept="image/png,image/jpeg" hidden></label>
+                  <button class="btn sm ghost" id="logoRemove" type="button">Varsayılana dön</button>
+                </div>
+                <span class="hint">PNG veya JPG. Kare ve şeffaf arka planlı görseller en iyi sonucu verir; 256 px'e küçültülür.</span>
+              </div>
+
+              <div class="field">Vurgu rengi
+                <div class="colors" id="colors">
+                  <button data-c="#f4f4f5" aria-label="Beyaz"></button>
+                  <button data-c="#5865f2" aria-label="Discord moru"></button>
+                  <button data-c="#ff5d5d" aria-label="Kırmızı"></button>
+                  <button data-c="#ffb547" aria-label="Turuncu"></button>
+                  <button data-c="#4fd18b" aria-label="Yeşil"></button>
+                  <button data-c="#38bdf8" aria-label="Mavi"></button>
+                  <input type="color" id="colorPick" aria-label="Özel renk">
+                  <span class="mono dim" id="colorHex"></span>
+                </div>
+                <span class="hint">Başlat butonu, ilerleme halkası ve onay işaretinde kullanılır.</span>
+              </div>
+
+              <div class="field">Araç dili
+                <div class="seg" id="lang"><button data-l="tr">Türkçe</button><button data-l="en">English</button></div>
+              </div>
+            </div>
+          </section>
+
+          <section class="card">
+            <div class="card-head"><h2>Discord bildirimi</h2><p>Her tarama bitince kanala mesaj gelir</p></div>
+            <div class="card-pad" style="display:grid;gap:12px">
+              <label class="field">Webhook adresi
+                <input class="input mono" id="webhook" placeholder="https://discord.com/api/webhooks/…">
+                <span class="hint">Kanal ayarları → Entegrasyonlar → Webhook'lar → Yeni webhook → URL'yi kopyala.</span>
+              </label>
+              <div class="row"><button class="btn sm" id="testHook" type="button">Test mesajı gönder</button><span class="msg" id="hookMsg"></span></div>
+            </div>
+          </section>
+
+          <div class="row"><button class="btn primary" id="save">Değişiklikleri kaydet</button><span class="msg" id="saveMsg"></span></div>
+        </div>
+
+        <div class="preview-wrap">
+          <div class="tabs" id="pvTabs"><button data-v="pin" class="active">PIN</button><button data-v="scan">Tarama</button><button data-v="done">Bitti</button></div>
+          <div class="app" id="pv"></div>
+          <p class="dim" style="text-align:center;margin:0;font-size:12.5px">Önizleme. Değişiklikler kaydettikten sonra indirilen yeni PIN'lerde geçerli olur.</p>
+        </div>
+      </div>
+    </div>
+  </main>
+  <script src="/panel.js"></script>
+  <script src="/customize.js"></script>
+</body>
+</html>

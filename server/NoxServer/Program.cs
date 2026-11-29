@@ -1,0 +1,750 @@
+using System.Net.Http.Json;
+using System.Security.Claims;
+using System.Text.Json;
+using System.Text.Json.Nodes;
+using System.Text.RegularExpressions;
+using System.Threading.RateLimiting;
+using Microsoft.AspNetCore.Authentication;
+using Microsoft.AspNetCore.Authentication.Cookies;
+using Microsoft.AspNetCore.DataProtection;
+using Microsoft.Extensions.FileProviders;
+using NoxServer;
+
+var builder = WebApplication.CreateBuilder(args);
+
+var opts = builder.Configuration.GetSection("Nox").Get<NoxOptions>() ?? new NoxOptions();
+var root = builder.Environment.ContentRootPath;
+var dataDir = Path.GetFullPath(Path.Combine(root, opts.DataDir));
+Directory.CreateDirectory(dataDir);
+
+var db = new Db(Path.Combine(dataDir, "nox.db"));
+var template = new ClientTemplate(Path.GetFullPath(Path.Combine(root, opts.ClientExePath)));
+var http = new HttpClient { Timeout = TimeSpan.FromSeconds(10) };
+var panelUrl = string.IsNullOrWhiteSpace(opts.PanelUrl) ? $"http://localhost:{opts.PanelPort}" : opts.PanelUrl.TrimEnd('/');
+
+builder.Services.AddSingleton(opts);
+builder.Services.AddSingleton(db);
+builder.Services.AddDataProtection().PersistKeysToFileSystem(new DirectoryInfo(Path.Combine(dataDir, "keys")));
+builder.Services.AddRequestDecompression();
+builder.WebHost.ConfigureKestrel(k => k.Limits.MaxRequestBodySize = 64 * 1024 * 1024);
+
+builder.Services.AddAuthentication(CookieAuthenticationDefaults.AuthenticationScheme).AddCookie(o =>
+{
+    o.Cookie.Name = "nox_auth";
+    o.Cookie.HttpOnly = true;
+    o.Cookie.SameSite = SameSiteMode.Strict;
+    o.ExpireTimeSpan = TimeSpan.FromHours(12);
+    o.SlidingExpiration = true;
+    o.Events.OnRedirectToLogin = c => { c.Response.StatusCode = 401; return Task.CompletedTask; };
+    o.Events.OnRedirectToAccessDenied = c => { c.Response.StatusCode = 403; return Task.CompletedTask; };
+    o.Events.OnValidatePrincipal = async c =>
+    {
+        var id = c.Principal?.FindFirstValue(ClaimTypes.NameIdentifier);
+        var row = id == null ? null : db.Row("""
+            SELECT u.disabled, COALESCE(o.disabled,0) AS owner_disabled
+            FROM users u LEFT JOIN users o ON o.id=u.parent_id WHERE u.id=$id
+            """, new { id = long.Parse(id) });
+        if (row == null || Convert.ToInt64(row["disabled"]) != 0 || Convert.ToInt64(row["owner_disabled"]) != 0)
+        {
+            c.RejectPrincipal();
+            await c.HttpContext.SignOutAsync();
+        }
+    };
+});
+builder.Services.AddAuthorization(o => o.AddPolicy("super", p => p.RequireRole("super")));
+
+builder.Services.AddRateLimiter(o =>
+{
+    o.RejectionStatusCode = 429;
+    static RateLimitPartition<string> PerIp(HttpContext ctx, int limit) =>
+        RateLimitPartition.GetFixedWindowLimiter(ctx.Connection.RemoteIpAddress?.ToString() ?? "?",
+            _ => new FixedWindowRateLimiterOptions { PermitLimit = limit, Window = TimeSpan.FromMinutes(1) });
+    o.AddPolicy("pin", ctx => PerIp(ctx, 10));
+    o.AddPolicy("login", ctx => PerIp(ctx, 10));
+    o.AddPolicy("client", ctx => PerIp(ctx, 120));
+    o.AddPolicy("webhook", ctx => PerIp(ctx, 5));
+});
+
+var app = builder.Build();
+Seed.Run(db, opts, dataDir, app.Logger);
+if (!File.Exists(template.Path))
+    app.Logger.LogWarning("Scanner EXE bulunamadı: {Path} — önce build.ps1 çalıştır.", template.Path);
+
+// ---------- two websites on one server: panel (by port or host) and the public site ----------
+bool IsPanel(HttpContext ctx) =>
+    ctx.Connection.LocalPort == opts.PanelPort ||
+    opts.PanelHosts.Any(h => string.Equals(h, ctx.Request.Host.Host, StringComparison.OrdinalIgnoreCase));
+
+var web = app.Environment.WebRootPath;
+var siteFiles = new PhysicalFileProvider(Path.Combine(web, "site"));
+var panelFiles = new PhysicalFileProvider(Path.Combine(web, "panel"));
+var sharedFiles = new PhysicalFileProvider(Path.Combine(web, "shared"));
+
+app.Use(async (ctx, next) =>
+{
+    var h = ctx.Response.Headers;
+    h["X-Content-Type-Options"] = "nosniff";
+    h["X-Frame-Options"] = "DENY";
+    h["Referrer-Policy"] = "no-referrer";
+    h["Content-Security-Policy"] = "default-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; frame-ancestors 'none'";
+    await next();
+});
+app.UseRequestDecompression();
+app.UseStaticFiles(new StaticFileOptions { FileProvider = sharedFiles, RequestPath = "/shared" });
+app.UseWhen(IsPanel, b =>
+{
+    b.UseDefaultFiles(new DefaultFilesOptions { FileProvider = panelFiles });
+    b.UseStaticFiles(new StaticFileOptions { FileProvider = panelFiles });
+});
+app.UseWhen(ctx => !IsPanel(ctx), b =>
+{
+    b.UseDefaultFiles(new DefaultFilesOptions { FileProvider = siteFiles });
+    b.UseStaticFiles(new StaticFileOptions { FileProvider = siteFiles });
+});
+app.UseRateLimiter();
+app.UseAuthentication();
+app.UseAuthorization();
+
+// ---------- helpers ----------
+var usernameRx = new Regex("^[a-zA-Z0-9_.-]{3,32}$");
+var webhookRx = new Regex(@"^https://(ptb\.|canary\.)?discord(app)?\.com/api/webhooks/\d+/[\w-]+$");
+var colorRx = new Regex("^#[0-9a-fA-F]{6}$");
+string[] sigTypes = ["keyword", "filename", "sha256", "sha1", "memstring"];
+string[] severities = ["high", "medium", "low", "info"];
+string[] teamRoles = ["staff", "viewer"];
+string[] decisions = ["clean", "cheat", "suspicious"];
+
+static IResult Err(int code, string message) => Results.Json(new { error = message }, statusCode: code);
+
+UserCtx Ctx(ClaimsPrincipal p) => CtxById(p.Id());
+
+UserCtx CtxById(long userId)
+{
+    var u = db.Row("SELECT id,username,role,parent_id,team_role FROM users WHERE id=$id", new { id = userId })!;
+    bool super = (string?)u["role"] == "super";
+    long? parent = u["parent_id"] as long?;
+    var teamRole = super || parent == null ? "owner" : (string?)u["team_role"] ?? "viewer";
+    return new UserCtx((long)u["id"]!, (string)u["username"]!, parent ?? (long)u["id"]!, teamRole, super);
+}
+
+object Me(UserCtx c)
+{
+    var team = db.Row("SELECT server_name,credits,brand_name FROM users WHERE id=$id", new { id = c.TeamId })!;
+    return new
+    {
+        id = c.Id, username = c.Username, role = c.IsSuper ? "super" : "admin", team_role = c.TeamRole, team_id = c.TeamId,
+        team_name = team["server_name"], credits = team["credits"], unlimited = c.IsSuper
+    };
+}
+
+string EffectiveStatus(Dictionary<string, object?> p)
+{
+    var s = (string)p["status"]!;
+    if (s is "waiting" or "downloaded" or "scanning" && string.CompareOrdinal((string)p["expires_at"]!, Db.Now()) < 0) return "expired";
+    return s;
+}
+
+void Credit(long teamId, int delta, string reason, long? userId, string? pin)
+{
+    db.Exec("UPDATE users SET credits=credits+$d WHERE id=$t", new { d = delta, t = teamId });
+    db.Exec("INSERT INTO credit_log(team_id,delta,reason,user_id,pin,created_at) VALUES($t,$d,$r,$u,$p,$now)",
+        new { t = teamId, d = delta, r = reason, u = userId, p = pin, now = Db.Now() });
+}
+
+// PINs that expired before anyone downloaded them give their session back.
+void RefundExpired(long? teamId)
+{
+    var rows = db.Rows("SELECT id,pin,owner_id FROM pins WHERE status='waiting' AND charged=1 AND refunded=0 AND expires_at <= $now" +
+                       (teamId == null ? "" : " AND owner_id=$t"), new { now = Db.Now(), t = teamId });
+    foreach (var r in rows)
+        if (db.Exec("UPDATE pins SET refunded=1 WHERE id=$id AND refunded=0", new { id = r["id"] }) == 1)
+            Credit((long)r["owner_id"]!, 1, "PIN kullanılmadan süresi doldu (iade)", null, (string)r["pin"]!);
+}
+
+async Task SignIn(HttpContext ctx, Dictionary<string, object?> u)
+{
+    var claims = new[]
+    {
+        new Claim(ClaimTypes.NameIdentifier, u["id"]!.ToString()!),
+        new Claim(ClaimTypes.Name, (string)u["username"]!),
+        new Claim(ClaimTypes.Role, (string)u["role"]!),
+    };
+    await ctx.SignInAsync(new ClaimsPrincipal(new ClaimsIdentity(claims, CookieAuthenticationDefaults.AuthenticationScheme)));
+}
+
+bool UsernameTaken(string username) => db.Scalar("SELECT COUNT(*) FROM users WHERE username=$u", new { u = username }) is long c && c > 0;
+
+IResult? RedeemCode(string? raw, long teamId, long userId)
+{
+    var code = db.Row("SELECT * FROM codes WHERE code=$c", new { c = (raw ?? "").Trim().ToUpperInvariant() });
+    if (code == null || Convert.ToInt64(code["revoked"]) != 0 || code["used_by"] != null) return Err(400, "Kod geçersiz veya daha önce kullanılmış.");
+    if (db.Exec("UPDATE codes SET used_by=$t, used_at=$now WHERE id=$id AND used_by IS NULL", new { t = teamId, now = Db.Now(), id = code["id"] }) != 1)
+        return Err(400, "Kod daha önce kullanılmış.");
+    var n = Convert.ToInt32(code["sessions"]);
+    Credit(teamId, n, $"Kod kullanıldı ({n} oturum)", userId, null);
+    return null;
+}
+
+async Task Webhook(string url, object payload)
+{
+    try { using var _ = await http.PostAsJsonAsync(url, payload); } catch { /* Discord down or URL removed */ }
+}
+
+object Embed(string title, string description, int color, IEnumerable<object> fields, string? link) => new
+{
+    username = "NOX Scanner",
+    embeds = new[] { new { title, description, color, url = link, fields, timestamp = DateTime.UtcNow.ToString("o") } }
+};
+
+const string ActivePin = "status IN ('waiting','downloaded','scanning') AND expires_at > $now";
+
+// ---------- auth ----------
+app.MapPost("/api/auth/login", async (LoginReq req, HttpContext ctx) =>
+{
+    var u = db.Row("SELECT * FROM users WHERE username=$u", new { u = req.Username?.Trim() ?? "" });
+    if (u == null || !Passwords.Verify(req.Password ?? "", (string)u["pass_hash"]!))
+        return Err(401, "Kullanıcı adı veya şifre hatalı.");
+    if (Convert.ToInt64(u["disabled"]) != 0) return Err(403, "Bu hesap devre dışı bırakılmış.");
+    if (u["parent_id"] is long parent && db.Scalar("SELECT disabled FROM users WHERE id=$id", new { id = parent }) is long d && d != 0)
+        return Err(403, "Bağlı olduğun ekip hesabı devre dışı.");
+    await SignIn(ctx, u);
+    return Results.Json(Me(CtxById((long)u["id"]!)));
+}).RequireRateLimiting("login");
+
+app.MapPost("/api/auth/register", async (RegisterReq req, HttpContext ctx) =>
+{
+    var username = req.Username?.Trim() ?? "";
+    if (!usernameRx.IsMatch(username)) return Err(400, "Kullanıcı adı 3-32 karakter olmalı (harf, rakam, _ . -).");
+    if ((req.Password ?? "").Length < 8) return Err(400, "Şifre en az 8 karakter olmalı.");
+    var serverName = (req.ServerName ?? "").Trim();
+    if (serverName.Length is < 2 or > 64) return Err(400, "Sunucu adı 2-64 karakter olmalı.");
+    if (UsernameTaken(username)) return Err(400, "Bu kullanıcı adı alınmış.");
+    var hasCode = !string.IsNullOrWhiteSpace(req.Code);
+    if (hasCode)
+    {
+        var code = db.Row("SELECT revoked,used_by FROM codes WHERE code=$c", new { c = req.Code!.Trim().ToUpperInvariant() });
+        if (code == null || Convert.ToInt64(code["revoked"]) != 0 || code["used_by"] != null) return Err(400, "Kod geçersiz veya daha önce kullanılmış.");
+    }
+
+    var id = db.Insert("INSERT INTO users(username,pass_hash,role,team_role,server_name,brand_name,credits,created_at) VALUES($u,$h,'admin','owner',$s,$s,0,$t)",
+        new { u = username, h = Passwords.Hash(req.Password!), s = serverName, t = Db.Now() });
+    if (hasCode) RedeemCode(req.Code, id, id);
+    var row = db.Row("SELECT * FROM users WHERE id=$id", new { id })!;
+    await SignIn(ctx, row);
+    return Results.Json(new { id });
+}).RequireRateLimiting("login");
+
+app.MapPost("/api/auth/logout", async (HttpContext ctx) => { await ctx.SignOutAsync(); return Results.Ok(); });
+
+app.MapGet("/api/auth/me", (ClaimsPrincipal user) => Results.Json(Me(Ctx(user)))).RequireAuthorization();
+
+app.MapPost("/api/auth/password", (PasswordReq req, ClaimsPrincipal user) =>
+{
+    var u = db.Row("SELECT pass_hash FROM users WHERE id=$id", new { id = user.Id() })!;
+    if (!Passwords.Verify(req.Current ?? "", (string)u["pass_hash"]!)) return Err(400, "Mevcut şifre hatalı.");
+    if ((req.New ?? "").Length < 8) return Err(400, "Yeni şifre en az 8 karakter olmalı.");
+    db.Exec("UPDATE users SET pass_hash=$h WHERE id=$id", new { h = Passwords.Hash(req.New!), id = user.Id() });
+    return Results.Ok();
+}).RequireAuthorization().RequireRateLimiting("login");
+
+// ---------- pins ----------
+app.MapGet("/api/pins", (ClaimsPrincipal user) =>
+{
+    var c = Ctx(user);
+    RefundExpired(c.IsSuper ? null : c.TeamId);
+    var sql = """
+        SELECT p.id,p.pin,p.label,p.status,p.created_at,p.expires_at,p.progress,p.stage,p.refunded,
+               u.server_name AS team, cb.username AS created_by_name,
+               s.verdict,s.high,s.medium,s.low,s.info,s.machine,s.win_user,s.decision,
+               (SELECT COUNT(*) FROM scans s2 JOIN pins p2 ON p2.id=s2.pin_id
+                 WHERE s.hwid IS NOT NULL AND s2.hwid=s.hwid AND p2.owner_id=p.owner_id AND s2.id<>s.id) AS hwid_seen
+        FROM pins p JOIN users u ON u.id=p.owner_id LEFT JOIN users cb ON cb.id=p.created_by LEFT JOIN scans s ON s.pin_id=p.id
+        """ + (c.IsSuper ? "" : " WHERE p.owner_id=$team") + " ORDER BY p.id DESC LIMIT 500";
+    var rows = db.Rows(sql, new { team = c.TeamId });
+    foreach (var r in rows) r["status"] = EffectiveStatus(r);
+    return Results.Json(rows);
+}).RequireAuthorization();
+
+app.MapPost("/api/pins", (PinReq req, ClaimsPrincipal user) =>
+{
+    var c = Ctx(user);
+    if (!c.CanOperate) return Err(403, "Bu işlem için yetkin yok.");
+    RefundExpired(c.TeamId);
+    var label = (req.Label ?? "").Trim();
+    if (label.Length > 80) label = label[..80];
+
+    string pin;
+    int tries = 0;
+    do
+    {
+        pin = Keys.Pin();
+        if (++tries > 50) return Err(500, "PIN üretilemedi, tekrar dene.");
+    } while (db.Scalar($"SELECT COUNT(*) FROM pins WHERE pin=$pin AND {ActivePin}", new { pin, now = Db.Now() }) is long n && n > 0);
+
+    if (!c.IsSuper && db.Exec("UPDATE users SET credits=credits-1 WHERE id=$t AND credits>0", new { t = c.TeamId }) != 1)
+        return Err(402, "Oturum hakkın kalmadı. Oturumlar sayfasından kod kullan veya paket satın al.");
+
+    var id = db.Insert("INSERT INTO pins(pin,owner_id,created_by,label,status,charged,created_at,expires_at) VALUES($pin,$team,$uid,$label,'waiting',$ch,$t,$e)",
+        new { pin, team = c.TeamId, uid = c.Id, label, ch = c.IsSuper ? 0 : 1, t = Db.Now(), e = Db.Iso(DateTime.UtcNow.AddMinutes(opts.PinTtlMinutes)) });
+    if (!c.IsSuper)
+        db.Exec("INSERT INTO credit_log(team_id,delta,reason,user_id,pin,created_at) VALUES($t,-1,'PIN oluşturuldu',$u,$p,$now)",
+            new { t = c.TeamId, u = c.Id, p = pin, now = Db.Now() });
+    return Results.Json(new { id, pin, expires_at = db.Scalar("SELECT expires_at FROM pins WHERE id=$id", new { id }) });
+}).RequireAuthorization();
+
+app.MapDelete("/api/pins/{id:long}", (long id, ClaimsPrincipal user) =>
+{
+    var c = Ctx(user);
+    if (!c.CanOperate) return Err(403, "Bu işlem için yetkin yok.");
+    var p = db.Row("SELECT * FROM pins WHERE id=$id", new { id });
+    if (p == null || (!c.IsSuper && (long)p["owner_id"]! != c.TeamId)) return Err(404, "Kayıt bulunamadı.");
+    bool refund = Convert.ToInt64(p["charged"]) == 1 && Convert.ToInt64(p["refunded"]) == 0 && (string)p["status"]! == "waiting";
+    db.Exec("DELETE FROM pins WHERE id=$id", new { id });
+    if (refund) Credit((long)p["owner_id"]!, 1, "Kullanılmamış PIN silindi (iade)", c.Id, (string)p["pin"]!);
+    return Results.Json(new { refunded = refund });
+}).RequireAuthorization();
+
+app.MapGet("/api/scans/{pinId:long}", (long pinId, ClaimsPrincipal user) =>
+{
+    var c = Ctx(user);
+    var p = db.Row("""
+        SELECT p.id,p.pin,p.label,p.status,p.created_at,p.expires_at,p.downloaded_at,p.started_at,p.completed_at,p.progress,p.stage,
+               p.owner_id,p.download_ip,p.client_ip,u.username AS owner,u.server_name,cb.username AS created_by_name
+        FROM pins p JOIN users u ON u.id=p.owner_id LEFT JOIN users cb ON cb.id=p.created_by WHERE p.id=$id
+        """, new { id = pinId });
+    if (p == null || (!c.IsSuper && (long)p["owner_id"]! != c.TeamId)) return Err(404, "Kayıt bulunamadı.");
+    p["status"] = EffectiveStatus(p);
+    var s = db.Row("SELECT verdict,high,medium,low,info,received_at,hwid,decision,decision_note,decided_by,decided_at,report FROM scans WHERE pin_id=$id", new { id = pinId });
+    var report = s?["report"] as string;
+    s?.Remove("report");
+
+    List<Dictionary<string, object?>> history = [];
+    if (s?["hwid"] is string hwid)
+        history = db.Rows("""
+            SELECT p.id,p.pin,p.label,s.received_at,s.verdict,s.decision,u.server_name AS team
+            FROM scans s JOIN pins p ON p.id=s.pin_id JOIN users u ON u.id=p.owner_id
+            WHERE s.hwid=$h AND s.pin_id<>$id
+            """ + (c.IsSuper ? "" : " AND p.owner_id=$team") + " ORDER BY s.id DESC LIMIT 50",
+            new { h = hwid, id = pinId, team = c.TeamId });
+
+    var json = $"{{\"pin\":{JsonSerializer.Serialize(p)},\"scan\":{JsonSerializer.Serialize(s)},\"history\":{JsonSerializer.Serialize(history)},\"can_decide\":{(c.CanOperate ? "true" : "false")},\"report\":{report ?? "null"}}}";
+    return Results.Text(json, "application/json");
+}).RequireAuthorization();
+
+app.MapPost("/api/scans/{pinId:long}/decision", (long pinId, DecisionReq req, ClaimsPrincipal user) =>
+{
+    var c = Ctx(user);
+    if (!c.CanOperate) return Err(403, "Bu işlem için yetkin yok.");
+    var p = db.Row("SELECT owner_id FROM pins WHERE id=$id", new { id = pinId });
+    if (p == null || (!c.IsSuper && (long)p["owner_id"]! != c.TeamId)) return Err(404, "Kayıt bulunamadı.");
+    var decision = string.IsNullOrWhiteSpace(req.Decision) ? null : req.Decision.Trim();
+    if (decision != null && !decisions.Contains(decision)) return Err(400, "Geçersiz karar.");
+    var note = (req.Note ?? "").Trim();
+    if (note.Length > 1000) note = note[..1000];
+    var n = db.Exec("UPDATE scans SET decision=$d, decision_note=$n, decided_by=$by, decided_at=$t WHERE pin_id=$id",
+        new { d = decision, n = note, by = c.Username, t = Db.Now(), id = pinId });
+    return n > 0 ? Results.Ok() : Err(404, "Bu PIN için rapor yok.");
+}).RequireAuthorization();
+
+// ---------- team: members, branding, sessions ----------
+app.MapGet("/api/team", (ClaimsPrincipal user) =>
+{
+    var c = Ctx(user);
+    var members = db.Rows("""
+        SELECT u.id,u.username,u.team_role AS role,u.disabled,u.created_at,
+               (SELECT COUNT(*) FROM pins p WHERE p.created_by=u.id) AS pin_count
+        FROM users u WHERE u.id=$team OR u.parent_id=$team ORDER BY u.parent_id IS NOT NULL, u.id
+        """, new { team = c.TeamId });
+    foreach (var m in members) if ((long)m["id"]! == c.TeamId) m["role"] = "owner";
+    return Results.Json(new { can_manage = c.CanManage, max = opts.MaxTeamMembers, members });
+}).RequireAuthorization();
+
+app.MapPost("/api/team/members", (MemberReq req, ClaimsPrincipal user) =>
+{
+    var c = Ctx(user);
+    if (!c.CanManage) return Err(403, "Ekibi yalnızca hesap sahibi yönetebilir.");
+    var username = req.Username?.Trim() ?? "";
+    if (!usernameRx.IsMatch(username)) return Err(400, "Kullanıcı adı 3-32 karakter olmalı (harf, rakam, _ . -).");
+    if ((req.Password ?? "").Length < 8) return Err(400, "Şifre en az 8 karakter olmalı.");
+    if (!teamRoles.Contains(req.Role)) return Err(400, "Geçersiz rol.");
+    if (UsernameTaken(username)) return Err(400, "Bu kullanıcı adı alınmış.");
+    if (db.Scalar("SELECT COUNT(*) FROM users WHERE parent_id=$t", new { t = c.TeamId }) is long n && n >= opts.MaxTeamMembers)
+        return Err(400, $"Ekip en fazla {opts.MaxTeamMembers} kişi olabilir.");
+    var id = db.Insert("INSERT INTO users(username,pass_hash,role,parent_id,team_role,created_at) VALUES($u,$h,'admin',$t,$r,$now)",
+        new { u = username, h = Passwords.Hash(req.Password!), t = c.TeamId, r = req.Role, now = Db.Now() });
+    return Results.Json(new { id });
+}).RequireAuthorization();
+
+app.MapPost("/api/team/members/{id:long}", (long id, MemberUpdateReq req, ClaimsPrincipal user) =>
+{
+    var c = Ctx(user);
+    if (!c.CanManage) return Err(403, "Ekibi yalnızca hesap sahibi yönetebilir.");
+    if (db.Row("SELECT id FROM users WHERE id=$id AND parent_id=$t", new { id, t = c.TeamId }) == null) return Err(404, "Üye bulunamadı.");
+    if (req.Role != null)
+    {
+        if (!teamRoles.Contains(req.Role)) return Err(400, "Geçersiz rol.");
+        db.Exec("UPDATE users SET team_role=$r WHERE id=$id", new { r = req.Role, id });
+    }
+    if (req.Disabled is bool dis) db.Exec("UPDATE users SET disabled=$d WHERE id=$id", new { d = dis ? 1 : 0, id });
+    if (!string.IsNullOrEmpty(req.Password))
+    {
+        if (req.Password.Length < 8) return Err(400, "Şifre en az 8 karakter olmalı.");
+        db.Exec("UPDATE users SET pass_hash=$h WHERE id=$id", new { h = Passwords.Hash(req.Password), id });
+    }
+    return Results.Ok();
+}).RequireAuthorization();
+
+app.MapDelete("/api/team/members/{id:long}", (long id, ClaimsPrincipal user) =>
+{
+    var c = Ctx(user);
+    if (!c.CanManage) return Err(403, "Ekibi yalnızca hesap sahibi yönetebilir.");
+    // Keep the member's PINs: they belong to the team; only the creator link is cleared.
+    db.Exec("UPDATE pins SET created_by=NULL WHERE created_by=$id AND owner_id=$t", new { id, t = c.TeamId });
+    return db.Exec("DELETE FROM users WHERE id=$id AND parent_id=$t", new { id, t = c.TeamId }) > 0 ? Results.Ok() : Err(404, "Üye bulunamadı.");
+}).RequireAuthorization();
+
+app.MapGet("/api/team/branding", (ClaimsPrincipal user) =>
+{
+    var c = Ctx(user);
+    var b = db.Row("SELECT server_name,brand_name,brand_color,brand_logo,scan_lang,webhook_url FROM users WHERE id=$t", new { t = c.TeamId })!;
+    if (!c.CanManage) b["webhook_url"] = null;
+    b["can_manage"] = c.CanManage;
+    return Results.Json(b);
+}).RequireAuthorization();
+
+app.MapPost("/api/team/branding", (BrandingReq req, ClaimsPrincipal user) =>
+{
+    var c = Ctx(user);
+    if (!c.CanManage) return Err(403, "Özelleştirmeyi yalnızca hesap sahibi değiştirebilir.");
+    var name = (req.BrandName ?? "").Trim();
+    if (name.Length > 40) return Err(400, "Görünen ad en fazla 40 karakter olabilir.");
+    var color = string.IsNullOrWhiteSpace(req.BrandColor) ? null : req.BrandColor.Trim();
+    if (color != null && !colorRx.IsMatch(color)) return Err(400, "Renk #RRGGBB biçiminde olmalı.");
+    var lang = req.ScanLang is "tr" or "en" ? req.ScanLang : "en";
+    var hook = string.IsNullOrWhiteSpace(req.WebhookUrl) ? null : req.WebhookUrl.Trim();
+    if (hook != null && !webhookRx.IsMatch(hook)) return Err(400, "Discord webhook adresi https://discord.com/api/webhooks/... biçiminde olmalı.");
+
+    string? logo = db.Scalar("SELECT brand_logo FROM users WHERE id=$t", new { t = c.TeamId }) as string;
+    if (req.RemoveLogo) logo = null;
+    else if (!string.IsNullOrEmpty(req.Logo))
+    {
+        var m = Regex.Match(req.Logo, "^data:image/(png|jpeg);base64,([A-Za-z0-9+/=]+)$");
+        if (!m.Success) return Err(400, "Logo PNG veya JPG olmalı.");
+        byte[] bytes;
+        try { bytes = Convert.FromBase64String(m.Groups[2].Value); } catch { return Err(400, "Logo okunamadı."); }
+        if (bytes.Length > 150 * 1024) return Err(400, "Logo en fazla 150 KB olabilir.");
+        bool png = bytes.Length > 8 && bytes[0] == 0x89 && bytes[1] == 0x50 && bytes[2] == 0x4E && bytes[3] == 0x47;
+        bool jpg = bytes.Length > 3 && bytes[0] == 0xFF && bytes[1] == 0xD8 && bytes[2] == 0xFF;
+        if (!png && !jpg) return Err(400, "Logo PNG veya JPG olmalı.");
+        logo = req.Logo;
+    }
+    db.Exec("UPDATE users SET brand_name=$n, brand_color=$c, scan_lang=$l, webhook_url=$w, brand_logo=$logo WHERE id=$t",
+        new { n = name.Length == 0 ? null : name, c = color, l = lang, w = hook, logo, t = c.TeamId });
+    return Results.Ok();
+}).RequireAuthorization();
+
+app.MapPost("/api/team/webhook-test", async (ClaimsPrincipal user) =>
+{
+    var c = Ctx(user);
+    if (!c.CanManage) return Err(403, "Yetkin yok.");
+    var hook = db.Scalar("SELECT webhook_url FROM users WHERE id=$t", new { t = c.TeamId }) as string;
+    if (hook == null) return Err(400, "Önce webhook adresini kaydet.");
+    using var res = await http.PostAsJsonAsync(hook, Embed("NOX bağlantı testi", "Tarama sonuçları bu kanala düşecek.", 0xF4F4F5, [], panelUrl));
+    return res.IsSuccessStatusCode ? Results.Ok() : Err(400, $"Discord isteği reddetti ({(int)res.StatusCode}). Adresi kontrol et.");
+}).RequireAuthorization().RequireRateLimiting("webhook");
+
+app.MapGet("/api/team/sessions", (ClaimsPrincipal user) =>
+{
+    var c = Ctx(user);
+    RefundExpired(c.TeamId);
+    var credits = db.Scalar("SELECT credits FROM users WHERE id=$t", new { t = c.TeamId });
+    var log = db.Rows("""
+        SELECT l.delta,l.reason,l.pin,l.created_at,u.username FROM credit_log l LEFT JOIN users u ON u.id=l.user_id
+        WHERE l.team_id=$t ORDER BY l.id DESC LIMIT 100
+        """, new { t = c.TeamId });
+    var used = db.Scalar("SELECT COUNT(*) FROM pins p JOIN scans s ON s.pin_id=p.id WHERE p.owner_id=$t", new { t = c.TeamId });
+    return Results.Json(new { credits, unlimited = c.IsSuper, used, can_manage = c.CanManage, log });
+}).RequireAuthorization();
+
+app.MapPost("/api/team/redeem", (CodeReq req, ClaimsPrincipal user) =>
+{
+    var c = Ctx(user);
+    if (!c.CanManage) return Err(403, "Kodu yalnızca hesap sahibi kullanabilir.");
+    return RedeemCode(req.Code, c.TeamId, c.Id) ?? Results.Json(new { credits = db.Scalar("SELECT credits FROM users WHERE id=$t", new { t = c.TeamId }) });
+}).RequireAuthorization().RequireRateLimiting("login");
+
+// ---------- public ----------
+app.MapGet("/api/public/info", () =>
+{
+    var plans = db.Rows("SELECT sessions,price,badge FROM plans WHERE active=1 ORDER BY sort, sessions");
+    var discord = db.Scalar("SELECT value FROM settings WHERE key='discord_url'") as string;
+    return Results.Json(new { plans, discord_url = discord, panel_url = panelUrl });
+});
+
+app.MapPost("/api/download", (DownloadReq req, HttpContext ctx) =>
+{
+    var pin = (req.Pin ?? "").Trim();
+    if (!Regex.IsMatch(pin, "^[0-9]{6}$")) return Err(400, "pin_format");
+    var p = db.Row("""
+        SELECT p.*, u.disabled, u.server_name, u.brand_name, u.brand_color, u.brand_logo, u.scan_lang
+        FROM pins p JOIN users u ON u.id=p.owner_id
+        WHERE p.pin=$pin AND p.status IN ('waiting','downloaded') AND p.expires_at > $now ORDER BY p.id DESC LIMIT 1
+        """, new { pin, now = Db.Now() });
+    if (p == null) return Err(404, "pin_invalid");
+    if (Convert.ToInt64(p["disabled"]) != 0) return Err(403, "team_disabled");
+
+    var token = p["token"] as string ?? Keys.Token();
+    db.Exec("UPDATE pins SET status='downloaded', token=$token, downloaded_at=COALESCE(downloaded_at,$t), download_ip=$ip, expires_at=$e WHERE id=$id",
+        new { token, t = Db.Now(), ip = ctx.Connection.RemoteIpAddress?.ToString(), e = Db.Iso(DateTime.UtcNow.AddMinutes(opts.RunWindowMinutes)), id = p["id"] });
+
+    var server = string.IsNullOrWhiteSpace(opts.PublicUrl) ? $"{ctx.Request.Scheme}://{ctx.Request.Host}" : opts.PublicUrl.TrimEnd('/');
+    var logo = p["brand_logo"] as string;
+    var brand = new
+    {
+        name = (p["brand_name"] as string) ?? "",
+        color = (p["brand_color"] as string) ?? "",
+        lang = (p["scan_lang"] as string) ?? "en",
+        logo = logo == null ? "" : logo[(logo.IndexOf(',') + 1)..],
+    };
+    var bytes = template.Build(JsonSerializer.Serialize(new { pin, server, token, brand }));
+    if (bytes == null) return Err(503, "exe_missing");
+    return Results.File(bytes, "application/octet-stream", $"NoxScanner_{pin}.exe");
+}).RequireRateLimiting("pin");
+
+// ---------- scanner client ----------
+Dictionary<string, object?>? PinByToken(HttpContext ctx)
+{
+    var token = ctx.Request.Headers["X-Nox-Token"].ToString();
+    if (token.Length != 64) return null;
+    return db.Row("SELECT * FROM pins WHERE token=$token", new { token });
+}
+
+app.MapPost("/api/client/hello", (HttpContext ctx) =>
+{
+    var p = PinByToken(ctx);
+    if (p == null) return Err(401, "invalid_token");
+    var st = EffectiveStatus(p);
+    if (st is not ("downloaded" or "scanning")) return Err(410, st == "completed" ? "already_completed" : "expired");
+    db.Exec("UPDATE pins SET status='scanning', started_at=$t, client_ip=$ip, progress=0, stage=NULL WHERE id=$id",
+        new { t = Db.Now(), ip = ctx.Connection.RemoteIpAddress?.ToString(), id = p["id"] });
+    var sigs = db.Rows("SELECT id,type,value,label,severity FROM signatures WHERE enabled=1");
+    return Results.Json(new { pin = p["pin"], signatures = sigs });
+}).RequireRateLimiting("client");
+
+app.MapPost("/api/client/progress", (ProgressReq req, HttpContext ctx) =>
+{
+    var p = PinByToken(ctx);
+    if (p == null) return Err(401, "invalid_token");
+    if (EffectiveStatus(p) != "scanning") return Err(410, "not_scanning");
+    var stage = (req.Stage ?? "").Trim();
+    if (stage.Length > 60) stage = stage[..60];
+    db.Exec("UPDATE pins SET progress=$p, stage=$s WHERE id=$id", new { p = Math.Clamp(req.Percent, 0, 100), s = stage, id = p["id"] });
+    return Results.Ok();
+}).RequireRateLimiting("client");
+
+app.MapPost("/api/client/report", async (HttpContext ctx) =>
+{
+    var p = PinByToken(ctx);
+    if (p == null) return Err(401, "invalid_token");
+    if (EffectiveStatus(p) != "scanning") return Err(410, "not_scanning");
+
+    string body;
+    using (var sr = new StreamReader(ctx.Request.Body)) body = await sr.ReadToEndAsync();
+    JsonNode? node;
+    try { node = JsonNode.Parse(body); } catch { return Err(400, "bad_json"); }
+    if (node is not JsonObject obj) return Err(400, "bad_json");
+
+    int high = 0, medium = 0, low = 0, info = 0;
+    if (obj["findings"] is JsonArray findings)
+        foreach (var f in findings)
+        {
+            switch (f?["severity"]?.GetValue<string>())
+            {
+                case "high": high++; break;
+                case "medium": medium++; break;
+                case "low": low++; break;
+                default: info++; break;
+            }
+        }
+    var verdict = high > 0 ? "detected" : medium > 0 ? "suspicious" : "clean";
+    string? Str(string key) => obj["system"]?[key] is JsonValue v && v.TryGetValue<string>(out var s) ? s : null;
+    long? dur = obj["durationMs"] is JsonValue dv && dv.TryGetValue<long>(out var d) ? d : null;
+
+    db.Exec("""
+        INSERT INTO scans(pin_id,received_at,verdict,high,medium,low,info,machine,win_user,hwid,duration_ms,report)
+        VALUES($pid,$t,$verdict,$high,$medium,$low,$info,$machine,$user,$hwid,$dur,$report)
+        ON CONFLICT(pin_id) DO UPDATE SET received_at=$t,verdict=$verdict,high=$high,medium=$medium,low=$low,info=$info,
+            machine=$machine,win_user=$user,hwid=$hwid,duration_ms=$dur,report=$report
+        """,
+        new { pid = p["id"], t = Db.Now(), verdict, high, medium, low, info, machine = Str("machineName"), user = Str("userName"), hwid = Str("hwid"), dur, report = obj.ToJsonString() });
+    db.Exec("UPDATE pins SET status='completed', completed_at=$t, progress=100 WHERE id=$id", new { t = Db.Now(), id = p["id"] });
+
+    var team = db.Row("SELECT webhook_url FROM users WHERE id=$t", new { t = p["owner_id"] });
+    if (team?["webhook_url"] is string hook)
+    {
+        var (title, color) = verdict switch
+        {
+            "detected" => ("Eşleşme bulundu", 0xFF5D5D),
+            "suspicious" => ("Şüpheli bulgular var", 0xFFB547),
+            _ => ("Temiz görünüyor", 0x4FD18B),
+        };
+        var seen = Str("hwid") is string hw
+            ? db.Scalar("SELECT COUNT(*) FROM scans s JOIN pins p ON p.id=s.pin_id WHERE s.hwid=$h AND p.owner_id=$o AND s.pin_id<>$id",
+                new { h = hw, o = p["owner_id"], id = p["id"] }) as long? ?? 0 : 0;
+        var fields = new List<object>
+        {
+            new { name = "PIN", value = (string)p["pin"]!, inline = true },
+            new { name = "Bulgular", value = $"{high} yüksek · {medium} orta · {low} düşük", inline = true },
+            new { name = "Bilgisayar", value = $"{Str("machineName") ?? "?"} / {Str("userName") ?? "?"}", inline = true },
+        };
+        if (!string.IsNullOrEmpty(p["label"] as string)) fields.Add(new { name = "Not", value = (string)p["label"]!, inline = false });
+        if (seen > 0) fields.Add(new { name = "HWID geçmişi", value = $"Bu bilgisayar daha önce {seen} kez tarandı.", inline = false });
+        _ = Webhook(hook, Embed($"Tarama tamamlandı: {title}", "Raporu panelde aç.", color, fields, $"{panelUrl}/scan.html?id={p["id"]}"));
+    }
+    return Results.Ok(new { ok = true });
+}).RequireRateLimiting("client");
+
+// ---------- super admin ----------
+var super = app.MapGroup("/api/super").RequireAuthorization("super");
+
+super.MapGet("/users", () => Results.Json(db.Rows("""
+    SELECT u.id,u.username,u.role,u.server_name,u.credits,u.disabled,u.created_at,
+           (SELECT COUNT(*) FROM users m WHERE m.parent_id=u.id) AS member_count,
+           (SELECT COUNT(*) FROM pins p WHERE p.owner_id=u.id) AS pin_count,
+           (SELECT COUNT(*) FROM pins p JOIN scans s ON s.pin_id=p.id WHERE p.owner_id=u.id) AS scan_count
+    FROM users u WHERE u.parent_id IS NULL ORDER BY u.id
+    """)));
+
+super.MapPost("/users", (CreateUserReq req, ClaimsPrincipal me) =>
+{
+    var username = req.Username?.Trim() ?? "";
+    if (!usernameRx.IsMatch(username)) return Err(400, "Kullanıcı adı 3-32 karakter olmalı (harf, rakam, _ . -).");
+    if ((req.Password ?? "").Length < 8) return Err(400, "Şifre en az 8 karakter olmalı.");
+    if (UsernameTaken(username)) return Err(400, "Bu kullanıcı adı alınmış.");
+    var server = (req.ServerName ?? "").Trim();
+    var id = db.Insert("INSERT INTO users(username,pass_hash,role,team_role,server_name,brand_name,credits,created_at) VALUES($u,$h,'admin','owner',$s,$s,0,$t)",
+        new { u = username, h = Passwords.Hash(req.Password!), s = server, t = Db.Now() });
+    if (req.Credits > 0) Credit(id, Math.Min(req.Credits, 10000), "Yönetici tarafından eklendi", me.Id(), null);
+    return Results.Json(new { id });
+});
+
+super.MapPost("/users/{id:long}", (long id, UpdateUserReq req, ClaimsPrincipal me) =>
+{
+    var u = db.Row("SELECT * FROM users WHERE id=$id AND parent_id IS NULL", new { id });
+    if (u == null) return Err(404, "Bulunamadı.");
+    if (req.Disabled is bool dis)
+    {
+        if (id == me.Id()) return Err(400, "Kendi hesabını devre dışı bırakamazsın.");
+        db.Exec("UPDATE users SET disabled=$d WHERE id=$id", new { d = dis ? 1 : 0, id });
+    }
+    if (req.AddCredits is int add && add != 0)
+    {
+        var cur = Convert.ToInt64(u["credits"]);
+        if (cur + add < 0) add = (int)-cur;
+        if (add != 0) Credit(id, add, add > 0 ? "Yönetici tarafından eklendi" : "Yönetici tarafından düşüldü", me.Id(), null);
+    }
+    return Results.Ok();
+});
+
+super.MapGet("/codes", () => Results.Json(db.Rows("""
+    SELECT c.id,c.code,c.sessions,c.note,c.created_at,c.used_at,c.revoked,u.server_name AS used_by_name
+    FROM codes c LEFT JOIN users u ON u.id=c.used_by ORDER BY c.id DESC LIMIT 500
+    """)));
+
+super.MapPost("/codes", (CodeCreateReq req) =>
+{
+    var sessions = Math.Clamp(req.Sessions, 1, 1000);
+    var count = Math.Clamp(req.Count, 1, 50);
+    var list = new List<string>();
+    for (int i = 0; i < count; i++)
+    {
+        var code = Keys.Code();
+        db.Exec("INSERT INTO codes(code,sessions,note,created_at) VALUES($code,$s,$n,$t)", new { code, s = sessions, n = (req.Note ?? "").Trim(), t = Db.Now() });
+        list.Add(code);
+    }
+    return Results.Json(new { codes = list });
+});
+
+super.MapDelete("/codes/{id:long}", (long id) =>
+    db.Exec("UPDATE codes SET revoked=1 WHERE id=$id AND used_by IS NULL", new { id }) > 0 ? Results.Ok() : Err(400, "Kullanılmış kod iptal edilemez."));
+
+super.MapGet("/plans", () => Results.Json(db.Rows("SELECT * FROM plans ORDER BY sort, sessions")));
+
+super.MapPost("/plans", (PlanReq req) =>
+{
+    if (req.Sessions is < 1 or > 1000) return Err(400, "Oturum sayısı 1-1000 olmalı.");
+    var id = db.Insert("INSERT INTO plans(sessions,price,badge,sort,active) VALUES($s,$p,$b,$o,$a)",
+        new { s = req.Sessions, p = Clean(req.Price, 40), b = Clean(req.Badge, 24), o = req.Sort, a = req.Active ? 1 : 0 });
+    return Results.Json(new { id });
+});
+
+super.MapPost("/plans/{id:long}", (long id, PlanReq req) =>
+{
+    if (req.Sessions is < 1 or > 1000) return Err(400, "Oturum sayısı 1-1000 olmalı.");
+    return db.Exec("UPDATE plans SET sessions=$s, price=$p, badge=$b, sort=$o, active=$a WHERE id=$id",
+        new { s = req.Sessions, p = Clean(req.Price, 40), b = Clean(req.Badge, 24), o = req.Sort, a = req.Active ? 1 : 0, id }) > 0
+        ? Results.Ok() : Err(404, "Bulunamadı.");
+});
+
+super.MapDelete("/plans/{id:long}", (long id) => db.Exec("DELETE FROM plans WHERE id=$id", new { id }) > 0 ? Results.Ok() : Err(404, "Bulunamadı."));
+
+super.MapGet("/settings", () => Results.Json(new { discord_url = db.Scalar("SELECT value FROM settings WHERE key='discord_url'") }));
+
+super.MapPost("/settings", (SettingsReq req) =>
+{
+    var url = (req.DiscordUrl ?? "").Trim();
+    if (url.Length > 0 && !Regex.IsMatch(url, @"^https://(discord\.gg|discord\.com|www\.discord\.com)/[\w/-]+$"))
+        return Err(400, "Discord adresi https://discord.gg/... biçiminde olmalı.");
+    db.Exec("INSERT INTO settings(key,value) VALUES('discord_url',$v) ON CONFLICT(key) DO UPDATE SET value=$v", new { v = url.Length == 0 ? null : url });
+    return Results.Ok();
+});
+
+super.MapGet("/signatures", () => Results.Json(db.Rows("SELECT * FROM signatures ORDER BY id DESC")));
+
+super.MapPost("/signatures", (SignatureReq req) =>
+{
+    var type = (req.Type ?? "").Trim().ToLowerInvariant();
+    var sev = (req.Severity ?? "medium").Trim().ToLowerInvariant();
+    var value = (req.Value ?? "").Trim();
+    if (!sigTypes.Contains(type)) return Err(400, "Geçersiz imza tipi.");
+    if (!severities.Contains(sev)) return Err(400, "Geçersiz önem seviyesi.");
+    if (value.Length < 3 || value.Length > 200) return Err(400, "Değer 3-200 karakter olmalı.");
+    if (type == "sha256" && !Regex.IsMatch(value, "^[0-9a-fA-F]{64}$")) return Err(400, "SHA-256 64 hex karakter olmalı.");
+    if (type == "sha1" && !Regex.IsMatch(value, "^[0-9a-fA-F]{40}$")) return Err(400, "SHA-1 40 hex karakter olmalı.");
+    if (type is "sha256" or "sha1") value = value.ToLowerInvariant();
+    var id = db.Insert("INSERT INTO signatures(type,value,label,severity,enabled,created_at) VALUES($type,$value,$label,$sev,1,$t)",
+        new { type, value, label = (req.Label ?? "").Trim(), sev, t = Db.Now() });
+    return Results.Json(new { id });
+});
+
+super.MapPost("/signatures/{id:long}/toggle", (long id) =>
+    db.Exec("UPDATE signatures SET enabled=1-enabled WHERE id=$id", new { id }) > 0 ? Results.Ok() : Err(404, "Bulunamadı."));
+
+super.MapDelete("/signatures/{id:long}", (long id) =>
+    db.Exec("DELETE FROM signatures WHERE id=$id", new { id }) > 0 ? Results.Ok() : Err(404, "Bulunamadı."));
+
+static string? Clean(string? s, int max)
+{
+    var t = (s ?? "").Trim();
+    return t.Length == 0 ? null : t.Length > max ? t[..max] : t;
+}
+
+app.Run();
+
+record LoginReq(string? Username, string? Password);
+record RegisterReq(string? Username, string? Password, string? ServerName, string? Code);
+record PasswordReq(string? Current, string? New);
+record PinReq(string? Label);
+record DownloadReq(string? Pin);
+record DecisionReq(string? Decision, string? Note);
+record MemberReq(string? Username, string? Password, string? Role);
+record MemberUpdateReq(string? Role, bool? Disabled, string? Password);
+record BrandingReq(string? BrandName, string? BrandColor, string? ScanLang, string? WebhookUrl, string? Logo, bool RemoveLogo);
+record CodeReq(string? Code);
+record ProgressReq(int Percent, string? Stage);
+record CreateUserReq(string? Username, string? Password, string? ServerName, int Credits);
+record UpdateUserReq(bool? Disabled, int? AddCredits);
+record CodeCreateReq(int Sessions, int Count, string? Note);
+record PlanReq(int Sessions, string? Price, string? Badge, int Sort, bool Active);
+record SettingsReq(string? DiscordUrl);
+record SignatureReq(string? Type, string? Value, string? Label, string? Severity);

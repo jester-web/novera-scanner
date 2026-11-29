@@ -1,0 +1,139 @@
+// Shared helpers for the panel. Anything that comes from the server or a player's report goes through esc().
+const Nox = (() => {
+  const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+
+  async function api(path, { method, body, noRedirect } = {}) {
+    const res = await fetch(path, {
+      method: method || (body !== undefined ? 'POST' : 'GET'),
+      headers: body !== undefined ? { 'Content-Type': 'application/json' } : {},
+      body: body !== undefined ? JSON.stringify(body) : undefined,
+      credentials: 'same-origin'
+    });
+    if (res.status === 401 && !noRedirect) { location.href = '/login.html'; throw new Error('Oturum kapalı.'); }
+    const text = await res.text();
+    let data = null;
+    if (text) { try { data = JSON.parse(text); } catch { data = null; } }
+    if (!res.ok) {
+      if (res.status === 429) throw new Error('Çok fazla istek. Biraz bekleyip tekrar dene.');
+      throw new Error((data && data.error) || `İstek başarısız (${res.status}).`);
+    }
+    return data;
+  }
+
+  const fmt = iso => {
+    if (!iso) return '—';
+    const d = new Date(iso);
+    return isNaN(d) ? String(iso) : d.toLocaleString('tr-TR', { day: '2-digit', month: '2-digit', year: 'numeric', hour: '2-digit', minute: '2-digit' });
+  };
+  const ago = iso => {
+    if (!iso) return '—';
+    const s = Math.round((Date.now() - new Date(iso)) / 1000);
+    if (s < 45) return 'az önce';
+    if (s < 3600) return `${Math.max(1, Math.round(s / 60))} dk önce`;
+    if (s < 86400) return `${Math.round(s / 3600)} sa önce`;
+    if (s < 86400 * 30) return `${Math.round(s / 86400)} gün önce`;
+    return fmt(iso);
+  };
+
+  const L = {
+    status: { waiting: 'İndirilmedi', downloaded: 'İndirildi', scanning: 'Taranıyor', completed: 'Tamamlandı', expired: 'Süresi doldu' },
+    verdict: { detected: 'Eşleşme var', suspicious: 'Şüpheli', clean: 'Temiz' },
+    decision: { clean: 'Temiz', suspicious: 'Şüpheli', cheat: 'Hileli' },
+    sev: { high: 'Yüksek', medium: 'Orta', low: 'Düşük', info: 'Bilgi' },
+    role: { owner: 'Sahip', staff: 'Yetkili', viewer: 'İzleyici', super: 'Süper admin' },
+  };
+  const badge = (cls, text, dotted = false) => `<span class="badge ${dotted ? 'dotted ' : ''}b-${esc(cls)}">${esc(text)}</span>`;
+
+  const icons = {
+    scans: 'M4 6h16M4 12h16M4 18h10',
+    custom: 'M12 3a9 9 0 1 0 0 18c1.1 0 1.6-.8 1.6-1.6 0-.9-.7-1.4-.7-2.2 0-.9.7-1.5 1.6-1.5H17a4 4 0 0 0 4-4c0-4.7-4-8.7-9-8.7ZM7.5 11.5h.01M10.5 7.5h.01M15 8.5h.01',
+    team: 'M16 19v-1a4 4 0 0 0-4-4H7a4 4 0 0 0-4 4v1M9.5 10a3 3 0 1 0 0-6 3 3 0 0 0 0 6ZM21 19v-1a4 4 0 0 0-3-3.9M15 4.1a3 3 0 0 1 0 5.8',
+    sessions: 'M4 7a2 2 0 0 1 2-2h12a2 2 0 0 1 2 2v2a2 2 0 0 0 0 6v2a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2v-2a2 2 0 0 0 0-6ZM14 5v14',
+    account: 'M12 12a4 4 0 1 0 0-8 4 4 0 0 0 0 8ZM4 20a8 8 0 0 1 16 0',
+    super: 'M12 3l7 3v6c0 4.5-3 7.5-7 9-4-1.5-7-4.5-7-9V6Z',
+    out: 'M15 4h3a2 2 0 0 1 2 2v12a2 2 0 0 1-2 2h-3M10 16l-4-4 4-4M6 12h10',
+  };
+  const icon = name => `<svg viewBox="0 0 24 24" aria-hidden="true"><path d="${icons[name]}"/></svg>`;
+
+  let me = null;
+  async function shell(active, { title, subtitle, actions } = {}) {
+    me = await api('/api/auth/me');
+    const manage = me.role === 'super' || me.team_role === 'owner';
+    const link = (href, key, label, show = true) => show
+      ? `<a href="${href}" class="${active === key ? 'active' : ''}">${icon(key)}${label}</a>` : '';
+    const credits = me.unlimited ? 'Sınırsız' : me.credits;
+    const body = document.body;
+    const main = document.querySelector('main');
+    const shellEl = document.createElement('div');
+    shellEl.className = 'shell';
+    shellEl.innerHTML = `
+      <aside>
+        <a class="brand" href="/"><img src="/shared/logo.svg" alt="">NOX<small>PANEL</small></a>
+        <div class="teambox">
+          <b></b>
+          <div class="credits ${!me.unlimited && me.credits <= 0 ? 'zero' : ''}"><strong>${esc(credits)}</strong><span class="dim">oturum</span></div>
+          <a href="/sessions.html">Oturum ekle</a>
+        </div>
+        <nav class="side-nav">
+          ${link('/', 'scans', 'Taramalar')}
+          ${link('/customize.html', 'custom', 'Özelleştirme', manage)}
+          ${link('/team.html', 'team', 'Ekip', manage)}
+          ${link('/sessions.html', 'sessions', 'Oturumlar')}
+          ${link('/account.html', 'account', 'Hesap')}
+          ${me.role === 'super' ? `<div class="sep"></div>${link('/super.html', 'super', 'Yönetim')}` : ''}
+        </nav>
+        <div class="side-foot">
+          <div><b></b><span>${esc(L.role[me.role === 'super' ? 'super' : me.team_role])}</span></div>
+          <button class="btn ghost sm" id="logout" title="Çıkış">${icon('out').replace('<svg', '<svg width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"')}</button>
+        </div>
+      </aside>`;
+    shellEl.querySelector('.teambox b').textContent = me.team_name || me.username;
+    shellEl.querySelector('.side-foot b').textContent = me.username;
+    body.insertBefore(shellEl, main);
+    shellEl.appendChild(main);
+    if (title) {
+      const head = document.createElement('div');
+      head.className = 'page-head';
+      head.innerHTML = `<div><h1></h1>${subtitle ? '<p></p>' : ''}</div><div class="spacer"></div>${actions || ''}`;
+      head.querySelector('h1').textContent = title;
+      if (subtitle) head.querySelector('p').textContent = subtitle;
+      main.prepend(head);
+    }
+    shellEl.querySelector('#logout').addEventListener('click', async () => {
+      await api('/api/auth/logout', { body: {} });
+      location.href = '/login.html';
+    });
+    return me;
+  }
+
+  async function refreshCredits() {
+    try {
+      const m = await api('/api/auth/me');
+      const box = document.querySelector('.teambox .credits');
+      if (!box) return;
+      box.querySelector('strong').textContent = m.unlimited ? 'Sınırsız' : m.credits;
+      box.classList.toggle('zero', !m.unlimited && m.credits <= 0);
+    } catch { }
+  }
+
+  let toastTimer;
+  function toast(text, err = false) {
+    let el = document.querySelector('.toast');
+    if (!el) { el = document.createElement('div'); el.className = 'toast'; el.setAttribute('role', 'status'); document.body.appendChild(el); }
+    el.textContent = text;
+    el.classList.toggle('err', err);
+    requestAnimationFrame(() => el.classList.add('on'));
+    clearTimeout(toastTimer);
+    toastTimer = setTimeout(() => el.classList.remove('on'), 2600);
+  }
+
+  function say(el, text, kind = '') { el.textContent = text; el.className = 'msg ' + kind; }
+
+  // Scanner window replica used on the customize page.
+  function contrastOn(hex) {
+    const n = parseInt((hex || '#f4f4f5').slice(1), 16), r = n >> 16, g = (n >> 8) & 255, b = n & 255;
+    return (0.299 * r + 0.587 * g + 0.114 * b) > 150 ? '#18181a' : '#ffffff';
+  }
+
+  return { esc, api, fmt, ago, L, badge, shell, toast, say, refreshCredits, contrastOn, get me() { return me; } };
+})();

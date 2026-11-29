@@ -1,0 +1,49 @@
+<!doctype html>
+<html lang="tr">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Oturumlar · NOX Panel</title>
+  <link rel="icon" href="/shared/logo.svg">
+  <link rel="stylesheet" href="/panel.css">
+</head>
+<body>
+  <main>
+    <div class="content">
+      <div class="balance">
+        <section class="card card-pad" style="display:grid;gap:10px;align-content:start">
+          <span class="muted">Kalan oturum</span>
+          <div class="big" id="credits">—</div>
+          <span class="dim" id="used"></span>
+        </section>
+        <section class="card card-pad" style="display:grid;gap:12px;align-content:start">
+          <h2>Kod kullan</h2>
+          <p class="muted" style="margin:0">Discord'dan aldığın kodu gir, oturumlar hemen hesabına eklenir.</p>
+          <form class="row" id="redeem">
+            <input class="input mono grow" name="code" placeholder="NOX-XXXX-XXXX-XXXX-XXXX" required>
+            <button class="btn primary" type="submit">Kullan</button>
+          </form>
+          <span class="msg" id="redeemMsg"></span>
+        </section>
+      </div>
+
+      <section class="card">
+        <div class="card-head"><h2>Paketler</h2><p>Satın alma Discord üzerinden yapılır</p><div class="spacer"></div><a class="btn sm" id="buy" target="_blank" rel="noopener" hidden>Discord'a git</a></div>
+        <div class="card-pad"><div class="plans" id="plans"></div></div>
+      </section>
+
+      <section class="card">
+        <div class="card-head"><h2>Hareketler</h2><p>Son 100 işlem</p></div>
+        <div class="table-wrap">
+          <table>
+            <thead><tr><th>Tarih</th><th>İşlem</th><th>PIN</th><th>Kişi</th><th style="text-align:right">Oturum</th></tr></thead>
+            <tbody id="log"></tbody>
+          </table>
+        </div>
+      </section>
+    </div>
+  </main>
+  <script src="/panel.js"></script>
+  <script src="/sessions.js"></script>
+</body>
+</html>

@@ -1,0 +1,46 @@
+<!doctype html>
+<html lang="tr">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Ekip · NOX Panel</title>
+  <link rel="icon" href="/shared/logo.svg">
+  <link rel="stylesheet" href="/panel.css">
+</head>
+<body>
+  <main>
+    <div class="content">
+      <section class="card">
+        <div class="card-head"><h2>Üye ekle</h2><p id="limit"></p></div>
+        <form class="card-pad row" id="add">
+          <label class="field grow">Kullanıcı adı<input class="input" name="username" autocomplete="off" required></label>
+          <label class="field grow">Şifre<input class="input" name="password" type="password" minlength="8" autocomplete="new-password" required></label>
+          <label class="field">Rol
+            <select class="input" name="role" style="width:150px"><option value="staff">Yetkili</option><option value="viewer">İzleyici</option></select>
+          </label>
+          <button class="btn primary" type="submit">Ekle</button>
+        </form>
+        <div class="card-pad" style="padding-top:0"><span class="msg" id="addMsg"></span></div>
+      </section>
+
+      <section class="card">
+        <div class="card-head"><h2>Üyeler</h2></div>
+        <div class="table-wrap">
+          <table>
+            <thead><tr><th>Kullanıcı</th><th>Rol</th><th>Oluşturduğu PIN</th><th>Durum</th><th>Eklendi</th><th></th></tr></thead>
+            <tbody id="rows"></tbody>
+          </table>
+        </div>
+      </section>
+
+      <section class="card card-pad" style="display:grid;grid-template-columns:repeat(3,1fr);gap:18px">
+        <div><b>Sahip</b><p class="muted" style="margin:4px 0 0">Her şey: PIN, karar, ekip, özelleştirme, oturum kodu.</p></div>
+        <div><b>Yetkili</b><p class="muted" style="margin:4px 0 0">PIN oluşturur ve siler, raporları görür, karar verir. Ekibin oturumunu kullanır.</p></div>
+        <div><b>İzleyici</b><p class="muted" style="margin:4px 0 0">Sadece raporları görür. PIN oluşturamaz, karar veremez.</p></div>
+      </section>
+    </div>
+  </main>
+  <script src="/panel.js"></script>
+  <script src="/team.js"></script>
+</body>
+</html>

@@ -1,0 +1,219 @@
+using System.Globalization;
+using Microsoft.Data.Sqlite;
+
+namespace NoxServer;
+
+/// <summary>Tiny SQLite helper: rows come back as dictionaries so they serialize straight to JSON.</summary>
+public sealed class Db
+{
+    private readonly string _cs;
+
+    public Db(string path)
+    {
+        _cs = new SqliteConnectionStringBuilder { DataSource = path, Mode = SqliteOpenMode.ReadWriteCreate }.ToString();
+        Init();
+    }
+
+    public static string Now() => Iso(DateTime.UtcNow);
+    public static string Iso(DateTime utc) => utc.ToString("yyyy-MM-dd'T'HH:mm:ss.fff'Z'", CultureInfo.InvariantCulture);
+
+    public SqliteConnection Open()
+    {
+        var c = new SqliteConnection(_cs);
+        c.Open();
+        using var cmd = c.CreateCommand();
+        cmd.CommandText = "PRAGMA foreign_keys=ON; PRAGMA busy_timeout=5000;";
+        cmd.ExecuteNonQuery();
+        return c;
+    }
+
+    private static void Bind(SqliteCommand cmd, object? args)
+    {
+        if (args == null) return;
+        foreach (var p in args.GetType().GetProperties())
+            cmd.Parameters.AddWithValue("$" + p.Name, p.GetValue(args) ?? DBNull.Value);
+    }
+
+    public int Exec(string sql, object? args = null)
+    {
+        using var c = Open();
+        using var cmd = c.CreateCommand();
+        cmd.CommandText = sql;
+        Bind(cmd, args);
+        return cmd.ExecuteNonQuery();
+    }
+
+    public long Insert(string sql, object? args = null)
+    {
+        using var c = Open();
+        using var cmd = c.CreateCommand();
+        cmd.CommandText = sql + "; SELECT last_insert_rowid();";
+        Bind(cmd, args);
+        return Convert.ToInt64(cmd.ExecuteScalar(), CultureInfo.InvariantCulture);
+    }
+
+    public object? Scalar(string sql, object? args = null)
+    {
+        using var c = Open();
+        using var cmd = c.CreateCommand();
+        cmd.CommandText = sql;
+        Bind(cmd, args);
+        var v = cmd.ExecuteScalar();
+        return v is DBNull ? null : v;
+    }
+
+    public List<Dictionary<string, object?>> Rows(string sql, object? args = null)
+    {
+        using var c = Open();
+        using var cmd = c.CreateCommand();
+        cmd.CommandText = sql;
+        Bind(cmd, args);
+        using var r = cmd.ExecuteReader();
+        var list = new List<Dictionary<string, object?>>();
+        while (r.Read())
+        {
+            var row = new Dictionary<string, object?>(r.FieldCount);
+            for (int i = 0; i < r.FieldCount; i++)
+                row[r.GetName(i)] = r.IsDBNull(i) ? null : r.GetValue(i);
+            list.Add(row);
+        }
+        return list;
+    }
+
+    public Dictionary<string, object?>? Row(string sql, object? args = null) => Rows(sql, args).FirstOrDefault();
+
+    private void Init()
+    {
+        using var c = Open();
+        using var cmd = c.CreateCommand();
+        cmd.CommandText = """
+            PRAGMA journal_mode=WAL;
+            CREATE TABLE IF NOT EXISTS users (
+                id INTEGER PRIMARY KEY AUTOINCREMENT,
+                username TEXT NOT NULL UNIQUE COLLATE NOCASE,
+                pass_hash TEXT NOT NULL,
+                role TEXT NOT NULL DEFAULT 'admin',
+                server_name TEXT,
+                expires_at TEXT,
+                disabled INTEGER NOT NULL DEFAULT 0,
+                created_at TEXT NOT NULL
+            );
+            CREATE TABLE IF NOT EXISTS licenses (
+                id INTEGER PRIMARY KEY AUTOINCREMENT,
+                key TEXT NOT NULL UNIQUE,
+                days INTEGER NOT NULL,
+                note TEXT,
+                created_at TEXT NOT NULL,
+                used_by INTEGER REFERENCES users(id) ON DELETE SET NULL,
+                used_at TEXT,
+                revoked INTEGER NOT NULL DEFAULT 0
+            );
+            CREATE TABLE IF NOT EXISTS pins (
+                id INTEGER PRIMARY KEY AUTOINCREMENT,
+                pin TEXT NOT NULL,
+                owner_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+                label TEXT,
+                status TEXT NOT NULL DEFAULT 'waiting',
+                token TEXT UNIQUE,
+                created_at TEXT NOT NULL,
+                expires_at TEXT NOT NULL,
+                downloaded_at TEXT,
+                started_at TEXT,
+                completed_at TEXT,
+                download_ip TEXT,
+                client_ip TEXT
+            );
+            CREATE INDEX IF NOT EXISTS ix_pins_pin ON pins(pin);
+            CREATE TABLE IF NOT EXISTS scans (
+                id INTEGER PRIMARY KEY AUTOINCREMENT,
+                pin_id INTEGER NOT NULL UNIQUE REFERENCES pins(id) ON DELETE CASCADE,
+                received_at TEXT NOT NULL,
+                verdict TEXT NOT NULL,
+                high INTEGER NOT NULL DEFAULT 0,
+                medium INTEGER NOT NULL DEFAULT 0,
+                low INTEGER NOT NULL DEFAULT 0,
+                info INTEGER NOT NULL DEFAULT 0,
+                machine TEXT,
+                win_user TEXT,
+                duration_ms INTEGER,
+                report TEXT NOT NULL
+            );
+            CREATE TABLE IF NOT EXISTS signatures (
+                id INTEGER PRIMARY KEY AUTOINCREMENT,
+                type TEXT NOT NULL,
+                value TEXT NOT NULL,
+                label TEXT,
+                severity TEXT NOT NULL DEFAULT 'medium',
+                enabled INTEGER NOT NULL DEFAULT 1,
+                created_at TEXT NOT NULL
+            );
+            CREATE TABLE IF NOT EXISTS codes (
+                id INTEGER PRIMARY KEY AUTOINCREMENT,
+                code TEXT NOT NULL UNIQUE,
+                sessions INTEGER NOT NULL,
+                note TEXT,
+                created_at TEXT NOT NULL,
+                used_by INTEGER REFERENCES users(id) ON DELETE SET NULL,
+                used_at TEXT,
+                revoked INTEGER NOT NULL DEFAULT 0
+            );
+            CREATE TABLE IF NOT EXISTS plans (
+                id INTEGER PRIMARY KEY AUTOINCREMENT,
+                sessions INTEGER NOT NULL,
+                price TEXT,
+                badge TEXT,
+                sort INTEGER NOT NULL DEFAULT 0,
+                active INTEGER NOT NULL DEFAULT 1
+            );
+            CREATE TABLE IF NOT EXISTS settings (
+                key TEXT PRIMARY KEY,
+                value TEXT
+            );
+            CREATE TABLE IF NOT EXISTS credit_log (
+                id INTEGER PRIMARY KEY AUTOINCREMENT,
+                team_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+                delta INTEGER NOT NULL,
+                reason TEXT NOT NULL,
+                user_id INTEGER,
+                pin TEXT,
+                created_at TEXT NOT NULL
+            );
+            """;
+        cmd.ExecuteNonQuery();
+
+        // Columns added after the first version (idempotent migrations).
+        EnsureColumn(c, "users", "parent_id", "INTEGER REFERENCES users(id) ON DELETE CASCADE");
+        EnsureColumn(c, "users", "team_role", "TEXT");
+        EnsureColumn(c, "users", "credits", "INTEGER NOT NULL DEFAULT 0");
+        EnsureColumn(c, "users", "brand_name", "TEXT");
+        EnsureColumn(c, "users", "brand_color", "TEXT");
+        EnsureColumn(c, "users", "brand_logo", "TEXT");
+        EnsureColumn(c, "users", "scan_lang", "TEXT");
+        EnsureColumn(c, "users", "webhook_url", "TEXT");
+        EnsureColumn(c, "pins", "created_by", "INTEGER");
+        EnsureColumn(c, "pins", "progress", "INTEGER");
+        EnsureColumn(c, "pins", "stage", "TEXT");
+        EnsureColumn(c, "pins", "charged", "INTEGER NOT NULL DEFAULT 0");
+        EnsureColumn(c, "pins", "refunded", "INTEGER NOT NULL DEFAULT 0");
+        EnsureColumn(c, "scans", "hwid", "TEXT");
+        EnsureColumn(c, "scans", "decision", "TEXT");
+        EnsureColumn(c, "scans", "decision_note", "TEXT");
+        EnsureColumn(c, "scans", "decided_by", "TEXT");
+        EnsureColumn(c, "scans", "decided_at", "TEXT");
+
+        using var idx = c.CreateCommand();
+        idx.CommandText = "CREATE INDEX IF NOT EXISTS ix_scans_hwid ON scans(hwid); CREATE INDEX IF NOT EXISTS ix_pins_owner ON pins(owner_id);";
+        idx.ExecuteNonQuery();
+    }
+
+    private static void EnsureColumn(SqliteConnection c, string table, string column, string definition)
+    {
+        using var check = c.CreateCommand();
+        check.CommandText = $"SELECT COUNT(*) FROM pragma_table_info('{table}') WHERE name=$n";
+        check.Parameters.AddWithValue("$n", column);
+        if (Convert.ToInt64(check.ExecuteScalar(), CultureInfo.InvariantCulture) > 0) return;
+        using var alter = c.CreateCommand();
+        alter.CommandText = $"ALTER TABLE {table} ADD COLUMN {column} {definition}";
+        alter.ExecuteNonQuery();
+    }
+}

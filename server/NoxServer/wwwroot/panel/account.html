@@ -1,0 +1,26 @@
+<!doctype html>
+<html lang="tr">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Hesap · NOX Panel</title>
+  <link rel="icon" href="/shared/logo.svg">
+  <link rel="stylesheet" href="/panel.css">
+</head>
+<body>
+  <main>
+    <div class="content" style="max-width:640px">
+      <section class="card">
+        <div class="card-head"><h2>Şifre değiştir</h2></div>
+        <form class="card-pad" id="pw" style="display:grid;gap:14px">
+          <label class="field">Mevcut şifre<input class="input" name="current" type="password" autocomplete="current-password" required></label>
+          <label class="field">Yeni şifre<input class="input" name="new" type="password" minlength="8" autocomplete="new-password" required><span class="hint">En az 8 karakter.</span></label>
+          <div class="row"><button class="btn primary" type="submit">Kaydet</button><span class="msg" id="pwMsg"></span></div>
+        </form>
+      </section>
+    </div>
+  </main>
+  <script src="/panel.js"></script>
+  <script src="/account.js"></script>
+</body>
+</html>

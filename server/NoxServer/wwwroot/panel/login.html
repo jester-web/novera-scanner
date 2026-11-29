@@ -1,0 +1,47 @@
+<!doctype html>
+<html lang="tr">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Giriş · NOX Panel</title>
+  <link rel="icon" href="/shared/logo.svg">
+  <link rel="stylesheet" href="/panel.css">
+</head>
+<body>
+  <div class="auth">
+    <div class="left">
+      <a class="brand" href="/"><img src="/shared/logo.svg" alt="">NOX<small>PANEL</small></a>
+      <h1>Screenshare ekibinin çalışma alanı.</h1>
+      <p>PIN oluştur, taramayı canlı izle, raporu ekibinle değerlendir.</p>
+      <ul>
+        <li>Discord'a otomatik sonuç</li>
+        <li>HWID ile oyuncu geçmişi</li>
+        <li>Yetkili ve izleyici hesapları</li>
+      </ul>
+    </div>
+    <div class="right">
+      <form id="login">
+        <h2>Giriş yap</h2>
+        <label class="field">Kullanıcı adı<input class="input" name="username" autocomplete="username" required></label>
+        <label class="field">Şifre<input class="input" name="password" type="password" autocomplete="current-password" required></label>
+        <button class="btn primary" type="submit">Giriş yap</button>
+        <div class="msg" id="loginMsg" role="status"></div>
+        <p class="switch">Hesabın yok mu? <button type="button" data-to="register">Sunucunu kaydet</button></p>
+      </form>
+
+      <form id="register" hidden>
+        <h2>Sunucunu kaydet</h2>
+        <label class="field">Sunucu adı<input class="input" name="serverName" placeholder="Örn. Nova Roleplay" maxlength="64" required></label>
+        <label class="field">Kullanıcı adı<input class="input" name="username" autocomplete="username" required></label>
+        <label class="field">Şifre<input class="input" name="password" type="password" autocomplete="new-password" minlength="8" required><span class="hint">En az 8 karakter.</span></label>
+        <label class="field">Oturum kodu (isteğe bağlı)<input class="input mono" name="code" placeholder="NOX-XXXX-XXXX-XXXX-XXXX"><span class="hint">Discord'dan aldığın kodu şimdi ya da sonra Oturumlar sayfasında kullanabilirsin.</span></label>
+        <button class="btn primary" type="submit">Hesabı oluştur</button>
+        <div class="msg" id="regMsg" role="status"></div>
+        <p class="switch">Zaten hesabın var mı? <button type="button" data-to="login">Giriş yap</button></p>
+      </form>
+    </div>
+  </div>
+  <script src="/panel.js"></script>
+  <script src="/login.js"></script>
+</body>
+</html>

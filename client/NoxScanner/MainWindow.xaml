@@ -1,0 +1,141 @@
+﻿<Window x:Class="NoxScanner.MainWindow"
+        xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        Title="NOX Scanner"
+        Width="784" Height="568"
+        WindowStyle="None" AllowsTransparency="True" Background="Transparent"
+        ResizeMode="NoResize" WindowStartupLocation="CenterScreen"
+        FontFamily="Segoe UI Variable Display, Segoe UI"
+        UseLayoutRounding="True" SnapsToDevicePixels="True"
+        Icon="Assets/nox.ico">
+
+    <Grid Margin="14">
+        <!-- shadow layer (kept separate so text inside stays crisp) -->
+        <Border CornerRadius="22" Background="#0F0F10">
+            <Border.Effect>
+                <DropShadowEffect BlurRadius="20" ShadowDepth="0" Opacity="0.6" Color="Black" />
+            </Border.Effect>
+        </Border>
+
+        <Border x:Name="Shell" CornerRadius="22" BorderBrush="#2A2A2D" BorderThickness="1" MouseLeftButtonDown="OnDrag">
+            <Border.Background>
+                <RadialGradientBrush GradientOrigin="0.5,0" Center="0.5,0.05" RadiusX="0.95" RadiusY="1.05">
+                    <GradientStop Color="#303032" Offset="0" />
+                    <GradientStop Color="#1A1A1B" Offset="0.5" />
+                    <GradientStop Color="#0F0F10" Offset="1" />
+                </RadialGradientBrush>
+            </Border.Background>
+
+            <Grid>
+                <Grid.RowDefinitions>
+                    <RowDefinition Height="Auto" />
+                    <RowDefinition Height="*" />
+                    <RowDefinition Height="Auto" />
+                </Grid.RowDefinitions>
+
+                <!-- window buttons -->
+                <StackPanel Grid.Row="0" Orientation="Horizontal" HorizontalAlignment="Right" VerticalAlignment="Top" Margin="0,18,18,0">
+                    <Button Style="{StaticResource RoundIconButton}" Click="OnMinimize" ToolTip="Minimize">
+                        <Path Data="M0,0 L11,0" Stroke="#B8B8BD" StrokeThickness="1.4" StrokeStartLineCap="Round" StrokeEndLineCap="Round" />
+                    </Button>
+                    <Button Style="{StaticResource RoundIconButton}" Click="OnClose" Margin="10,0,0,0" ToolTip="Close">
+                        <Path Data="M0,0 L10,10 M10,0 L0,10" Stroke="#B8B8BD" StrokeThickness="1.4" StrokeStartLineCap="Round" StrokeEndLineCap="Round" />
+                    </Button>
+                </StackPanel>
+
+                <!-- logo -->
+                <StackPanel Grid.Row="0" HorizontalAlignment="Center" Margin="0,46,0,0">
+                <Image x:Name="BrandLogo" Width="54" Height="54" Stretch="Uniform" Visibility="Collapsed" RenderOptions.BitmapScalingMode="HighQuality" />
+                <Viewbox x:Name="ShieldLogo" Width="54" Height="54" HorizontalAlignment="Center">
+                    <Canvas Width="64" Height="64">
+                        <Path Fill="#F4F4F5" Data="M32,4 L54,12 L54,30 C54,44 44.5,54.5 32,60 C19.5,54.5 10,44 10,30 L10,12 Z" />
+                        <Path Fill="#141415" Data="M32,9.5 L49,15.6 L49,30 C49,41.2 41.6,49.8 32,54.4 C22.4,49.8 15,41.2 15,30 L15,15.6 Z" />
+                        <Path Fill="#F4F4F5" Data="M22.5,42 L22.5,20 L26.6,20 L37.4,34.8 L37.4,20 L41.5,20 L41.5,42 L37.4,42 L26.6,27.2 L26.6,42 Z" />
+                    </Canvas>
+                </Viewbox>
+                <TextBlock x:Name="BrandNameText" FontSize="14" Foreground="#A0A0A6" HorizontalAlignment="Center" Margin="0,8,0,0" Visibility="Collapsed" />
+                </StackPanel>
+
+                <!-- card -->
+                <Grid Grid.Row="1" Width="500" Height="290" HorizontalAlignment="Center" VerticalAlignment="Center" Margin="0,4,0,0">
+                    <Border CornerRadius="30" Background="#151516">
+                        <Border.Effect>
+                            <DropShadowEffect BlurRadius="40" ShadowDepth="10" Opacity="0.45" Color="Black" />
+                        </Border.Effect>
+                    </Border>
+                    <Border CornerRadius="30" BorderBrush="#3A3A3D" BorderThickness="1">
+                        <Border.Background>
+                            <LinearGradientBrush StartPoint="0,0" EndPoint="0,1">
+                                <GradientStop Color="#262628" Offset="0" />
+                                <GradientStop Color="#1C1C1D" Offset="1" />
+                            </LinearGradientBrush>
+                        </Border.Background>
+                    </Border>
+                    <Border CornerRadius="30" BorderThickness="0,1,0,0" BorderBrush="#14FFFFFF" Margin="1" />
+
+                    <!-- PIN -->
+                    <StackPanel x:Name="PinPanel" HorizontalAlignment="Center" VerticalAlignment="Center">
+                        <StackPanel.RenderTransform><TranslateTransform /></StackPanel.RenderTransform>
+                        <TextBlock x:Name="PinTitle" Text="Enter your PIN" FontSize="24" FontWeight="SemiBold" Foreground="{StaticResource TextBrush}" HorizontalAlignment="Center" Margin="0,0,0,22" />
+                        <StackPanel x:Name="Boxes" Orientation="Horizontal" HorizontalAlignment="Center" />
+                        <TextBlock x:Name="PinSub" Text="6 digits, from your server administrator" FontSize="15" Foreground="{StaticResource MutedBrush}" HorizontalAlignment="Center" Margin="0,18,0,0" />
+                        <Button x:Name="StartButton" Style="{StaticResource PrimaryButton}" Width="396" Height="52" Margin="0,26,0,0" IsHitTestVisible="False" Content="Start Scan" />
+                    </StackPanel>
+
+                    <!-- SCANNING -->
+                    <StackPanel x:Name="ScanPanel" HorizontalAlignment="Center" VerticalAlignment="Center" Visibility="Collapsed" Opacity="0">
+                        <StackPanel.RenderTransform><TranslateTransform /></StackPanel.RenderTransform>
+                        <Grid Width="78" Height="78" HorizontalAlignment="Center">
+                            <Ellipse Stroke="#2E2E31" StrokeThickness="5" />
+                            <Path x:Name="Arc" Stroke="#F4F4F5" StrokeThickness="5" StrokeStartLineCap="Round" StrokeEndLineCap="Round" />
+                            <TextBlock x:Name="Percent" Text="0" FontSize="18" FontWeight="SemiBold" Foreground="{StaticResource TextBrush}" HorizontalAlignment="Center" VerticalAlignment="Center" />
+                        </Grid>
+                        <TextBlock x:Name="ScanTitle" Text="Analyzing your system" FontSize="21" FontWeight="SemiBold" Foreground="{StaticResource TextBrush}" HorizontalAlignment="Center" Margin="0,22,0,0" />
+                        <TextBlock x:Name="ScanStatus" Text="Preparing scanner…" FontSize="14" Foreground="{StaticResource MutedBrush}" HorizontalAlignment="Center" Margin="0,7,0,0" />
+                    </StackPanel>
+
+                    <!-- LOADING -->
+                    <StackPanel x:Name="LoadPanel" HorizontalAlignment="Center" VerticalAlignment="Center" Visibility="Collapsed" Opacity="0">
+                        <StackPanel.RenderTransform><TranslateTransform /></StackPanel.RenderTransform>
+                        <Canvas x:Name="Spinner" Width="30" Height="30" HorizontalAlignment="Center" RenderTransformOrigin="0.5,0.5">
+                            <Canvas.RenderTransform><RotateTransform /></Canvas.RenderTransform>
+                        </Canvas>
+                        <TextBlock x:Name="LoadingText" Text="Finalizing report…" FontSize="15" Foreground="#A0A0A6" HorizontalAlignment="Center" Margin="0,18,0,0" />
+                    </StackPanel>
+
+                    <!-- FINISH -->
+                    <StackPanel x:Name="FinishPanel" HorizontalAlignment="Center" VerticalAlignment="Center" Visibility="Collapsed" Opacity="0">
+                        <StackPanel.RenderTransform><TranslateTransform /></StackPanel.RenderTransform>
+                        <Grid x:Name="CheckBadge" Width="58" Height="58" HorizontalAlignment="Center" RenderTransformOrigin="0.5,0.5">
+                            <Grid.RenderTransform><ScaleTransform ScaleX="0.6" ScaleY="0.6" /></Grid.RenderTransform>
+                            <Ellipse x:Name="CheckFill" Fill="#F4F4F5" />
+                            <Path x:Name="CheckMark" Data="M19,30 L26,37 L40,22" Stroke="#161618" StrokeThickness="3.4"
+                                  StrokeStartLineCap="Round" StrokeEndLineCap="Round" StrokeLineJoin="Round"
+                                  StrokeDashArray="10 10" StrokeDashOffset="10" />
+                        </Grid>
+                        <TextBlock x:Name="DoneTitle" Text="Scan complete" FontSize="21" FontWeight="SemiBold" Foreground="{StaticResource TextBrush}" HorizontalAlignment="Center" Margin="0,20,0,0" />
+                        <TextBlock x:Name="DoneText" Text="You may now close this window." FontSize="14" Foreground="{StaticResource MutedBrush}" HorizontalAlignment="Center" Margin="0,7,0,0" />
+                    </StackPanel>
+
+                    <!-- ERROR -->
+                    <StackPanel x:Name="ErrorPanel" HorizontalAlignment="Center" VerticalAlignment="Center" Visibility="Collapsed" Opacity="0" Margin="30,0">
+                        <StackPanel.RenderTransform><TranslateTransform /></StackPanel.RenderTransform>
+                        <Grid Width="54" Height="54" HorizontalAlignment="Center">
+                            <Ellipse Stroke="#FF6B6B" StrokeThickness="2" />
+                            <TextBlock Text="!" FontSize="26" FontWeight="Bold" Foreground="#FF6B6B" HorizontalAlignment="Center" VerticalAlignment="Center" Margin="0,0,0,2" />
+                        </Grid>
+                        <TextBlock x:Name="ErrorTitle" FontSize="20" FontWeight="SemiBold" Foreground="{StaticResource TextBrush}" HorizontalAlignment="Center" Margin="0,18,0,0" />
+                        <TextBlock x:Name="ErrorText" FontSize="14" Foreground="{StaticResource MutedBrush}" HorizontalAlignment="Center" TextAlignment="Center" TextWrapping="Wrap" MaxWidth="400" Margin="0,7,0,0" />
+                        <Button x:Name="RetryButton" Style="{StaticResource PrimaryButton}" Width="180" Height="44" FontSize="16" Margin="0,20,0,0" Content="Try again" Click="OnRetry" />
+                    </StackPanel>
+                </Grid>
+
+                <!-- footer -->
+                <Border Grid.Row="2" CornerRadius="18" BorderBrush="#303033" BorderThickness="1" Background="#08FFFFFF"
+                        Padding="18,8" HorizontalAlignment="Center" Margin="0,0,0,26">
+                    <TextBlock x:Name="FooterText" Text="Only download this tool from noxscanner.com — other sources cannot be trusted." FontSize="14" Foreground="#A0A0A6" />
+                </Border>
+            </Grid>
+        </Border>
+    </Grid>
+</Window>

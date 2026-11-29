@@ -1,0 +1,226 @@
+<!doctype html>
+<html lang="tr">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>NOX Scanner — FiveM screenshare</title>
+  <meta name="nox-title" data-tr="NOX Scanner — FiveM screenshare aracı" data-en="NOX Scanner — FiveM screenshare tool">
+  <meta name="description" content="FiveM sunucuları için screenshare aracı. PIN ver, oyuncu indirsin, rapor sana gelsin.">
+  <link rel="icon" href="/shared/logo.svg">
+  <link rel="stylesheet" href="/site.css">
+</head>
+<body>
+  <header class="nav">
+    <div class="wrap">
+      <a class="brand" href="/"><img src="/shared/logo.svg" alt="">NOX</a>
+      <nav class="nav-links">
+        <a href="#how" data-i18n="nav.how"></a>
+        <a href="#checks" data-i18n="nav.checks"></a>
+        <a href="#privacy" data-i18n="nav.privacy"></a>
+        <a href="#panel" data-i18n="nav.panel"></a>
+        <a href="#pricing" data-i18n="nav.pricing"></a>
+        <a href="#faq" data-i18n="nav.faq"></a>
+      </nav>
+      <div class="spacer"></div>
+      <div class="lang" role="group" aria-label="Language"><button data-lang="tr">TR</button><button data-lang="en">EN</button></div>
+      <a class="btn small" href="#" data-panel-link data-i18n="nav.login"></a>
+      <a class="btn small primary" href="/pin.html" data-i18n="nav.pin"></a>
+    </div>
+  </header>
+
+  <main>
+    <section class="hero">
+      <div class="wrap">
+        <div>
+          <p class="kicker" data-i18n="hero.kicker_html"></p>
+          <h1 data-i18n="hero.title"></h1>
+          <p class="lead" data-i18n="hero.lead_html"></p>
+          <div class="cta">
+            <a class="btn primary" href="#pricing" data-i18n="hero.cta1"></a>
+            <a class="btn" href="#how" data-i18n="hero.cta2"></a>
+          </div>
+          <div class="facts"><span data-i18n="fact.1"></span><span data-i18n="fact.2"></span><span data-i18n="fact.3"></span><span data-i18n="fact.4"></span></div>
+        </div>
+        <div class="app" data-app="demo" aria-hidden="true"></div>
+      </div>
+    </section>
+
+    <section class="block" id="how">
+      <div class="wrap">
+        <div class="head reveal"><span class="num">01</span><h2 data-i18n="how.title"></h2><p data-i18n="how.lead"></p></div>
+        <div class="steps reveal">
+          <div class="step">
+            <span class="who" data-i18n="how.you"></span>
+            <h3 data-i18n="how.s1"></h3>
+            <p data-i18n="how.s1p"></p>
+            <div class="mini"><div class="pinbig">482913</div><div class="muted" data-i18n="how.m1"></div></div>
+          </div>
+          <div class="step">
+            <span class="who" data-i18n="how.player"></span>
+            <h3 data-i18n="how.s2"></h3>
+            <p data-i18n="how.s2p"></p>
+            <div class="mini"><div class="boxes"><i>4</i><i>8</i><i>2</i><i>9</i><i>1</i><i>3</i></div><div class="dl" data-i18n="how.m2"></div></div>
+          </div>
+          <div class="step">
+            <span class="who" data-i18n="how.you"></span>
+            <h3 data-i18n="how.s3"></h3>
+            <p data-i18n="how.s3p"></p>
+            <div class="mini"><div class="row-v"><span class="dot high"></span><b data-i18n="how.m3a"></b></div><div class="muted" style="margin:6px 0 0 18px" data-i18n="how.m3b"></div></div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <section class="block" id="checks">
+      <div class="wrap split">
+        <div>
+          <div class="head reveal" style="margin-bottom:28px"><span class="num">02</span><h2 data-i18n="checks.title"></h2><p data-i18n="checks.lead"></p></div>
+          <div class="checks reveal">
+            <div class="check-row"><b data-i18n="c.mem"></b><span data-i18n="c.mem_html"></span></div>
+            <div class="check-row"><b data-i18n="c.proc"></b><span data-i18n="c.proc_html"></span></div>
+            <div class="check-row"><b data-i18n="c.files"></b><span data-i18n="c.files_html"></span></div>
+            <div class="check-row"><b data-i18n="c.reg"></b><span data-i18n="c.reg_html"></span></div>
+            <div class="check-row"><b data-i18n="c.for"></b><span data-i18n="c.for_html"></span></div>
+            <div class="check-row"><b data-i18n="c.sys"></b><span data-i18n="c.sys_html"></span></div>
+            <div class="check-row"><b data-i18n="c.api"></b><span data-i18n="c.api_html"></span></div>
+          </div>
+        </div>
+        <div class="report reveal" aria-label="Sample report">
+          <div class="rh"><span class="dot high"></span><b data-i18n="r.verdict"></b><small data-i18n="r.title"></small></div>
+          <div class="find"><span class="sev high" data-i18n="sev.high"></span><div><div class="t" data-i18n="r.f1"></div><div class="p" data-i18n="r.f1p"></div></div></div>
+          <div class="find"><span class="sev medium" data-i18n="sev.medium"></span><div><div class="t" data-i18n="r.f2"></div><div class="p" data-i18n="r.f2p"></div></div></div>
+          <div class="find"><span class="sev medium" data-i18n="sev.medium"></span><div><div class="t" data-i18n="r.f3"></div><div class="p" data-i18n="r.f3p"></div></div></div>
+          <div class="find"><span class="sev low" data-i18n="sev.low"></span><div><div class="t" data-i18n="r.f4"></div><div class="p" data-i18n="r.f4p"></div></div></div>
+        </div>
+      </div>
+    </section>
+
+    <section class="block" id="privacy">
+      <div class="wrap">
+        <div class="head reveal"><span class="num">03</span><h2 data-i18n="priv.title"></h2><p data-i18n="priv.lead"></p></div>
+        <div class="privacy reveal">
+          <div class="plist yes"><h3><span class="dot ok"></span><span data-i18n="priv.yes"></span></h3>
+            <ul><li data-i18n="priv.y1"></li><li data-i18n="priv.y2"></li><li data-i18n="priv.y3"></li><li data-i18n="priv.y4"></li></ul></div>
+          <div class="plist no"><h3><span class="dot high"></span><span data-i18n="priv.no"></span></h3>
+            <ul><li data-i18n="priv.n1"></li><li data-i18n="priv.n2"></li><li data-i18n="priv.n3"></li><li data-i18n="priv.n4"></li></ul></div>
+        </div>
+        <p class="note reveal" data-i18n="priv.note_html"></p>
+      </div>
+    </section>
+
+    <section class="block" id="panel">
+      <div class="wrap">
+        <div class="head reveal"><span class="num">04</span><h2 data-i18n="panel.title"></h2><p data-i18n="panel.lead"></p></div>
+
+        <div class="feature reveal">
+          <div>
+            <h3 data-i18n="p1.t"></h3>
+            <p data-i18n="p1.p"></p>
+            <ul><li data-i18n="p1.l1"></li><li data-i18n="p1.l2"></li><li data-i18n="p1.l3"></li></ul>
+          </div>
+          <div class="discord" aria-hidden="true">
+            <div class="who"><img src="/shared/logo.svg" alt=""><b>NOX Scanner</b><span class="bot">APP</span><span style="color:#949ba4;font-size:12px" data-i18n="dc.today"></span></div>
+            <div class="embed">
+              <b data-i18n="dc.title"></b>
+              <span data-i18n="dc.open"></span>
+              <div class="fields">
+                <div><span data-i18n="dc.pin"></span>482913</div>
+                <div><span data-i18n="dc.find"></span><em style="font-style:normal" data-i18n="dc.findv"></em></div>
+                <div><span data-i18n="dc.hw"></span><em style="font-style:normal" data-i18n="dc.hwv"></em></div>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <div class="feature reveal">
+          <div>
+            <h3 data-i18n="p2.t"></h3>
+            <p data-i18n="p2.p"></p>
+          </div>
+          <div class="brandmock">
+            <div class="app" id="brandApp" data-app="static" data-name="Nova Roleplay" style="max-width:none"></div>
+            <div class="swatches" data-target="brandApp" role="group" aria-label="Accent color">
+              <button data-color="#f4f4f5" aria-pressed="true" aria-label="White"></button>
+              <button data-color="#5865f2" aria-pressed="false" aria-label="Blurple"></button>
+              <button data-color="#ff5d5d" aria-pressed="false" aria-label="Red"></button>
+              <button data-color="#ffb547" aria-pressed="false" aria-label="Amber"></button>
+              <button data-color="#4fd18b" aria-pressed="false" aria-label="Green"></button>
+              <button data-color="#38bdf8" aria-pressed="false" aria-label="Sky"></button>
+            </div>
+          </div>
+        </div>
+
+        <div class="feature reveal">
+          <div>
+            <h3 data-i18n="p3.t"></h3>
+            <p data-i18n="p3.p"></p>
+          </div>
+          <div class="teammock" aria-hidden="true">
+            <div><b>nova_owner</b><span></span><em data-i18n="team.owner"></em></div>
+            <div><b>mod_ayse</b><span>41 <span data-i18n="team.pins"></span></span><em data-i18n="team.staff"></em></div>
+            <div><b>mod_kerem</b><span>18 <span data-i18n="team.pins"></span></span><em data-i18n="team.staff"></em></div>
+            <div><b>yonetim_izle</b><span></span><em data-i18n="team.viewer"></em></div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <section class="block" id="pricing">
+      <div class="wrap">
+        <div class="head reveal"><span class="num">05</span><h2 data-i18n="price.title"></h2><p data-i18n="price.lead"></p></div>
+        <div class="plans reveal" id="plans"></div>
+        <div class="terms reveal">
+          <div><b data-i18n="t1.b"></b><span data-i18n="t1.p"></span></div>
+          <div><b data-i18n="t2.b"></b><span data-i18n="t2.p"></span></div>
+          <div><b data-i18n="t3.b"></b><span data-i18n="t3.p"></span></div>
+        </div>
+      </div>
+    </section>
+
+    <section class="block" id="faq">
+      <div class="wrap">
+        <div class="head reveal"><span class="num">06</span><h2 data-i18n="faq.title"></h2></div>
+        <div class="faq reveal">
+          <div>
+            <h3 data-i18n="faq.players"></h3>
+            <details><summary data-i18n="q1"></summary><p data-i18n="a1"></p></details>
+            <details><summary data-i18n="q2"></summary><p data-i18n="a2"></p></details>
+            <details><summary data-i18n="q3"></summary><p data-i18n="a3"></p></details>
+            <details><summary data-i18n="q4"></summary><p data-i18n="a4"></p></details>
+          </div>
+          <div>
+            <h3 data-i18n="faq.admins"></h3>
+            <details><summary data-i18n="q5"></summary><p data-i18n="a5"></p></details>
+            <details><summary data-i18n="q6"></summary><p data-i18n="a6"></p></details>
+            <details><summary data-i18n="q7"></summary><p data-i18n="a7"></p></details>
+            <details><summary data-i18n="q8"></summary><p data-i18n="a8"></p></details>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <section class="final">
+      <div class="wrap">
+        <h2 data-i18n="final.title"></h2>
+        <div class="cta">
+          <a class="btn primary" href="#pricing" data-i18n="hero.cta1"></a>
+          <a class="btn" href="#" data-panel-link data-i18n="final.login"></a>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <footer>
+    <div class="wrap">
+      <span>© 2026 NOX Scanner</span>
+      <a href="/privacy.html" data-i18n="foot.privacy"></a>
+      <a href="/pin.html" data-i18n="foot.pin"></a>
+      <div class="spacer"></div>
+      <span data-i18n="foot.only"></span>
+    </div>
+  </footer>
+
+  <script src="/i18n.js"></script>
+  <script src="/site.js"></script>
+</body>
+</html>

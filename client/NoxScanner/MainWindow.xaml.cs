@@ -1,0 +1,460 @@
+﻿using System;
+using System.Collections.Generic;
+using System.Linq;
+using System.Threading;
+using System.Threading.Tasks;
+using System.Windows;
+using System.Windows.Controls;
+using System.Windows.Input;
+using System.Windows.Media;
+using System.Windows.Media.Animation;
+using System.Windows.Shapes;
+using System.Windows.Threading;
+using NoxScanner.Scan;
+
+namespace NoxScanner
+{
+    public partial class MainWindow : Window
+    {
+        private static readonly Color BoxLine = Color.FromRgb(0x38, 0x38, 0x3B);
+        private static readonly Color BoxFilled = Color.FromRgb(0x4A, 0x4A, 0x4F);
+        private static readonly Color White = Color.FromRgb(0xF4, 0xF4, 0xF5);
+
+        private readonly CancellationTokenSource _cts = new CancellationTokenSource();
+        private readonly List<Border> _boxes = new List<Border>();
+        private readonly List<Border> _rings = new List<Border>();
+        private readonly List<TextBlock> _digits = new List<TextBlock>();
+        private FrameworkElement _current;
+        private LaunchConfig _cfg;
+        private ApiClient _api;
+        private string _reportJson;
+        private Func<Task> _retry;
+        private double _shown, _target;
+        private DispatcherTimer _ticker;
+        private Color _accent = White;
+        private string _stage;
+        private bool _scanDone;
+
+        public MainWindow()
+        {
+            InitializeComponent();
+            _current = PinPanel;
+            BuildBoxes();
+            BuildSpinner();
+            StartButton.RenderTransform = new ScaleTransform(); // own (unfrozen) instance so it can be animated
+            Loaded += async (s, e) =>
+            {
+                try { await StartAsync(); }
+                catch (Exception ex)
+                {
+                    await ShowError(Strings.T("Something went wrong"), Strings.T("The scanner hit an unexpected error. Close it and run it again.") + " (" + ex.GetType().Name + ")", null);
+                }
+            };
+        }
+
+        // ---------------------------------------------------------------- flow
+
+        private async Task StartAsync()
+        {
+            _cfg = LaunchConfig.Load(Environment.GetCommandLineArgs().Skip(1).ToArray());
+            await Task.Delay(650);
+            if (_cfg == null)
+            {
+                await ShowError(Strings.T("Invalid download"),
+                    Strings.T("This scanner wasn't downloaded correctly. Download it again from noxscanner.com with the PIN your server administrator gave you."), null);
+                return;
+            }
+            _api = new ApiClient(_cfg);
+            Strings.Lang = _cfg.Lang;
+            ApplyBrand();
+            await FillPinAsync(_cfg.Pin);
+            await Task.Delay(320);
+            await PressStartAsync();
+            await ScanAsync();
+        }
+
+        private async Task ScanAsync()
+        {
+            _shown = _target = 0;
+            UpdateArc(0);
+            await SwapTo(ScanPanel);
+            StartTicker();
+
+            List<Dictionary<string, object>> sigs;
+            try
+            {
+                sigs = await WithRetry(() => _api.HelloAsync(), 3);
+            }
+            catch (ApiRejectedException ex)
+            {
+                await ShowError(Strings.T(ex.Reason == "already_completed" ? "Scan already completed" : "PIN expired"),
+                    Strings.T(ex.Reason == "already_completed"
+                        ? "This PIN has already been used. Ask your server administrator for a new one."
+                        : "This PIN is no longer valid. Ask your server administrator for a new one."), null);
+                return;
+            }
+            catch
+            {
+                await ShowError(Strings.T("Can't reach the server"), Strings.T("Check your internet connection and try again."), ScanAsync);
+                return;
+            }
+
+            var progress = new Progress<Tuple<double, string>>(t =>
+            {
+                _target = Math.Max(_target, Math.Min(0.99, t.Item1));
+                _stage = t.Item2;
+                SetStatus(Strings.T(t.Item2));
+            });
+            var minimum = Task.Delay(6000);
+            var reporting = ReportProgressLoop();
+            Dictionary<string, object> report;
+            try
+            {
+                var set = SignatureSet.From(sigs);
+                report = await Task.Run(() => new Scanner().Run(set, progress, _cts.Token));
+            }
+            catch (OperationCanceledException) { return; }
+            catch (Exception ex)
+            {
+                report = new Dictionary<string, object>
+                {
+                    ["version"] = Scanner.Version, ["error"] = ex.GetType().Name + ": " + ex.Message,
+                    ["system"] = new Dictionary<string, object> { ["machineName"] = Environment.MachineName, ["userName"] = Environment.UserName },
+                    ["findings"] = new object[0], ["modules"] = new object[0]
+                };
+            }
+            _reportJson = Json.Serialize(report);
+            _scanDone = true;
+            await minimum;
+
+            _target = 1;
+            SetStatus(Strings.T("Done"));
+            for (int i = 0; i < 40 && _shown < 0.999; i++) await Task.Delay(40);
+            await Task.Delay(250);
+            await UploadAsync();
+        }
+
+        private async Task UploadAsync()
+        {
+            LoadingText.Text = Strings.T("Finalizing report…");
+            await SwapTo(LoadPanel);
+            var minimum = Task.Delay(1100);
+            try
+            {
+                await WithRetry(() => _api.SendReportAsync(_reportJson), 4);
+            }
+            catch (ApiRejectedException)
+            {
+                await ShowError(Strings.T("Session expired"), Strings.T("This scan session is no longer valid. Ask your server administrator for a new PIN."), null);
+                return;
+            }
+            catch
+            {
+                await ShowError(Strings.T("Couldn't send results"), Strings.T("Check your internet connection and try again."), UploadAsync);
+                return;
+            }
+            await minimum;
+            _ticker?.Stop();
+            await SwapTo(FinishPanel);
+            await PlayCheckAsync();
+        }
+
+        private static async Task<T> WithRetry<T>(Func<Task<T>> f, int attempts)
+        {
+            for (int i = 1; ; i++)
+            {
+                try { return await f(); }
+                catch (ApiRejectedException) { throw; }
+                catch when (i < attempts) { await Task.Delay(1200 * i); }
+            }
+        }
+
+        private static async Task WithRetry(Func<Task> f, int attempts) =>
+            await WithRetry(async () => { await f(); return true; }, attempts);
+
+        private async Task ShowError(string title, string text, Func<Task> retry)
+        {
+            _ticker?.Stop();
+            ErrorTitle.Text = title;
+            ErrorText.Text = text;
+            _retry = retry;
+            RetryButton.Visibility = retry == null ? Visibility.Collapsed : Visibility.Visible;
+            await SwapTo(ErrorPanel);
+        }
+
+        private async void OnRetry(object sender, RoutedEventArgs e)
+        {
+            var r = _retry;
+            if (r == null) return;
+            _retry = null;
+            await r();
+        }
+
+        /// <summary>Sends the percentage and current stage to the panel every two seconds while scanning.</summary>
+        private async Task ReportProgressLoop()
+        {
+            _scanDone = false;
+            while (!_scanDone && !_cts.IsCancellationRequested)
+            {
+                await _api.ProgressAsync((int)Math.Round(_target * 100), Strings.ForPanel(_stage));
+                await Task.Delay(2000);
+            }
+        }
+
+        // ---------------------------------------------------------------- branding
+
+        private void ApplyBrand()
+        {
+            PinTitle.Text = Strings.T("Enter your PIN");
+            PinSub.Text = Strings.T("6 digits, from your server administrator");
+            StartButton.Content = Strings.T("Start Scan");
+            ScanTitle.Text = Strings.T("Analyzing your system");
+            ScanStatus.Text = Strings.T("Preparing scanner…");
+            DoneTitle.Text = Strings.T("Scan complete");
+            DoneText.Text = Strings.T("You may now close this window.");
+            RetryButton.Content = Strings.T("Try again");
+            FooterText.Text = Strings.T("Only download this tool from noxscanner.com — other sources cannot be trusted.");
+
+            if (!string.IsNullOrWhiteSpace(_cfg.BrandName))
+            {
+                BrandNameText.Text = _cfg.BrandName;
+                BrandNameText.Visibility = Visibility.Visible;
+            }
+
+            if (_cfg.BrandLogo != null)
+            {
+                try
+                {
+                    var bmp = new System.Windows.Media.Imaging.BitmapImage();
+                    using (var ms = new System.IO.MemoryStream(_cfg.BrandLogo))
+                    {
+                        bmp.BeginInit();
+                        bmp.CacheOption = System.Windows.Media.Imaging.BitmapCacheOption.OnLoad;
+                        bmp.StreamSource = ms;
+                        bmp.EndInit();
+                    }
+                    bmp.Freeze();
+                    BrandLogo.Source = bmp;
+                    BrandLogo.Visibility = Visibility.Visible;
+                    ShieldLogo.Visibility = Visibility.Collapsed;
+                }
+                catch { /* keep the NOX shield */ }
+            }
+
+            if (!string.IsNullOrEmpty(_cfg.BrandColor))
+            {
+                try
+                {
+                    _accent = (Color)ColorConverter.ConvertFromString(_cfg.BrandColor);
+                    double lum = 0.299 * _accent.R + 0.587 * _accent.G + 0.114 * _accent.B;
+                    var on = lum > 150 ? Color.FromRgb(0x18, 0x18, 0x1A) : Colors.White;
+                    var accentBrush = new SolidColorBrush(_accent);
+                    StartButton.Background = accentBrush;
+                    RetryButton.Background = accentBrush;
+                    StartButton.Foreground = new SolidColorBrush(on);
+                    RetryButton.Foreground = new SolidColorBrush(on);
+                    Arc.Stroke = accentBrush;
+                    CheckFill.Fill = accentBrush;
+                    CheckMark.Stroke = new SolidColorBrush(on);
+                }
+                catch { _accent = White; }
+            }
+        }
+
+        // ---------------------------------------------------------------- PIN boxes
+
+        private void BuildBoxes()
+        {
+            for (int i = 0; i < 6; i++)
+            {
+                var ring = new Border
+                {
+                    Margin = new Thickness(-5), CornerRadius = new CornerRadius(19), BorderThickness = new Thickness(4),
+                    BorderBrush = new SolidColorBrush(Color.FromArgb(0x70, 0x5A, 0x5A, 0x60)), Opacity = 0
+                };
+                var box = new Border
+                {
+                    CornerRadius = new CornerRadius(14), BorderThickness = new Thickness(1),
+                    Background = new SolidColorBrush(Color.FromRgb(0x26, 0x26, 0x28)), BorderBrush = new SolidColorBrush(BoxLine)
+                };
+                var digit = new TextBlock
+                {
+                    FontSize = 27, FontWeight = FontWeights.SemiBold, Foreground = new SolidColorBrush(White),
+                    HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Center,
+                    Opacity = 0, RenderTransformOrigin = new Point(0.5, 0.5),
+                    RenderTransform = new ScaleTransform(0.55, 0.55)
+                };
+                var cell = new Grid { Width = 56, Height = 66, Margin = new Thickness(i == 0 ? 0 : 12, 0, 0, 0) };
+                cell.Children.Add(ring);
+                cell.Children.Add(box);
+                cell.Children.Add(digit);
+                Boxes.Children.Add(cell);
+                _rings.Add(ring);
+                _boxes.Add(box);
+                _digits.Add(digit);
+            }
+        }
+
+        /// <summary>Types the PIN into the six boxes in front of the player, about two seconds in total.</summary>
+        private async Task FillPinAsync(string pin)
+        {
+            for (int i = 0; i < 6; i++)
+            {
+                SetBoxFocus(i, true);
+                await Task.Delay(120);
+                var d = _digits[i];
+                d.Text = pin[i].ToString();
+                Anim(d, OpacityProperty, 1, 150);
+                var s = (ScaleTransform)d.RenderTransform;
+                var ease = new BackEase { Amplitude = 0.35, EasingMode = EasingMode.EaseOut };
+                Anim(s, ScaleTransform.ScaleXProperty, 1, 240, ease);
+                Anim(s, ScaleTransform.ScaleYProperty, 1, 240, ease);
+                await Task.Delay(185);
+                SetBoxFocus(i, false);
+            }
+        }
+
+        private void SetBoxFocus(int i, bool on)
+        {
+            Anim(_rings[i], OpacityProperty, on ? 1 : 0, on ? 110 : 160);
+            _boxes[i].BorderThickness = new Thickness(on ? 2 : 1);
+            var brush = (SolidColorBrush)_boxes[i].BorderBrush;
+            brush.BeginAnimation(SolidColorBrush.ColorProperty,
+                new ColorAnimation(on ? _accent : BoxFilled, TimeSpan.FromMilliseconds(on ? 110 : 200)));
+        }
+
+        private async Task PressStartAsync()
+        {
+            var s = (ScaleTransform)StartButton.RenderTransform;
+            Anim(s, ScaleTransform.ScaleXProperty, 0.965, 90);
+            await Anim(s, ScaleTransform.ScaleYProperty, 0.965, 90);
+            Anim(s, ScaleTransform.ScaleXProperty, 1, 160);
+            await Anim(s, ScaleTransform.ScaleYProperty, 1, 160);
+            await Task.Delay(120);
+        }
+
+        // ---------------------------------------------------------------- progress ring
+
+        private void StartTicker()
+        {
+            if (_ticker == null)
+            {
+                _ticker = new DispatcherTimer(DispatcherPriority.Render) { Interval = TimeSpan.FromMilliseconds(16) };
+                _ticker.Tick += (s, e) =>
+                {
+                    if (_shown >= _target) return;
+                    _shown = Math.Min(_target, _shown + Math.Max(0.0012, (_target - _shown) * 0.06));
+                    UpdateArc(_shown);
+                };
+            }
+            _ticker.Start();
+        }
+
+        private void UpdateArc(double p)
+        {
+            Percent.Text = ((int)Math.Round(p * 100)).ToString();
+            const double c = 39, r = 36.5;
+            if (p <= 0.001) { Arc.Data = null; return; }
+            if (p >= 0.999)
+            {
+                Arc.Data = new EllipseGeometry(new Point(c, c), r, r);
+                return;
+            }
+            double a = p * 2 * Math.PI;
+            var start = new Point(c, c - r);
+            var end = new Point(c + r * Math.Sin(a), c - r * Math.Cos(a));
+            var fig = new PathFigure { StartPoint = start, IsClosed = false };
+            fig.Segments.Add(new ArcSegment(end, new Size(r, r), 0, p > 0.5, SweepDirection.Clockwise, true));
+            var g = new PathGeometry();
+            g.Figures.Add(fig);
+            g.Freeze();
+            Arc.Data = g;
+        }
+
+        private string _lastStatus;
+        private void SetStatus(string text)
+        {
+            if (text == _lastStatus) return;
+            _lastStatus = text;
+            ScanStatus.Text = text;
+            ScanStatus.BeginAnimation(OpacityProperty, new DoubleAnimation(0.2, 1, TimeSpan.FromMilliseconds(220)));
+        }
+
+        // ---------------------------------------------------------------- loading spinner & check
+
+        private void BuildSpinner()
+        {
+            for (int i = 0; i < 8; i++)
+            {
+                double a = i * Math.PI / 4;
+                var dot = new Ellipse { Width = 5, Height = 5, Fill = new SolidColorBrush(White), Opacity = 0.2 + 0.8 * i / 7.0 };
+                Canvas.SetLeft(dot, 15 + 11 * Math.Sin(a) - 2.5);
+                Canvas.SetTop(dot, 15 - 11 * Math.Cos(a) - 2.5);
+                Spinner.Children.Add(dot);
+            }
+            var rot = (RotateTransform)Spinner.RenderTransform;
+            rot.BeginAnimation(RotateTransform.AngleProperty,
+                new DoubleAnimation(0, 360, TimeSpan.FromSeconds(1.1)) { RepeatBehavior = RepeatBehavior.Forever });
+        }
+
+        private async Task PlayCheckAsync()
+        {
+            var s = (ScaleTransform)CheckBadge.RenderTransform;
+            var ease = new BackEase { Amplitude = 0.45, EasingMode = EasingMode.EaseOut };
+            Anim(s, ScaleTransform.ScaleXProperty, 1, 380, ease);
+            Anim(s, ScaleTransform.ScaleYProperty, 1, 380, ease);
+            await Task.Delay(140);
+            await Anim(CheckMark, Shape.StrokeDashOffsetProperty, 0, 360);
+        }
+
+        // ---------------------------------------------------------------- transitions & helpers
+
+        private async Task SwapTo(FrameworkElement next)
+        {
+            if (_current == next) return;
+            var prev = _current;
+            _current = next;
+            if (prev != null)
+            {
+                Anim(prev.RenderTransform, TranslateTransform.YProperty, -8, 180);
+                await Anim(prev, OpacityProperty, 0, 180);
+                prev.Visibility = Visibility.Collapsed;
+            }
+            var t = (TranslateTransform)next.RenderTransform;
+            t.Y = 10;
+            next.Opacity = 0;
+            next.Visibility = Visibility.Visible;
+            Anim(t, TranslateTransform.YProperty, 0, 300);
+            await Anim(next, OpacityProperty, 1, 260);
+        }
+
+        private static Task Anim(IAnimatable target, DependencyProperty dp, double to, int ms, IEasingFunction ease = null)
+        {
+            var tcs = new TaskCompletionSource<bool>();
+            var a = new DoubleAnimation(to, TimeSpan.FromMilliseconds(ms)) { EasingFunction = ease ?? new CubicEase { EasingMode = EasingMode.EaseOut } };
+            a.Completed += (s, e) => tcs.TrySetResult(true);
+            target.BeginAnimation(dp, a);
+            return tcs.Task;
+        }
+
+        private void OnDrag(object sender, MouseButtonEventArgs e)
+        {
+            if (e.ButtonState == MouseButtonState.Pressed) { try { DragMove(); } catch { } }
+        }
+
+        private void OnMinimize(object sender, RoutedEventArgs e) => WindowState = WindowState.Minimized;
+
+        private void OnClose(object sender, RoutedEventArgs e)
+        {
+            _cts.Cancel();
+            Close();
+        }
+
+        protected override void OnClosed(EventArgs e)
+        {
+            base.OnClosed(e);
+            _api?.Dispose();
+            Environment.Exit(0); // stop any background scan work immediately
+        }
+    }
+}

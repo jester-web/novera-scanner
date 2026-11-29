@@ -1,0 +1,50 @@
+<!doctype html>
+<html lang="tr">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>PIN · NOX Scanner</title>
+  <meta name="nox-title" data-tr="PIN gir · NOX Scanner" data-en="Enter PIN · NOX Scanner">
+  <link rel="icon" href="/shared/logo.svg">
+  <link rel="stylesheet" href="/site.css">
+</head>
+<body>
+  <header class="nav">
+    <div class="wrap">
+      <a class="brand" href="/"><img src="/shared/logo.svg" alt="">NOX</a>
+      <div class="spacer"></div>
+      <div class="lang" role="group" aria-label="Language"><button data-lang="tr">TR</button><button data-lang="en">EN</button></div>
+    </div>
+  </header>
+
+  <main class="pinpage">
+    <div class="pinwrap">
+      <form class="pincard" id="pinForm" autocomplete="off">
+        <h1 data-i18n="pin.title"></h1>
+        <div class="pinrow">
+          <input inputmode="numeric" maxlength="1" aria-label="1">
+          <input inputmode="numeric" maxlength="1" aria-label="2">
+          <input inputmode="numeric" maxlength="1" aria-label="3">
+          <input inputmode="numeric" maxlength="1" aria-label="4">
+          <input inputmode="numeric" maxlength="1" aria-label="5">
+          <input inputmode="numeric" maxlength="1" aria-label="6">
+        </div>
+        <p class="sub" data-i18n="pin.sub"></p>
+        <button class="btn primary" type="submit" data-i18n="pin.btn"></button>
+        <div class="pinmsg" id="pinMsg" role="status"></div>
+      </form>
+
+      <div class="after">
+        <div><b data-i18n="pin.a1"></b><span data-i18n="pin.a1p"></span></div>
+        <div><b data-i18n="pin.a2"></b><span data-i18n="pin.a2p"></span></div>
+        <div><b data-i18n="pin.a3"></b><span data-i18n="pin.a3p"></span></div>
+      </div>
+      <p style="margin:0;color:var(--muted);font-size:14px" data-i18n="pin.what_html"></p>
+      <div class="pill" data-i18n="pin.pill"></div>
+    </div>
+  </main>
+
+  <script src="/i18n.js"></script>
+  <script src="/site.js"></script>
+</body>
+</html>
