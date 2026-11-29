@@ -191,6 +191,15 @@ public sealed class Db
         EnsureColumn(c, "users", "scan_lang", "TEXT");
         EnsureColumn(c, "users", "webhook_url", "TEXT");
         EnsureColumn(c, "users", "vt_api_key", "TEXT");
+        EnsureColumn(c, "users", "brand_tag", "TEXT");
+        EnsureColumn(c, "users", "warning_text", "TEXT");
+        EnsureColumn(c, "users", "pin_title", "TEXT");
+        EnsureColumn(c, "users", "pin_desc", "TEXT");
+        EnsureColumn(c, "users", "pin_button", "TEXT");
+        EnsureColumn(c, "users", "load_title", "TEXT");
+        EnsureColumn(c, "users", "scan_title", "TEXT");
+        EnsureColumn(c, "users", "done_title", "TEXT");
+        EnsureColumn(c, "users", "done_desc", "TEXT");
         EnsureColumn(c, "pins", "created_by", "INTEGER");
         EnsureColumn(c, "pins", "progress", "INTEGER");
         EnsureColumn(c, "pins", "stage", "TEXT");

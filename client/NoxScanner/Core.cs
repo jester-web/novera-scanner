@@ -50,6 +50,7 @@ namespace NoxScanner
         public string BrandColor = "";
         public string Lang = "en";
         public byte[] BrandLogo;
+        public string BrandTag = "", Warning = "", PinTitle = "", PinDesc = "", PinButton = "", LoadTitle = "", ScanTitle = "", DoneTitle = "", DoneDesc = "";
 
         private static readonly byte[] Magic = Encoding.ASCII.GetBytes("NOXCFG01");
 
@@ -85,6 +86,9 @@ namespace NoxScanner
                     if (d != null && d.TryGetValue("brand", out var b) && b is Dictionary<string, object> brand)
                     {
                         c.BrandName = brand.Str("name") ?? "";
+                        c.BrandTag = brand.Str("tag") ?? ""; c.Warning = brand.Str("warning") ?? "";
+                        c.PinTitle = brand.Str("pinTitle") ?? ""; c.PinDesc = brand.Str("pinDesc") ?? ""; c.PinButton = brand.Str("pinButton") ?? "";
+                        c.LoadTitle = brand.Str("loadTitle") ?? ""; c.ScanTitle = brand.Str("scanTitle") ?? ""; c.DoneTitle = brand.Str("doneTitle") ?? ""; c.DoneDesc = brand.Str("doneDesc") ?? "";
                         c.BrandColor = brand.Str("color") ?? "";
                         c.Lang = brand.Str("lang") == "tr" ? "tr" : "en";
                         var logo = brand.Str("logo");

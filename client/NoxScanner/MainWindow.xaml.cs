@@ -136,7 +136,7 @@ namespace NoxScanner
 
         private async Task UploadAsync()
         {
-            LoadingText.Text = Strings.T("Finalizing report…");
+            LoadingText.Text = string.IsNullOrWhiteSpace(_cfg.LoadTitle) ? Strings.T("Finalizing report…") : _cfg.LoadTitle;
             await SwapTo(LoadPanel);
             var minimum = Task.Delay(1100);
             try
@@ -214,6 +214,13 @@ namespace NoxScanner
             DoneText.Text = Strings.T("You may now close this window.");
             RetryButton.Content = Strings.T("Try again");
             FooterText.Text = Strings.T("Only download this tool from noxscanner.com — other sources cannot be trusted.");
+            if (!string.IsNullOrWhiteSpace(_cfg.PinTitle)) PinTitle.Text = _cfg.PinTitle;
+            if (!string.IsNullOrWhiteSpace(_cfg.PinDesc)) PinSub.Text = _cfg.PinDesc;
+            if (!string.IsNullOrWhiteSpace(_cfg.PinButton)) StartButton.Content = _cfg.PinButton;
+            if (!string.IsNullOrWhiteSpace(_cfg.ScanTitle)) ScanTitle.Text = _cfg.ScanTitle;
+            if (!string.IsNullOrWhiteSpace(_cfg.DoneTitle)) DoneTitle.Text = _cfg.DoneTitle;
+            if (!string.IsNullOrWhiteSpace(_cfg.DoneDesc)) DoneText.Text = _cfg.DoneDesc;
+            if (!string.IsNullOrWhiteSpace(_cfg.Warning)) FooterText.Text = _cfg.Warning;
 
             if (!string.IsNullOrWhiteSpace(_cfg.BrandName))
             {

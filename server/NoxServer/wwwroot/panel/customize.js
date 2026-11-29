@@ -20,6 +20,7 @@
     bgOpacity: +(localStorage.getItem('nox_bg_opacity') || .35),
     bgBlur: +(localStorage.getItem('nox_bg_blur') || 0)
   };
+  ['brandTag','warning','pinTitle','pinDesc','pinButton','loadTitle','scanTitle','doneTitle','doneDesc'].forEach(k => { const v = b[{brandTag:'brand_tag',warning:'warning_text',pinTitle:'pin_title',pinDesc:'pin_desc',pinButton:'pin_button',loadTitle:'load_title',scanTitle:'scan_title',doneTitle:'done_title',doneDesc:'done_desc'}[k]]; if (v) state.texts[k] = v; });
 
   const designerTabs = document.querySelector('.designer-tabs');
   const palettePanel = document.querySelector('.designer-panel');
@@ -104,7 +105,9 @@
       await api('/api/team/branding', {
         body: {
           brandName: state.name, brandColor: state.color, scanLang: state.lang, webhookUrl: hookEl.value.trim(),
-          logo: state.logoChanged ? state.logo : null, removeLogo: state.removeLogo
+          logo: state.logoChanged ? state.logo : null, removeLogo: state.removeLogo,
+          brandTag: state.texts.brandTag, warning: state.texts.warning, pinTitle: state.texts.pinTitle, pinDesc: state.texts.pinDesc,
+          pinButton: state.texts.pinButton, loadTitle: state.texts.loadTitle, scanTitle: state.texts.scanTitle, doneTitle: state.texts.doneTitle, doneDesc: state.texts.doneDesc
         }
       });
       state.logoChanged = false; state.removeLogo = false;

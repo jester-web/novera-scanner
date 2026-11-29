@@ -452,7 +452,7 @@ app.MapDelete("/api/team/members/{id:long}", (long id, ClaimsPrincipal user) =>
 app.MapGet("/api/team/branding", (ClaimsPrincipal user) =>
 {
     var c = Ctx(user);
-    var b = db.Row("SELECT server_name,brand_name,brand_color,brand_logo,scan_lang,webhook_url FROM users WHERE id=$t", new { t = c.TeamId })!;
+    var b = db.Row("SELECT server_name,brand_name,brand_tag,warning_text,pin_title,pin_desc,pin_button,load_title,scan_title,done_title,done_desc,brand_color,brand_logo,scan_lang,webhook_url FROM users WHERE id=$t", new { t = c.TeamId })!;
     if (!c.CanCustomize) b["webhook_url"] = null;
     b["can_manage"] = c.CanCustomize;
     return Results.Json(b);
@@ -484,8 +484,8 @@ app.MapPost("/api/team/branding", (BrandingReq req, ClaimsPrincipal user) =>
         if (!png && !jpg) return Err(400, "Logo PNG veya JPG olmalı.");
         logo = req.Logo;
     }
-    db.Exec("UPDATE users SET brand_name=$n, brand_color=$c, scan_lang=$l, webhook_url=$w, brand_logo=$logo WHERE id=$t",
-        new { n = name.Length == 0 ? null : name, c = color, l = lang, w = hook, logo, t = c.TeamId });
+    db.Exec("""UPDATE users SET brand_name=$n, brand_tag=$tag, warning_text=$warning, pin_title=$pt, pin_desc=$pd, pin_button=$pb, load_title=$load, scan_title=$scan, done_title=$done, done_desc=$dd, brand_color=$c, scan_lang=$l, webhook_url=$w, brand_logo=$logo WHERE id=$t""",
+        new { n = name.Length == 0 ? null : name, tag = Clean(req.BrandTag, 40), warning = Clean(req.Warning, 220), pt = Clean(req.PinTitle, 120), pd = Clean(req.PinDesc, 220), pb = Clean(req.PinButton, 80), load = Clean(req.LoadTitle, 120), scan = Clean(req.ScanTitle, 120), done = Clean(req.DoneTitle, 120), dd = Clean(req.DoneDesc, 220), c = color, l = lang, w = hook, logo, t = c.TeamId });
     return Results.Ok();
 }).RequireAuthorization();
 
@@ -610,7 +610,7 @@ app.MapPost("/api/download", (DownloadReq req, HttpContext ctx) =>
     var pin = (req.Pin ?? "").Trim();
     if (!Regex.IsMatch(pin, "^[0-9]{6}$")) return Err(400, "pin_format");
     var p = db.Row("""
-        SELECT p.*, u.disabled, u.server_name, u.brand_name, u.brand_color, u.brand_logo, u.scan_lang
+        SELECT p.*, u.disabled, u.server_name, u.brand_name, u.brand_tag, u.warning_text, u.pin_title, u.pin_desc, u.pin_button, u.load_title, u.scan_title, u.done_title, u.done_desc, u.brand_color, u.brand_logo, u.scan_lang
         FROM pins p JOIN users u ON u.id=p.owner_id
         WHERE p.pin=$pin AND p.status IN ('waiting','downloaded') AND p.expires_at > $now ORDER BY p.id DESC LIMIT 1
         """, new { pin, now = Db.Now() });
@@ -626,6 +626,15 @@ app.MapPost("/api/download", (DownloadReq req, HttpContext ctx) =>
     var brand = new
     {
         name = (p["brand_name"] as string) ?? "",
+        tag = (p["brand_tag"] as string) ?? "",
+        warning = (p["warning_text"] as string) ?? "",
+        pinTitle = (p["pin_title"] as string) ?? "",
+        pinDesc = (p["pin_desc"] as string) ?? "",
+        pinButton = (p["pin_button"] as string) ?? "",
+        loadTitle = (p["load_title"] as string) ?? "",
+        scanTitle = (p["scan_title"] as string) ?? "",
+        doneTitle = (p["done_title"] as string) ?? "",
+        doneDesc = (p["done_desc"] as string) ?? "",
         color = (p["brand_color"] as string) ?? "",
         lang = (p["scan_lang"] as string) ?? "en",
         logo = logo == null ? "" : logo[(logo.IndexOf(',') + 1)..],
@@ -863,7 +872,7 @@ record DownloadReq(string? Pin);
 record DecisionReq(string? Decision, string? Note);
 record MemberReq(string? Username, string? Password, string? Role);
 record MemberUpdateReq(string? Role, bool? Disabled, string? Password);
-record BrandingReq(string? BrandName, string? BrandColor, string? ScanLang, string? WebhookUrl, string? Logo, bool RemoveLogo);
+record BrandingReq(string? BrandName, string? BrandColor, string? ScanLang, string? WebhookUrl, string? Logo, bool RemoveLogo, string? BrandTag, string? Warning, string? PinTitle, string? PinDesc, string? PinButton, string? LoadTitle, string? ScanTitle, string? DoneTitle, string? DoneDesc);
 record CodeReq(string? Code);
 record ProgressReq(int Percent, string? Stage);
 record CreateUserReq(string? Username, string? Password, string? ServerName, int Credits);
