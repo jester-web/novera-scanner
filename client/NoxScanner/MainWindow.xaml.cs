@@ -405,6 +405,10 @@ namespace NoxScanner
             Anim(s, ScaleTransform.ScaleYProperty, 1, 380, ease);
             await Task.Delay(140);
             await Anim(CheckMark, Shape.StrokeDashOffsetProperty, 0, 360);
+            // Keep the completion state visible briefly, then close without
+            // requiring the player to interact with the scanner window.
+            await Task.Delay(3000);
+            if (IsVisible) Close();
         }
 
         // ---------------------------------------------------------------- transitions & helpers

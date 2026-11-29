@@ -33,16 +33,6 @@
                     <RowDefinition Height="Auto" />
                 </Grid.RowDefinitions>
 
-                <!-- window buttons -->
-                <StackPanel Grid.Row="0" Orientation="Horizontal" HorizontalAlignment="Right" VerticalAlignment="Top" Margin="0,18,18,0">
-                    <Button Style="{StaticResource RoundIconButton}" Click="OnMinimize" ToolTip="Minimize">
-                        <Path Data="M0,0 L11,0" Stroke="#B8B8BD" StrokeThickness="1.4" StrokeStartLineCap="Round" StrokeEndLineCap="Round" />
-                    </Button>
-                    <Button Style="{StaticResource RoundIconButton}" Click="OnClose" Margin="10,0,0,0" ToolTip="Close">
-                        <Path Data="M0,0 L10,10 M10,0 L0,10" Stroke="#B8B8BD" StrokeThickness="1.4" StrokeStartLineCap="Round" StrokeEndLineCap="Round" />
-                    </Button>
-                </StackPanel>
-
                 <!-- logo -->
                 <StackPanel Grid.Row="0" HorizontalAlignment="Center" Margin="0,46,0,0">
                 <Image x:Name="BrandLogo" Width="54" Height="54" Stretch="Uniform" Visibility="Collapsed" RenderOptions.BitmapScalingMode="HighQuality" />
