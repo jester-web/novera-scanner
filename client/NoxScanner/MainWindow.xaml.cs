@@ -272,7 +272,7 @@ namespace NoxScanner
                     RetryButton.Background = accentBrush;
                     StartButton.Foreground = new SolidColorBrush(on);
                     RetryButton.Foreground = new SolidColorBrush(on);
-                    Arc.Stroke = accentBrush;
+                    ProgressBarFill.Background = accentBrush;
                     CheckFill.Fill = accentBrush;
                     CheckMark.Stroke = new SolidColorBrush(on);
                 }
@@ -372,22 +372,7 @@ namespace NoxScanner
         private void UpdateArc(double p)
         {
             Percent.Text = ((int)Math.Round(p * 100)).ToString();
-            const double c = 39, r = 36.5;
-            if (p <= 0.001) { Arc.Data = null; return; }
-            if (p >= 0.999)
-            {
-                Arc.Data = new EllipseGeometry(new Point(c, c), r, r);
-                return;
-            }
-            double a = p * 2 * Math.PI;
-            var start = new Point(c, c - r);
-            var end = new Point(c + r * Math.Sin(a), c - r * Math.Cos(a));
-            var fig = new PathFigure { StartPoint = start, IsClosed = false };
-            fig.Segments.Add(new ArcSegment(end, new Size(r, r), 0, p > 0.5, SweepDirection.Clockwise, true));
-            var g = new PathGeometry();
-            g.Figures.Add(fig);
-            g.Freeze();
-            Arc.Data = g;
+            ProgressBarFill.Width = 396 * Math.Max(0, Math.Min(1, p));
         }
 
         private string _lastStatus;

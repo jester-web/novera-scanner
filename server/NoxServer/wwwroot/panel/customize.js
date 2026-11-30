@@ -51,7 +51,7 @@
     pv.classList.toggle('named', !!state.name);
     const card = {
       pin: `<h4>${esc(t.pin)}</h4><div class="dg">${'482913'.split('').map((d, i) => `<i class="${i === 5 ? 'f' : ''}">${i < 5 ? d : ''}</i>`).join('')}</div><p>${esc(t.sub)}</p><div class="bt">${esc(t.start)}</div>`,
-      scan: `<div class="rg"><svg viewBox="0 0 80 80"><circle class="tr" cx="40" cy="40" r="35"/><circle class="br" cx="40" cy="40" r="35"/></svg><span>63</span></div><h4>${esc(t.scan)}</h4><p>${esc(t.stage)}</p>`,
+      scan: `<h4>${esc(t.scan)}</h4><p>${esc(t.stage)}</p><div class="scanbar"><i style="width:63%"></i><span>63%</span></div>`,
       done: `<div class="ck"><svg viewBox="0 0 58 58" width="62%"><path d="M19 30 L26 37 L40 22"/></svg></div><h4>${esc(t.done)}</h4><p>${esc(t.close)}</p>`
     }[state.view];
     pv.style.backgroundImage = state.background
