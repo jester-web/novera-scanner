@@ -23,6 +23,7 @@ namespace NoxScanner.Scan
                 new RegistryModule(),
                 new ForensicModule(),
                 new ApiModule(),
+                new ExtendedModule(),
             };
 
             var ctx = new ScanContext(sigs, cancel);

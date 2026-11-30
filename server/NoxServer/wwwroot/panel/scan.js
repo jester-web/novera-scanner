@@ -7,14 +7,14 @@
   const sysLabels = {
     machineName: 'Bilgisayar adı', userName: 'Windows kullanıcısı', os: 'İşletim sistemi', build: 'Build', elevated: 'Yönetici izniyle çalıştı',
     bootTime: 'Son açılış', uptimeMinutes: 'Açık kalma (dk)', hwid: 'HWID özeti', secureBoot: 'Secure Boot', testSigning: 'Test-signing',
-    integrityChecks: 'Sürücü imza denetimi', manufacturer: 'Üretici', model: 'Model', biosVersion: 'BIOS', prefetch: 'Prefetch',
+    integrityChecks: 'Sürücü imza denetimi', manufacturer: 'Üretici', model: 'Model', biosVersion: 'BIOS', prefetch: 'Prefetch', usbStorageDevices: 'USB depolama aygıtları', pciDevices: 'PCI aygıtları', hvciEnabled: 'HVCI',
     hypervisor: 'Sanal makine', fivemRunning: 'FiveM açıktı', fivemPath: 'FiveM klasörü', timeZone: 'Saat dilimi', scannerVersion: 'Tarayıcı sürümü'
   };
   const artLabels = {
     processes: 'İşlemler', drivers: 'Sürücüler', fivemModules: 'FiveM modülleri', hooks: 'Hook kontrolü', memoryRegions: 'Bellek bölgeleri',
     prefetch: 'Prefetch', bam: 'BAM', userAssist: 'UserAssist', muiCache: 'MUICache', compatStore: 'Compat. Store', shimcache: 'Shimcache',
     amcache: 'Amcache', suspiciousFiles: 'İncelenen dosyalar', recent: 'Son açılanlar', fivemFolders: 'FiveM klasörleri', fivemRpf: 'RPF dosyaları', eventLog: 'Olay günlüğü',
-    apiAnalysis: 'API analizi', recycleBin: 'Çöp kutusu'
+    apiAnalysis: 'API analizi', recycleBin: 'Çöp kutusu', defenderEvents: 'Defender olayları', hardware: 'Donanım', accountTraces: 'Hesap izleri'
   };
   const sevOrder = { high: 0, medium: 1, low: 2, info: 3 };
   const val = v => v === true ? 'Evet' : v === false ? 'Hayır' : (v === null || v === undefined || v === '') ? '—'
