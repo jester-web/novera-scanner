@@ -64,6 +64,7 @@
         <div class="spacer"></div>
         <div class="counts">${badge('high', `${scan.high} yüksek`)}${badge('medium', `${scan.medium} orta`)}${badge('low', `${scan.low} düşük`)}${badge('info', `${scan.info} bilgi`)}</div>
       </section>
+      <section class="card report-summary"><div><small>KRİTİK</small><b>${scan.high}</b><span>bulgu</span></div><div><small>RİSKLİ</small><b>${scan.medium}</b><span>bulgu</span></div><div><small>TEMİZ</small><b>${scan.low + scan.info}</b><span>kontrol</span></div><div class="summary-system"><small>BİLGİSAYAR</small><b>${esc(sys.machineName || '—')}</b><span>${esc(sys.userName || '—')}</span></div><div class="summary-risk"><small>RİSK SKORU</small><b>%${Math.round(risk)}</b><i><em style="width:${Math.min(100, Math.max(0, risk))}%"></em></i></div></section>
 
       <div class="report-grid">
         <div>
