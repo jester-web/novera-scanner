@@ -136,21 +136,25 @@
 
   // ---------- pricing ----------
   let info = null;
+  let billing = 'monthly';
   function renderPlans() {
     const host = document.getElementById('plans');
     if (!host) return;
     if (!info) { host.innerHTML = `<p style="color:var(--dim)">${t('price.loading')}</p>`; return; }
     host.innerHTML = '';
-    info.plans.forEach(p => {
+    const plans = info.plans.slice(0, 3);
+    const titles = ['Single', 'Enterprise 5', 'Enterprise 10'];
+    const features = ['Unlimited scan PINs & results', 'Custom strings + VirusTotal', 'Full deleted-file forensics'];
+    plans.forEach((p, i) => {
       const card = document.createElement('div');
-      card.className = 'plan' + (p.badge ? ' hl' : '');
-      const badge = p.badge ? `<span class="badge"></span>` : '';
-      card.innerHTML = `${badge}<span class="n"></span><span class="u"></span><span class="price"></span><a class="btn"></a>`;
-      if (p.badge) card.querySelector('.badge').textContent = p.badge;
-      card.querySelector('.n').textContent = p.sessions;
-      card.querySelector('.u').textContent = p.sessions === 1 ? t('price.unit1') : t('price.unit');
+      card.className = 'plan' + (i === 1 ? ' hl' : '');
+      const badge = i === 1 ? '<span class="badge">MOST POPULAR</span>' : '';
+      const seatText = i === 0 ? '1 scanner seat' : `Up to ${p.sessions} staff seats`;
+      card.innerHTML = `${badge}<span class="plan-title">${titles[i] || 'Plan'}</span><span class="plan-sub">${seatText}</span><span class="price"></span><span class="per">Per seat, billed monthly</span><ul class="features">${features.map(x => `<li>${x}</li>`).join('')}</ul><a class="btn"></a>`;
       const price = card.querySelector('.price');
-      if (p.price) price.textContent = p.price; else { price.textContent = t('price.ask'); price.classList.add('ask'); }
+      const base = p.price && Number.parseFloat(String(p.price).replace(/[^0-9.]/g, ''));
+      if (Number.isFinite(base)) { const value = billing === 'quarterly' ? base * .6 : billing === 'lifetime' ? base * 12 : base; price.textContent = `$${value % 1 ? value.toFixed(2) : value}/mo`; }
+      else { price.textContent = t('price.ask'); price.classList.add('ask'); }
       const a = card.querySelector('a');
       if (info.discord_url) {
         a.href = info.discord_url; a.target = '_blank'; a.rel = 'noopener'; a.textContent = t('price.buy');
@@ -161,6 +165,7 @@
       host.appendChild(card);
     });
   }
+  document.querySelectorAll('[data-billing]').forEach(b => b.addEventListener('click', () => { billing = b.dataset.billing; document.querySelectorAll('[data-billing]').forEach(x => x.classList.toggle('active', x === b)); document.getElementById('billingNote').textContent = billing === 'lifetime' ? 'One-time payment. Lifetime access.' : billing === 'quarterly' ? 'Billed every 3 months. Save 40%.' : 'Billed monthly. Cancel anytime.'; renderPlans(); }));
   {
     fetch('/api/public/info').then(r => r.json()).then(d => {
       info = d;
