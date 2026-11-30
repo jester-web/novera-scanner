@@ -330,7 +330,7 @@ app.MapGet("/api/pins", (ClaimsPrincipal user) =>
     RefundExpired(c.IsSuper ? null : c.TeamId);
     var sql = """
         SELECT p.id,p.pin,p.label,p.status,p.created_at,p.expires_at,p.progress,p.stage,p.refunded,
-               u.server_name AS team, cb.username AS created_by_name,
+               u.server_name AS team, COALESCE(NULLIF(cb.discord_username,''),cb.username) AS created_by_name,
                s.verdict,s.high,s.medium,s.low,s.info,s.machine,s.win_user,s.decision,
                (SELECT COUNT(*) FROM scans s2 JOIN pins p2 ON p2.id=s2.pin_id
                  WHERE s.hwid IS NOT NULL AND s2.hwid=s.hwid AND p2.owner_id=p.owner_id AND s2.id<>s.id) AS hwid_seen
@@ -385,7 +385,7 @@ app.MapGet("/api/scans/{pinId:long}", (long pinId, ClaimsPrincipal user) =>
     var c = Ctx(user);
     var p = db.Row("""
         SELECT p.id,p.pin,p.label,p.status,p.created_at,p.expires_at,p.downloaded_at,p.started_at,p.completed_at,p.progress,p.stage,
-               p.owner_id,p.download_ip,p.client_ip,u.username AS owner,u.server_name,cb.username AS created_by_name
+               p.owner_id,p.download_ip,p.client_ip,u.username AS owner,u.server_name,COALESCE(NULLIF(cb.discord_username,''),cb.username) AS created_by_name
         FROM pins p JOIN users u ON u.id=p.owner_id LEFT JOIN users cb ON cb.id=p.created_by WHERE p.id=$id
         """, new { id = pinId });
     if (p == null || (!c.IsSuper && (long)p["owner_id"]! != c.TeamId)) return Err(404, "Kayıt bulunamadı.");
