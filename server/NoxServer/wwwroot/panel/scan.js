@@ -100,7 +100,7 @@
 
         <div>
           <section class="card">
-            <div class="card-head"><h2>Karar</h2>${scan.decided_by ? `<p>${esc(scan.decided_by)} · ${esc(ago(scan.decided_at))}</p>` : ''}</div>
+            <div class="card-head"><div><h2>Karar</h2><p style="margin:4px 0 0">Otomatik karar: <b>${esc(L.verdict[automatic] || automatic || '—')}</b> · Risk: <b>%${Math.round(risk)}</b></p></div>${scan.decided_by ? `<p>${esc(scan.decided_by)} · ${esc(ago(scan.decided_at))}</p>` : ''}</div>
             <div class="card-pad" style="display:grid;gap:12px">
               <div class="decision-opts" id="decOpts">
                 <button data-d="clean" aria-pressed="${scan.decision === 'clean'}">Temiz</button>
