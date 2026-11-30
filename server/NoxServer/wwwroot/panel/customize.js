@@ -22,6 +22,7 @@
     bgBlur: +(localStorage.getItem('nox_bg_blur') || 0)
   };
   ['brandTag','warning','pinTitle','pinDesc','pinButton','loadTitle','scanTitle','doneTitle','doneDesc'].forEach(k => { const v = b[{brandTag:'brand_tag',warning:'warning_text',pinTitle:'pin_title',pinDesc:'pin_desc',pinButton:'pin_button',loadTitle:'load_title',scanTitle:'scan_title',doneTitle:'done_title',doneDesc:'done_desc'}[k]]; if (v) state.texts[k] = v; });
+  if (state.texts.scanTitle === 'Analyzing your system' || state.texts.scanTitle === 'Sistem analiz ediliyor') state.texts.scanTitle = 'Scanning';
 
   const designerTabs = document.querySelector('.designer-tabs');
   const palettePanel = document.querySelector('.designer-panel');
