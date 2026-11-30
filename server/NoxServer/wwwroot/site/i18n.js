@@ -1,7 +1,7 @@
 // Site copy in Turkish and English. Keys ending in "_html" contain our own markup and are set with innerHTML.
 window.NOX_I18N = {
   tr: {
-    "nav.how": "Nasıl çalışır", "nav.checks": "Kontroller", "nav.privacy": "Gizlilik", "nav.panel": "Panel", "nav.pricing": "Paketler", "nav.faq": "SSS",
+    "nav.features": "Özellikler", "nav.how": "Nasıl çalışır", "nav.download": "İndir", "nav.pricing": "Fiyatlar", "nav.faq": "SSS", "nav.tools": "Araçlar", "nav.legal": "Yasal",
     "nav.pin": "PIN'im var", "nav.login": "Panel girişi",
 
     "hero.kicker_html": "<b>NOX</b> · FiveM sunucuları için screenshare aracı",
@@ -91,7 +91,7 @@ window.NOX_I18N = {
   },
 
   en: {
-    "nav.how": "How it works", "nav.checks": "Checks", "nav.privacy": "Privacy", "nav.panel": "Panel", "nav.pricing": "Packages", "nav.faq": "FAQ",
+    "nav.features": "Features", "nav.how": "How it works", "nav.download": "Download", "nav.pricing": "Pricing", "nav.faq": "FAQ", "nav.tools": "Tools", "nav.legal": "Legal",
     "nav.pin": "I have a PIN", "nav.login": "Admin login",
 
     "hero.kicker_html": "<b>NOX</b> · screenshare tool for FiveM servers",
