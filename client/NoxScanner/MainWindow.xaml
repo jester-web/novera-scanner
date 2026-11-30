@@ -49,21 +49,6 @@
 
                 <!-- card -->
                 <Grid Grid.Row="1" Width="500" Height="290" HorizontalAlignment="Center" VerticalAlignment="Center" Margin="0,4,0,0">
-                    <Border CornerRadius="30" Background="#151516">
-                        <Border.Effect>
-                            <DropShadowEffect BlurRadius="40" ShadowDepth="10" Opacity="0.45" Color="Black" />
-                        </Border.Effect>
-                    </Border>
-                    <Border CornerRadius="30" BorderBrush="#3A3A3D" BorderThickness="1">
-                        <Border.Background>
-                            <LinearGradientBrush StartPoint="0,0" EndPoint="0,1">
-                                <GradientStop Color="#262628" Offset="0" />
-                                <GradientStop Color="#1C1C1D" Offset="1" />
-                            </LinearGradientBrush>
-                        </Border.Background>
-                    </Border>
-                    <Border CornerRadius="30" BorderThickness="0,1,0,0" BorderBrush="#14FFFFFF" Margin="1" />
-
                     <!-- PIN -->
                     <StackPanel x:Name="PinPanel" HorizontalAlignment="Center" VerticalAlignment="Center">
                         <StackPanel.RenderTransform><TranslateTransform /></StackPanel.RenderTransform>
