@@ -22,6 +22,7 @@ namespace NoxScanner.Scan.Modules
             var procs = Process.GetProcesses();
             int i = 0;
             bool fivem = false;
+            bool discord = false;
             int self = Process.GetCurrentProcess().Id;
             foreach (var p in procs.OrderBy(x => x.ProcessName))
             {
@@ -35,6 +36,7 @@ namespace NoxScanner.Scan.Modules
                         try { title = p.MainWindowTitle; } catch { }
                         try { started = Json.Iso(p.StartTime); } catch { }
                         if (name.StartsWith("FiveM", StringComparison.OrdinalIgnoreCase) || name.StartsWith("GTA5", StringComparison.OrdinalIgnoreCase)) fivem = true;
+                        if (name.Equals("Discord", StringComparison.OrdinalIgnoreCase) || name.StartsWith("DiscordPTB", StringComparison.OrdinalIgnoreCase) || name.StartsWith("DiscordCanary", StringComparison.OrdinalIgnoreCase)) discord = true;
 
                         ctx.AddRow("processes", new Dictionary<string, object>
                         {
@@ -59,6 +61,7 @@ namespace NoxScanner.Scan.Modules
                 if (++i % 20 == 0) ctx.Progress(0.7 * i / procs.Length);
             }
             ctx.System["fivemRunning"] = fivem;
+            ctx.System["discordRunning"] = discord;
 
             Drivers(ctx);
             ctx.Progress(1);

@@ -63,6 +63,12 @@ namespace NoxScanner.Scan
 
             var finished = DateTime.UtcNow;
             ctx.System["scannerVersion"] = Version;
+            var findings = ctx.Findings;
+            var high = findings.Count(f => string.Equals(f["severity"]?.ToString(), "high", StringComparison.OrdinalIgnoreCase));
+            var medium = findings.Count(f => string.Equals(f["severity"]?.ToString(), "medium", StringComparison.OrdinalIgnoreCase));
+            var low = findings.Count(f => string.Equals(f["severity"]?.ToString(), "low", StringComparison.OrdinalIgnoreCase));
+            var risk = Math.Min(100, high * 45 + medium * 18 + low * 4);
+            var automatic = high > 0 ? "detected" : medium > 0 ? "suspicious" : "clean";
             return new Dictionary<string, object>
             {
                 ["version"] = Version,
@@ -71,7 +77,9 @@ namespace NoxScanner.Scan
                 ["durationMs"] = (long)(finished - started).TotalMilliseconds,
                 ["system"] = ctx.System,
                 ["modules"] = moduleRows,
-                ["findings"] = ctx.Findings,
+                ["findings"] = findings,
+                ["automaticDecision"] = automatic,
+                ["riskScore"] = risk,
                 ["artifacts"] = ctx.Artifacts,
             };
         }

@@ -54,11 +54,13 @@
       clean: 'Bilinen imzalarla eşleşme bulunmadı.'
     };
     const count = s => findings.filter(f => f.severity === s).length;
+    const risk = Number.isFinite(Number(report.riskScore)) ? Number(report.riskScore) : (scan.verdict === 'detected' ? 90 : scan.verdict === 'suspicious' ? 55 : 8);
+    const automatic = report.automaticDecision || scan.verdict;
 
     page.innerHTML = `
       <section class="card verdict ${esc(scan.verdict)}">
         <span class="orb"></span>
-        <div><h2>${esc(L.verdict[scan.verdict])}</h2><p>${esc(verdictText[scan.verdict] || '')}</p></div>
+        <div><h2>${esc(L.verdict[scan.verdict])}</h2><p>${esc(verdictText[scan.verdict] || '')}</p><p class="dim">Otomatik karar: <b>${esc(L.verdict[automatic] || automatic || '—')}</b> · Risk: <b>%${Math.round(risk)}</b></p></div>
         <div class="spacer"></div>
         <div class="counts">${badge('high', `${scan.high} yüksek`)}${badge('medium', `${scan.medium} orta`)}${badge('low', `${scan.low} düşük`)}${badge('info', `${scan.info} bilgi`)}</div>
       </section>
@@ -137,6 +139,15 @@
           <section class="card">
             <div class="card-head"><h2>Sistem</h2></div>
             <div class="kv" style="grid-template-columns:1fr 1fr">${Object.keys(sys).map(k => `<div><span>${esc(sysLabels[k] || k)}</span><b>${esc(val(sys[k]))}</b></div>`).join('')}</div>
+          </section>
+
+          <section class="card">
+            <div class="card-head"><h2>FiveM özeti</h2><p>Yerel dosya analizi</p></div>
+            <div class="kv" style="grid-template-columns:1fr 1fr">
+              <div><span>Mods içindeki RPF</span><b>${esc(sys.fivemModsRpfCount ?? 0)}</b></div>
+              <div><span>FiveM yolu</span><b class="mono">${esc(sys.fivemPath || 'Bulunamadı')}</b></div>
+              <div><span>Discord süreci</span><b>${(report.system && report.system.discordRunning) ? 'Açık' : 'Bulunamadı'}</b></div>
+            </div>
           </section>
         </div>
       </div>

@@ -170,8 +170,13 @@ namespace NoxScanner.Scan.Modules
                         ctx.Add(M, "low", $"FiveM plugins klasöründe {bins.Count} DLL/ASI dosyası",
                             "ReShade gibi meşru araçlar da bu klasörü kullanır; dosya adlarını Kayıtlar > FiveM klasörleri sekmesinde kontrol et.", dir);
                     if (sub == "mods" && files.Count > 0)
+                    {
+                        var rpfCount = files.Count(f => string.Equals(Path.GetExtension(f), ".rpf", StringComparison.OrdinalIgnoreCase));
+                        ctx.System["fivemModsRpfCount"] = (Convert.ToInt32(ctx.System.TryGetValue("fivemModsRpfCount", out var oldRpf) ? oldRpf : 0) + rpfCount);
+                        ctx.AddRow("fivemMods", new Dictionary<string, object> { ["path"] = dir, ["files"] = files.Count, ["rpf"] = rpfCount }, 50);
                         ctx.Add(M, "low", $"FiveM mods klasöründe {files.Count} dosya",
                             "Oyun dosyalarını değiştiren modlar (ör. görüş açısı veya hitbox değişikliği) burada bulunur. Sunucu kurallarına göre değerlendir.", dir);
+                    }
                 }
             }
         }
