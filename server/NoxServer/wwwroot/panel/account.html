@@ -9,16 +9,7 @@
 </head>
 <body>
   <main>
-    <div class="content" style="max-width:640px">
-      <section class="card">
-        <div class="card-head"><h2>Şifre değiştir</h2></div>
-        <form class="card-pad" id="pw" style="display:grid;gap:14px">
-          <label class="field">Mevcut şifre<input class="input" name="current" type="password" autocomplete="current-password" required></label>
-          <label class="field">Yeni şifre<input class="input" name="new" type="password" minlength="8" autocomplete="new-password" required><span class="hint">En az 8 karakter.</span></label>
-          <div class="row"><button class="btn primary" type="submit">Kaydet</button><span class="msg" id="pwMsg"></span></div>
-        </form>
-      </section>
-    </div>
+    <div class="content account-page" id="accountPage"></div>
   </main>
   <script src="/panel.js"></script>
   <script src="/account.js"></script>

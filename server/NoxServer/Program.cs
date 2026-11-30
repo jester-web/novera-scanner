@@ -181,7 +181,7 @@ object Me(UserCtx c)
     var avatarUrl = avatar?["discord_id"] is string did && avatar["discord_avatar"] is string ah && !string.IsNullOrWhiteSpace(ah) ? $"https://cdn.discordapp.com/avatars/{did}/{ah}.png?size=64" : null;
     return new
     {
-        id = c.Id, username = c.Username, display_name = displayName, avatar_url = avatarUrl, role = c.IsSuper ? "super" : "admin", team_role = c.TeamRole, team_id = c.TeamId,
+        id = c.Id, username = c.Username, display_name = displayName, discord_id = avatar?["discord_id"], avatar_url = avatarUrl, role = c.IsSuper ? "super" : "admin", team_role = c.TeamRole, team_id = c.TeamId,
         team_name = team["server_name"], credits = team["credits"], unlimited = c.Unlimited
     };
 }
@@ -315,6 +315,23 @@ app.MapGet("/api/auth/discord/callback", async (HttpContext ctx) =>
 });
 
 app.MapGet("/api/auth/me", (ClaimsPrincipal user) => Results.Json(Me(Ctx(user)))).RequireAuthorization();
+
+app.MapGet("/api/account/settings", (ClaimsPrincipal user) =>
+{
+    var c = Ctx(user);
+    var row = db.Row("SELECT webhook_url FROM users WHERE id=$id", new { id = c.TeamId });
+    return Results.Json(new { webhook_url = c.CanCustomize ? row?["webhook_url"] : null, can_edit = c.CanCustomize });
+}).RequireAuthorization();
+
+app.MapPost("/api/account/settings", (AccountSettingsReq req, ClaimsPrincipal user) =>
+{
+    var c = Ctx(user);
+    if (!c.CanCustomize) return Err(403, "Bu hesabın ayar değiştirme yetkisi yok.");
+    var hook = string.IsNullOrWhiteSpace(req.WebhookUrl) ? null : req.WebhookUrl.Trim();
+    if (hook != null && !webhookRx.IsMatch(hook)) return Err(400, "Geçerli bir Discord webhook adresi gir.");
+    db.Exec("UPDATE users SET webhook_url=$h WHERE id=$id", new { h = hook, id = c.TeamId });
+    return Results.Ok();
+}).RequireAuthorization();
 
 app.MapPost("/api/auth/password", (PasswordReq req, ClaimsPrincipal user) =>
 {
@@ -926,6 +943,7 @@ record UpdateUserReq(bool? Disabled, int? AddCredits);
 record CodeCreateReq(int Sessions, int Count, string? Note);
 record PlanReq(int Sessions, string? Price, string? Badge, int Sort, bool Active);
 record SettingsReq(string? DiscordUrl);
+record AccountSettingsReq(string? WebhookUrl);
 record SignatureReq(string? Type, string? Value, string? Label, string? Severity);
 record CustomStringsReq(string? Type, string? Value, string? Label, string? Severity);
 record BulkStringsReq(string? Lines);
