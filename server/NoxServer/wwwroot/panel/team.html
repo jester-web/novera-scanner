@@ -13,8 +13,7 @@
       <section class="card">
         <div class="card-head"><h2>Üye ekle</h2><p id="limit"></p></div>
         <form class="card-pad row" id="add">
-          <label class="field grow">Kullanıcı adı<input class="input" name="username" autocomplete="off" required></label>
-          <label class="field grow">Şifre<input class="input" name="password" type="password" minlength="8" autocomplete="new-password" required></label>
+          <label class="field grow">Discord ID<input class="input" name="discordId" inputmode="numeric" pattern="[0-9]{15,22}" placeholder="Örn. 123456789012345678" required><span class="hint">Discord geliştirici modunda kullanıcıya sağ tıklayıp ID’yi kopyala.</span></label>
           <label class="field">Rol
             <select class="input" name="role" style="width:150px"><option value="staff">Yetkili</option><option value="viewer">İzleyici</option></select>
           </label>

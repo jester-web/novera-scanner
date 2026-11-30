@@ -436,7 +436,7 @@ app.MapGet("/api/team", (ClaimsPrincipal user) =>
 {
     var c = Ctx(user);
     var members = db.Rows("""
-        SELECT u.id,u.username,u.team_role AS role,u.disabled,u.created_at,
+        SELECT u.id,u.username,u.discord_id,u.discord_username,u.team_role AS role,u.disabled,u.created_at,
                (SELECT COUNT(*) FROM pins p WHERE p.created_by=u.id) AS pin_count
         FROM users u WHERE u.id=$team OR u.parent_id=$team ORDER BY u.parent_id IS NOT NULL, u.id
         """, new { team = c.TeamId });
@@ -448,15 +448,15 @@ app.MapPost("/api/team/members", (MemberReq req, ClaimsPrincipal user) =>
 {
     var c = Ctx(user);
     if (!c.CanManage) return Err(403, "Ekibi yalnızca hesap sahibi yönetebilir.");
-    var username = req.Username?.Trim() ?? "";
-    if (!usernameRx.IsMatch(username)) return Err(400, "Kullanıcı adı 3-32 karakter olmalı (harf, rakam, _ . -).");
-    if ((req.Password ?? "").Length < 8) return Err(400, "Şifre en az 8 karakter olmalı.");
+    var discordId = req.DiscordId?.Trim() ?? "";
+    if (!Regex.IsMatch(discordId, "^[0-9]{15,22}$")) return Err(400, "Geçerli bir Discord ID gir (15-22 rakam).");
     if (!teamRoles.Contains(req.Role)) return Err(400, "Geçersiz rol.");
-    if (UsernameTaken(username)) return Err(400, "Bu kullanıcı adı alınmış.");
+    if (db.Row("SELECT id FROM users WHERE discord_id=$d", new { d = discordId }) != null) return Err(400, "Bu Discord ID zaten kayıtlı.");
     if (db.Scalar("SELECT COUNT(*) FROM users WHERE parent_id=$t", new { t = c.TeamId }) is long n && n >= opts.MaxTeamMembers)
         return Err(400, $"Ekip en fazla {opts.MaxTeamMembers} kişi olabilir.");
-    var id = db.Insert("INSERT INTO users(username,pass_hash,role,parent_id,team_role,created_at) VALUES($u,$h,'admin',$t,$r,$now)",
-        new { u = username, h = Passwords.Hash(req.Password!), t = c.TeamId, r = req.Role, now = Db.Now() });
+    var username = "discord_" + discordId;
+    var id = db.Insert("INSERT INTO users(username,pass_hash,role,parent_id,team_role,discord_id,created_at) VALUES($u,$h,'admin',$t,$r,$d,$now)",
+        new { u = username, h = Passwords.Hash(Keys.Password()), t = c.TeamId, r = req.Role, d = discordId, now = Db.Now() });
     return Results.Json(new { id });
 }).RequireAuthorization();
 
@@ -914,7 +914,7 @@ record PasswordReq(string? Current, string? New);
 record PinReq(string? Label);
 record DownloadReq(string? Pin);
 record DecisionReq(string? Decision, string? Note);
-record MemberReq(string? Username, string? Password, string? Role);
+record MemberReq(string? DiscordId, string? Role);
 record MemberUpdateReq(string? Role, bool? Disabled, string? Password);
 record BrandingReq(string? BrandName, string? BrandColor, string? ScanLang, string? WebhookUrl, string? Logo, bool RemoveLogo, string? BrandTag, string? Warning, string? PinTitle, string? PinDesc, string? PinButton, string? LoadTitle, string? ScanTitle, string? DoneTitle, string? DoneDesc, string? Background, bool RemoveBackground, double BgOpacity, int BgBlur);
 record CodeReq(string? Code);

@@ -11,7 +11,7 @@
     rowsEl.innerHTML = members.map(m => {
       const owner = m.role === 'owner';
       return `<tr>
-        <td><b>${esc(m.username)}</b>${m.id === me.id ? ' <span class="dim">(sen)</span>' : ''}</td>
+      <td><b>${esc(m.discord_username || m.username)}</b>${m.discord_id ? `<small class="dim" style="display:block">${esc(m.discord_id)}</small>` : ''}${m.id === me.id ? ' <span class="dim">(sen)</span>' : ''}</td>
         <td>${owner ? esc(L.role.owner) : `<select class="input" data-role="${esc(m.id)}" style="width:130px;height:32px">
               <option value="staff" ${m.role === 'staff' ? 'selected' : ''}>Yetkili</option>
               <option value="viewer" ${m.role === 'viewer' ? 'selected' : ''}>İzleyici</option></select>`}</td>
@@ -19,7 +19,6 @@
         <td>${m.disabled ? badge('expired', 'Devre dışı', true) : badge('ok', 'Aktif', true)}</td>
         <td class="muted">${esc(fmt(m.created_at))}</td>
         <td class="actions">${owner ? '' : `
-          <button class="btn sm" data-pw="${esc(m.id)}">Şifre</button>
           <button class="btn sm" data-toggle="${esc(m.id)}" data-dis="${m.disabled ? 0 : 1}">${m.disabled ? 'Etkinleştir' : 'Durdur'}</button>
           <button class="btn sm ghost" data-del="${esc(m.id)}" data-name="${esc(m.username)}">Kaldır</button>`}</td>
       </tr>`;
@@ -61,7 +60,7 @@
     try {
       await api('/api/team/members', { body: Object.fromEntries(new FormData(add)) });
       add.reset();
-      say(msg, 'Üye eklendi. Giriş bilgilerini kendisine ilet.', 'ok');
+      say(msg, 'Üye eklendi. Discord ile giriş yapması yeterli.', 'ok');
       load();
     } catch (err) { say(msg, err.message, 'err'); }
   });
