@@ -80,6 +80,7 @@
   });
   pick.addEventListener('input', () => { state.color = pick.value; draw(); });
   nameEl.addEventListener('input', () => { state.name = nameEl.value.trim(); draw(); });
+  document.querySelectorAll('[data-tx]').forEach(el => el.addEventListener('input', () => draw()));
   document.querySelectorAll('#lang button').forEach(x => x.addEventListener('click', () => { state.lang = x.dataset.l; draw(); }));
   document.getElementById('pvTabs').addEventListener('click', e => {
     const t = e.target.closest('button'); if (!t) return;
