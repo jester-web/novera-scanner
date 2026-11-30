@@ -395,13 +395,20 @@ app.MapGet("/api/scans/{pinId:long}", (long pinId, ClaimsPrincipal user) =>
     s?.Remove("report");
 
     List<Dictionary<string, object?>> history = [];
-    if (s?["hwid"] is string hwid)
+    if (s?["hwid"] is string hwid && !string.IsNullOrWhiteSpace(hwid))
         history = db.Rows("""
             SELECT p.id,p.pin,p.label,s.received_at,s.verdict,s.decision,u.server_name AS team
             FROM scans s JOIN pins p ON p.id=s.pin_id JOIN users u ON u.id=p.owner_id
             WHERE s.hwid=$h AND s.pin_id<>$id
             """ + (c.IsSuper ? "" : " AND p.owner_id=$team") + " ORDER BY s.id DESC LIMIT 50",
             new { h = hwid, id = pinId, team = c.TeamId });
+    if (history.Count == 0 && s?["machine"] is string machine && !string.IsNullOrWhiteSpace(machine) && s?["win_user"] is string winUser && !string.IsNullOrWhiteSpace(winUser))
+        history = db.Rows("""
+            SELECT p.id,p.pin,p.label,s.received_at,s.verdict,s.decision,u.server_name AS team
+            FROM scans s JOIN pins p ON p.id=s.pin_id JOIN users u ON u.id=p.owner_id
+            WHERE s.machine=$machine AND s.win_user=$winUser AND s.pin_id<>$id
+            """ + (c.IsSuper ? "" : " AND p.owner_id=$team") + " ORDER BY s.id DESC LIMIT 50",
+            new { machine, winUser, id = pinId, team = c.TeamId });
 
     var json = $"{{\"pin\":{JsonSerializer.Serialize(p)},\"scan\":{JsonSerializer.Serialize(s)},\"history\":{JsonSerializer.Serialize(history)},\"can_decide\":{(c.CanOperate ? "true" : "false")},\"report\":{report ?? "null"}}}";
     return Results.Text(json, "application/json");
