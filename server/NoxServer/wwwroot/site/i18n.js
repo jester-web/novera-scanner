@@ -2,7 +2,7 @@
 window.NOX_I18N = {
   tr: {
     "nav.features": "Özellikler", "nav.how": "Nasıl çalışır", "nav.download": "İndir", "nav.pricing": "Fiyatlar", "nav.faq": "SSS", "nav.tools": "Araçlar", "nav.legal": "Yasal",
-    "nav.pin": "PIN'im var", "nav.login": "Panel girişi",
+    "nav.pin": "PIN'im var", "nav.login": "Giriş yap",
 
     "hero.kicker_html": "<b>NOX</b> · FiveM sunucuları için screenshare aracı",
     "hero.title": "AnyDesk'te yarım saatlik screenshare'e gerek yok.",
@@ -92,7 +92,7 @@ window.NOX_I18N = {
 
   en: {
     "nav.features": "Features", "nav.how": "How it works", "nav.download": "Download", "nav.pricing": "Pricing", "nav.faq": "FAQ", "nav.tools": "Tools", "nav.legal": "Legal",
-    "nav.pin": "I have a PIN", "nav.login": "Admin login",
+    "nav.pin": "I have a PIN", "nav.login": "Log in",
 
     "hero.kicker_html": "<b>NOX</b> · screenshare tool for FiveM servers",
     "hero.title": "Skip the thirty-minute AnyDesk screenshare.",
