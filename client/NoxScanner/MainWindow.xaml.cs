@@ -208,7 +208,7 @@ namespace NoxScanner
             PinTitle.Text = Strings.T("Enter your PIN");
             PinSub.Text = Strings.T("6 digits, from your server administrator");
             StartButton.Content = Strings.T("Start Scan");
-            ScanTitle.Text = Strings.T("Analyzing your system");
+            ScanTitle.Text = "Scanning";
             ScanStatus.Text = Strings.T("Preparing scanner…");
             DoneTitle.Text = Strings.T("Scan complete");
             DoneText.Text = Strings.T("You may now close this window.");
@@ -217,7 +217,7 @@ namespace NoxScanner
             if (!string.IsNullOrWhiteSpace(_cfg.PinTitle)) PinTitle.Text = _cfg.PinTitle;
             if (!string.IsNullOrWhiteSpace(_cfg.PinDesc)) PinSub.Text = _cfg.PinDesc;
             if (!string.IsNullOrWhiteSpace(_cfg.PinButton)) StartButton.Content = _cfg.PinButton;
-            if (!string.IsNullOrWhiteSpace(_cfg.ScanTitle)) ScanTitle.Text = _cfg.ScanTitle;
+            if (!string.IsNullOrWhiteSpace(_cfg.ScanTitle) && _cfg.ScanTitle != "Analyzing your system" && _cfg.ScanTitle != "Sistem analiz ediliyor") ScanTitle.Text = _cfg.ScanTitle;
             if (!string.IsNullOrWhiteSpace(_cfg.DoneTitle)) DoneTitle.Text = _cfg.DoneTitle;
             if (!string.IsNullOrWhiteSpace(_cfg.DoneDesc)) DoneText.Text = _cfg.DoneDesc;
             if (!string.IsNullOrWhiteSpace(_cfg.Warning)) FooterText.Text = _cfg.Warning;
@@ -371,7 +371,6 @@ namespace NoxScanner
 
         private void UpdateArc(double p)
         {
-            Percent.Text = ((int)Math.Round(p * 100)).ToString();
             ProgressBarFill.Width = 396 * Math.Max(0, Math.Min(1, p));
         }
 

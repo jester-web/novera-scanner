@@ -278,9 +278,9 @@ td.actions { text-align: right; white-space: nowrap; }
 .app .rg .tr { stroke: #2e2e31; }
 .app .rg .br { stroke: var(--accent); stroke-linecap: round; stroke-dasharray: 220; stroke-dashoffset: 81; }
 .app .rg span { position: absolute; inset: 0; display: grid; place-items: center; font-size: 2.4cqw; font-weight: 600; }
-.app .scanbar { width: 78cqw; height: 2.2cqw; position: relative; margin: 8cqw auto 0; border-radius: 99px; background: rgba(255,255,255,.12); overflow: hidden; }
+.app .scan-label { width:78cqw; margin:8cqw auto 0; text-align:left; color:#fff; font-size:2.5cqw; font-weight:600; }
+.app .scanbar { width: 78cqw; height: 2.2cqw; position: relative; margin: 1.2cqw auto 0; border-radius: 99px; background: rgba(255,255,255,.12); overflow: hidden; }
 .app .scanbar i { display:block; height:100%; border-radius:inherit; background:var(--accent); box-shadow:0 0 18px color-mix(in srgb, var(--accent) 55%, transparent); }
-.app .scanbar span { position:absolute; inset:0; display:grid; place-items:center; font-size:1.65cqw; font-weight:600; color:var(--on-accent); }
 .app .ck { width: 7.8cqw; height: 7.8cqw; border-radius: 50%; background: var(--accent); display: grid; place-items: center; margin-bottom: 2.8cqw; }
 .app .ck path { stroke: var(--on-accent); stroke-width: 3.4; fill: none; stroke-linecap: round; stroke-linejoin: round; }
 .app .ft { position: absolute; bottom: 3.6cqw; left: 50%; transform: translateX(-50%); white-space: nowrap; border: 1px solid #303033; border-radius: 999px; padding: 1.1cqw 2.6cqw; font-size: 1.9cqw; color: #a0a0a6; }
