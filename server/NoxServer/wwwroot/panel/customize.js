@@ -54,6 +54,12 @@
       scan: `<div class="rg"><svg viewBox="0 0 80 80"><circle class="tr" cx="40" cy="40" r="35"/><circle class="br" cx="40" cy="40" r="35"/></svg><span>63</span></div><h4>${esc(t.scan)}</h4><p>${esc(t.stage)}</p>`,
       done: `<div class="ck"><svg viewBox="0 0 58 58" width="62%"><path d="M19 30 L26 37 L40 22"/></svg></div><h4>${esc(t.done)}</h4><p>${esc(t.close)}</p>`
     }[state.view];
+    pv.style.backgroundImage = state.background
+      ? `linear-gradient(rgba(0,0,0,${Math.max(0, 1 - state.bgOpacity)}),rgba(0,0,0,${Math.max(0, 1 - state.bgOpacity)})),url("${state.background}")`
+      : '';
+    pv.style.backgroundSize = state.background ? 'cover' : '';
+    pv.style.backgroundPosition = state.background ? 'center' : '';
+    pv.style.backgroundRepeat = state.background ? 'no-repeat' : '';
     pv.innerHTML = `<div class="wb"><i></i><i></i></div>
       <div class="lg"><img alt="">${state.name ? '<span></span>' : ''}</div>
       <div class="cd">${card}</div>
