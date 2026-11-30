@@ -371,7 +371,8 @@ namespace NoxScanner
 
         private void UpdateArc(double p)
         {
-            ProgressBarFill.Width = 396 * Math.Max(0, Math.Min(1, p));
+            ProgressPercent.Text = ((int)Math.Round(p * 100)) + "%";
+            ProgressBarFill.Width = 656 * Math.Max(0, Math.Min(1, p));
         }
 
         private string _lastStatus;

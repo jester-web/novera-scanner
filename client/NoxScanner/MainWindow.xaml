@@ -59,11 +59,14 @@
                     </StackPanel>
 
                     <!-- SCANNING -->
-                    <StackPanel x:Name="ScanPanel" HorizontalAlignment="Center" VerticalAlignment="Center" Visibility="Collapsed" Opacity="0">
+                    <StackPanel x:Name="ScanPanel" HorizontalAlignment="Stretch" VerticalAlignment="Bottom" Margin="64,0,64,48" Visibility="Collapsed" Opacity="0">
                         <StackPanel.RenderTransform><TranslateTransform /></StackPanel.RenderTransform>
-                        <TextBlock x:Name="ScanTitle" Text="Scanning" FontSize="21" FontWeight="SemiBold" Foreground="{StaticResource TextBrush}" HorizontalAlignment="Left" Margin="0,22,0,0" />
-                        <TextBlock x:Name="ScanStatus" Text="Preparing scanner…" FontSize="14" Foreground="{StaticResource MutedBrush}" HorizontalAlignment="Left" Margin="0,7,0,0" />
-                        <Grid Width="396" Height="12" HorizontalAlignment="Center" Margin="0,26,0,0">
+                        <Grid Width="656" HorizontalAlignment="Center">
+                            <TextBlock x:Name="ScanTitle" Text="Scanning" FontSize="20" Foreground="{StaticResource MutedBrush}" HorizontalAlignment="Left" />
+                            <TextBlock x:Name="ProgressPercent" Text="0%" FontSize="14" Foreground="{StaticResource MutedBrush}" HorizontalAlignment="Right" />
+                        </Grid>
+                        <TextBlock x:Name="ScanStatus" Text="Preparing scanner…" Visibility="Collapsed" />
+                        <Grid Width="656" Height="10" HorizontalAlignment="Center" Margin="0,12,0,0">
                             <Border Background="#2E2E31" CornerRadius="6" />
                             <Border x:Name="ProgressBarFill" Width="0" HorizontalAlignment="Left" Background="#F4F4F5" CornerRadius="6" />
                         </Grid>
