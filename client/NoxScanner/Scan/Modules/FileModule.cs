@@ -164,6 +164,9 @@ namespace NoxScanner.Scan.Modules
                         long size = 0; try { size = new FileInfo(f).Length; } catch { }
                         ctx.AddRow("fivemFolders", new Dictionary<string, object>
                         { ["folder"] = sub, ["path"] = f, ["size"] = size, ["modified"] = ModTime(f), ["sha256"] = Binary.Contains(Path.GetExtension(f)) ? ctx.Sha256(f) : null }, 1000);
+                        if (sub == "mods" && string.Equals(Path.GetExtension(f), ".rpf", StringComparison.OrdinalIgnoreCase))
+                            ctx.AddRow("fivemRpf", new Dictionary<string, object>
+                            { ["name"] = Path.GetFileName(f), ["path"] = f, ["size"] = size, ["modified"] = ModTime(f) }, 500);
                     }
                     var bins = files.Where(f => Binary.Contains(Path.GetExtension(f))).ToList();
                     if (sub == "plugins" && bins.Count > 0)

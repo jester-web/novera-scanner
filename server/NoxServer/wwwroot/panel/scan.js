@@ -13,7 +13,7 @@
   const artLabels = {
     processes: 'İşlemler', drivers: 'Sürücüler', fivemModules: 'FiveM modülleri', hooks: 'Hook kontrolü', memoryRegions: 'Bellek bölgeleri',
     prefetch: 'Prefetch', bam: 'BAM', userAssist: 'UserAssist', muiCache: 'MUICache', compatStore: 'Compat. Store', shimcache: 'Shimcache',
-    amcache: 'Amcache', suspiciousFiles: 'İncelenen dosyalar', recent: 'Son açılanlar', fivemFolders: 'FiveM klasörleri', eventLog: 'Olay günlüğü',
+    amcache: 'Amcache', suspiciousFiles: 'İncelenen dosyalar', recent: 'Son açılanlar', fivemFolders: 'FiveM klasörleri', fivemRpf: 'RPF dosyaları', eventLog: 'Olay günlüğü',
     apiAnalysis: 'API analizi', recycleBin: 'Çöp kutusu'
   };
   const sevOrder = { high: 0, medium: 1, low: 2, info: 3 };
