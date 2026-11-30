@@ -306,9 +306,11 @@ app.MapGet("/api/auth/discord/callback", async (HttpContext ctx) =>
     using var userRes = await http.SendAsync(userReq); if (!userRes.IsSuccessStatusCode) return Results.Redirect("/panel/login.html?discord=failed");
     var du = JsonNode.Parse(await userRes.Content.ReadAsStringAsync()); var discordId = du?["id"]?.ToString(); var discordName = du?["username"]?.ToString() ?? "Discord user"; var discordAvatar = du?["avatar"]?.ToString();
     if (string.IsNullOrWhiteSpace(discordId)) return Results.Redirect("/panel/login.html?discord=failed");
+    var isDiscordSuper = opts.DiscordSuperAdminIds.Split(',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries).Contains(discordId, StringComparer.Ordinal);
     var row = db.Row("SELECT * FROM users WHERE discord_id=$d", new { d = discordId });
-    if (row == null) { var username = "discord_" + discordId; var id = db.Insert("INSERT INTO users(username,pass_hash,role,team_role,server_name,discord_id,discord_username,discord_avatar,created_at) VALUES($u,$h,'admin','owner',$s,$d,$dn,$da,$t)", new { u = username, h = Passwords.Hash(Keys.Password()), s = discordName + " Server", d = discordId, dn = discordName, da = discordAvatar, t = Db.Now() }); row = db.Row("SELECT * FROM users WHERE id=$id", new { id }); }
-    else db.Exec("UPDATE users SET discord_username=$n,discord_avatar=$a WHERE discord_id=$d", new { n = discordName, a = discordAvatar, d = discordId });
+    if (row == null) { var username = "discord_" + discordId; var id = db.Insert("INSERT INTO users(username,pass_hash,role,team_role,server_name,discord_id,discord_username,discord_avatar,created_at) VALUES($u,$h,$role,'owner',$s,$d,$dn,$da,$t)", new { u = username, h = Passwords.Hash(Keys.Password()), role = isDiscordSuper ? "super" : "admin", s = discordName + " Server", d = discordId, dn = discordName, da = discordAvatar, t = Db.Now() }); row = db.Row("SELECT * FROM users WHERE id=$id", new { id }); }
+    else db.Exec("UPDATE users SET role=CASE WHEN $super=1 THEN 'super' ELSE role END,discord_username=$n,discord_avatar=$a WHERE discord_id=$d", new { super = isDiscordSuper ? 1 : 0, n = discordName, a = discordAvatar, d = discordId });
+    if (isDiscordSuper) row = db.Row("SELECT * FROM users WHERE discord_id=$d", new { d = discordId });
     await SignIn(ctx, row!); return Results.Redirect("/panel/");
 });
 
