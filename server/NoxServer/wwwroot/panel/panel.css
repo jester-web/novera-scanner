@@ -258,6 +258,8 @@ td.actions { text-align: right; white-space: nowrap; }
   box-shadow: 0 30px 80px rgba(0, 0, 0, .5); container-type: inline-size; --accent: #f4f4f5; --on-accent: #18181a;
 }
 .app .wb { position: absolute; top: 3.4cqw; right: 3.4cqw; display: flex; gap: 1.6cqw; }
+.app .preview-background { position:absolute; inset:-12px; width:calc(100% + 24px); height:calc(100% + 24px); object-fit:cover; z-index:0; pointer-events:none; }
+.app > :not(.preview-background) { z-index:1; }
 .app .wb i { width: 6.4cqw; height: 6.4cqw; border-radius: 50%; border: 1px solid #36363a; background: #1b1b1d; }
 .app .lg { position: absolute; top: 7.6cqw; left: 0; right: 0; display: grid; justify-items: center; gap: .9cqw; }
 .app .lg img { width: 9cqw; height: 9cqw; object-fit: contain; }

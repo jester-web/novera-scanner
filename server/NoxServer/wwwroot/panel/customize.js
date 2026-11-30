@@ -61,10 +61,12 @@
     pv.style.backgroundSize = state.background ? 'cover' : '';
     pv.style.backgroundPosition = state.background ? 'center' : '';
     pv.style.backgroundRepeat = state.background ? 'no-repeat' : '';
-    pv.innerHTML = `<div class="wb"><i></i><i></i></div>
+    pv.innerHTML = `${state.background ? `<img class="preview-background" src="${state.background}" alt="">` : ''}<div class="wb"><i></i><i></i></div>
       <div class="lg"><img alt="">${state.name ? '<span></span>' : ''}</div>
       <div class="cd">${card}</div>
       <div class="ft">${esc(t.foot)}</div>`;
+    const previewBg = pv.querySelector('.preview-background');
+    if (previewBg) { previewBg.style.opacity = state.bgOpacity; previewBg.style.filter = `blur(${state.bgBlur}px)`; }
     pv.querySelector('.lg img').src = state.logo || '/shared/logo.svg';
     if (state.name) pv.querySelector('.lg span').textContent = state.name;
     document.getElementById('logoThumb').querySelector('img').src = state.logo || '/shared/logo.svg';
