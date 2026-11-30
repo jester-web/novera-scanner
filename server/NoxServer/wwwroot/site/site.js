@@ -145,6 +145,7 @@
     const plans = info.plans.slice(0, 3);
     const titles = ['Single', 'Enterprise 5', 'Enterprise 10'];
     const features = ['Unlimited scan PINs & results', 'Custom strings + VirusTotal', 'Full deleted-file forensics'];
+    const estimatedPrices = [7, 20, 35];
     plans.forEach((p, i) => {
       const card = document.createElement('div');
       card.className = 'plan' + (i === 1 ? ' hl' : '');
@@ -152,9 +153,11 @@
       const seatText = i === 0 ? '1 scanner seat' : `Up to ${p.sessions} staff seats`;
       card.innerHTML = `${badge}<span class="plan-title">${titles[i] || 'Plan'}</span><span class="plan-sub">${seatText}</span><span class="price"></span><span class="per">Per seat, billed monthly</span><ul class="features">${features.map(x => `<li>${x}</li>`).join('')}</ul><a class="btn"></a>`;
       const price = card.querySelector('.price');
-      const base = p.price && Number.parseFloat(String(p.price).replace(/[^0-9.]/g, ''));
-      if (Number.isFinite(base)) { const value = billing === 'quarterly' ? base * .6 : billing === 'lifetime' ? base * 12 : base; price.textContent = `$${value % 1 ? value.toFixed(2) : value}/mo`; }
-      else { price.textContent = t('price.ask'); price.classList.add('ask'); }
+      const parsed = p.price && Number.parseFloat(String(p.price).replace(/[^0-9.]/g, ''));
+      const base = Number.isFinite(parsed) ? parsed : estimatedPrices[i];
+      const value = billing === 'quarterly' ? base * .6 : billing === 'lifetime' ? base * 12 : base;
+      price.textContent = `≈$${value % 1 ? value.toFixed(2) : value}/mo`;
+      if (!Number.isFinite(parsed)) price.classList.add('ask');
       const a = card.querySelector('a');
       if (info.discord_url) {
         a.href = info.discord_url; a.target = '_blank'; a.rel = 'noopener'; a.textContent = t('price.buy');
