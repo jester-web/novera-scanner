@@ -106,16 +106,13 @@
         </div>
 
         <div>
-          <section class="card">
-            <div class="card-head"><div><h2>Karar</h2><p style="margin:4px 0 0">Otomatik karar: <b>${esc(L.verdict[automatic] || automatic || '—')}</b> · Risk: <b>%${Math.round(risk)}</b></p></div>${scan.decided_by ? `<p>${esc(scan.decided_by)} · ${esc(ago(scan.decided_at))}</p>` : ''}</div>
-            <div class="card-pad" style="display:grid;gap:12px">
-              <div class="decision-opts" id="decOpts">
-                <button data-d="clean" aria-pressed="${scan.decision === 'clean'}">Temiz</button>
-                <button data-d="suspicious" aria-pressed="${scan.decision === 'suspicious'}">Şüpheli</button>
-                <button data-d="cheat" aria-pressed="${scan.decision === 'cheat'}">Hileli</button>
+          <section class="card automatic-decision">
+            <div class="card-head"><div><h2>Otomatik karar</h2><p style="margin:4px 0 0">Sistem bulgulara göre değerlendirdi.</p></div></div>
+            <div class="risk-gauge-wrap">
+              <div class="risk-gauge risk-${esc(automatic)}" style="--risk:${Math.min(100, Math.max(0, risk))}%">
+                <div><strong>%${Math.round(risk)}</strong><span>hile riski</span></div>
               </div>
-              <textarea class="input" id="decNote" maxlength="1000" placeholder="Not: ne gördün, oyuncuya ne söylendi…"></textarea>
-              <div class="row"><button class="btn primary" id="decSave">Kararı kaydet</button><span class="msg" id="decMsg"></span></div>
+              <div class="risk-result"><b>${esc(L.verdict[automatic] || automatic || 'Belirsiz')}</b><span>${esc(verdictText[automatic] || 'Rapor bulguları incelendi.')}</span></div>
             </div>
           </section>
 
@@ -193,24 +190,6 @@
       const b = e.target.closest('button'); if (!b) return;
       document.querySelectorAll('#sevTabs button').forEach(x => x.classList.toggle('active', x === b));
       showFindings(b.dataset.s);
-    });
-
-    // decision
-    const opts = document.getElementById('decOpts');
-    const note = document.getElementById('decNote');
-    note.value = scan.decision_note || '';
-    let decision = scan.decision || null;
-    if (!can_decide) { opts.querySelectorAll('button').forEach(b => b.disabled = true); note.disabled = true; document.getElementById('decSave').hidden = true; }
-    opts.addEventListener('click', e => {
-      const b = e.target.closest('button'); if (!b) return;
-      decision = decision === b.dataset.d ? null : b.dataset.d;
-      opts.querySelectorAll('button').forEach(x => x.setAttribute('aria-pressed', String(x.dataset.d === decision)));
-    });
-    document.getElementById('decSave').addEventListener('click', async () => {
-      try {
-        await api(`/api/scans/${encodeURIComponent(id)}/decision`, { body: { decision, note: note.value } });
-        toast('Karar kaydedildi.');
-      } catch (err) { Nox.say(document.getElementById('decMsg'), err.message, 'err'); }
     });
 
     // artifacts
