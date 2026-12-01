@@ -1,7 +1,7 @@
 (async () => {
   const { esc, api, toast, say, contrastOn } = Nox;
   const me = await Nox.shell('custom');
-  if (!(me.role === 'super' || me.team_role === 'owner' || me.team_role === 'staff')) { location.href = '/panel/'; return; }
+  if (!(me.role === 'super' || me.team_role === 'owner')) { location.href = '/panel/'; return; }
   const text = { en: { pin:'Enter your PIN', sub:'6 digits, from your server administrator', start:'Start Scan', scan:'Scanning', done:'Scan complete' }, tr: { pin:"PIN'ini gir", sub:'6 haneli, sunucu yöneticinden', start:'Taramayı başlat', scan:'Scanning', done:'Tarama tamamlandı' } };
   const b = await api('/api/team/branding');
   const state = { tag:b.brand_tag || '', color:b.brand_color || '#f4f4f5', background:b.background_image || null, backgroundChanged:false, removeBackground:false, bgOpacity:Number.isFinite(+b.bg_opacity) ? +b.bg_opacity : .35, bgBlur:Number.isFinite(+b.bg_blur) ? +b.bg_blur : 0, lang:b.scan_lang || 'en', view:'pin' };

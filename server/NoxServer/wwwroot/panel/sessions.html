@@ -5,22 +5,32 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Oturumlar · NOX Panel</title>
   <link rel="icon" href="/shared/logo.svg">
-  <link rel="stylesheet" href="/panel.css?v=20261201-theme-1">
+  <link rel="stylesheet" href="/panel.css?v=20261201-live-1">
 </head>
 <body>
   <main>
     <div class="content">
-      <div class="license-head"><span>LICENSING</span><h1>Buy License</h1><p>Bir lisans, tarama PIN'leri oluşturmak için gereklidir. Aşağıdan paket satın alabilir veya anahtar kullanabilirsin.</p></div>
-      <section class="card license-status"><span>STATUS</span><div><b>⚠</b><strong id="licenseStatus">Aktif lisans yok.</strong></div></section>
+      <div class="license-head">
+        <span>ABONELİK</span>
+        <h1>Oturumlar &amp; Abonelik</h1>
+        <p>Aktif abonelik süresince ekibin sınırsız tarama oturumu kullanabilir.</p>
+      </div>
+
+      <section class="card license-status" id="licenseStatusBox">
+        <span>DURUM</span>
+        <div><b id="licenseIcon">⚠</b><strong id="licenseStatus">Kontrol ediliyor…</strong></div>
+      </section>
+
       <div class="balance">
         <section class="card card-pad" style="display:grid;gap:10px;align-content:start">
-          <span class="muted">Kalan oturum</span>
+          <span class="muted">Abonelik &amp; oturum</span>
           <div class="big" id="credits">—</div>
+          <span class="muted" id="subExpiry"></span>
           <span class="dim" id="used"></span>
         </section>
-        <section class="card card-pad" style="display:grid;gap:12px;align-content:start">
-          <h2>Lisans anahtarı kullan</h2>
-          <p class="muted" style="margin:0">Discord'dan aldığın kodu gir, oturumlar hemen hesabına eklenir.</p>
+        <section class="card card-pad" id="redeemCard" style="display:grid;gap:12px;align-content:start">
+          <h2>Abonelik kodu kullan</h2>
+          <p class="muted" style="margin:0">Discord'dan aldığın kodu gir, abonelik süresi hemen hesabına tanımlanır.</p>
           <form class="row" id="redeem">
             <input class="input mono grow" name="code" placeholder="NOX-XXXX-XXXX-XXXX-XXXX" required>
             <button class="btn primary" type="submit">Kullan</button>
@@ -30,22 +40,27 @@
       </div>
 
       <section class="card">
-        <div class="card-head"><h2>Paketler</h2><p>İhtiyacına uygun paketi seç</p><div class="spacer"></div><a class="btn sm" id="buy" target="_blank" rel="noopener" hidden>Satın al</a></div>
+        <div class="card-head">
+          <h2>Abonelik seçenekleri</h2>
+          <p>İhtiyacına uygun süreyi seç</p>
+          <div class="spacer"></div>
+          <a class="btn sm primary" id="buy" target="_blank" rel="noopener" hidden>Discord'dan satın al</a>
+        </div>
         <div class="card-pad"><div class="plans" id="plans"></div></div>
       </section>
 
       <section class="card">
-        <div class="card-head"><h2>Hareketler</h2><p>Son 100 işlem</p></div>
+        <div class="card-head"><h2>Son işlemler</h2><p>Ekip üzerindeki son 50 işlem</p></div>
         <div class="table-wrap">
           <table>
-            <thead><tr><th>Tarih</th><th>İşlem</th><th>PIN</th><th>Kişi</th><th style="text-align:right">Oturum</th></tr></thead>
+            <thead><tr><th>Tarih</th><th>İşlem</th><th>Hedef</th><th>Yetkili</th></tr></thead>
             <tbody id="log"></tbody>
           </table>
         </div>
       </section>
     </div>
   </main>
-  <script src="/panel.js"></script>
-  <script src="/sessions.js"></script>
+  <script src="/panel.js?v=20261201-live-1"></script>
+  <script src="/sessions.js?v=20261201-live-1"></script>
 </body>
 </html>

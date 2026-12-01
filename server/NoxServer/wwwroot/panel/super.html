@@ -5,14 +5,14 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Yönetim · NOX Panel</title>
   <link rel="icon" href="/shared/logo.svg">
-  <link rel="stylesheet" href="/panel.css?v=20261201-theme-1">
+  <link rel="stylesheet" href="/panel.css?v=20261201-live-1">
 </head>
 <body>
   <main>
     <div class="content">
       <div class="tabs" id="tabs">
         <button data-t="servers" class="active">Sunucular</button>
-        <button data-t="codes">Oturum kodları</button>
+        <button data-t="codes">Abonelik kodları</button>
         <button data-t="plans">Paketler</button>
         <button data-t="sigs">İmzalar</button>
         <button data-t="settings">Ayarlar</button>
@@ -25,14 +25,13 @@
           <form class="card-pad row" id="userForm">
             <label class="field grow">Sunucu adı<input class="input" name="serverName" required maxlength="64"></label>
             <label class="field grow">Discord ID<input class="input mono" name="discordId" inputmode="numeric" pattern="[0-9]{15,22}" maxlength="22" required placeholder="485731561598353418"></label>
-            <label class="field">Başlangıç oturumu<input class="input" name="credits" type="number" min="0" max="10000" value="0" style="width:120px"></label>
             <button class="btn primary" type="submit">Erişim ver</button>
           </form>
         </section>
         <section class="card">
           <div class="card-head"><h2>Sunucular</h2><div class="spacer"></div><input class="input" id="userSearch" placeholder="Ara" style="max-width:220px;height:34px"></div>
           <div class="table-wrap"><table>
-            <thead><tr><th>Sunucu</th><th>Discord ID</th><th>Abonelik bitişi</th><th>Oturum</th><th>Ekip</th><th>PIN / Rapor</th><th>Durum</th><th></th></tr></thead>
+            <thead><tr><th>Sunucu</th><th>Discord ID</th><th>Abonelik</th><th>Ekip</th><th>PIN / Rapor</th><th>Durum</th><th></th></tr></thead>
             <tbody id="userRows"></tbody>
           </table></div>
         </section>
@@ -41,7 +40,7 @@
       <!-- codes -->
       <div data-p="codes" style="display:grid;gap:18px" hidden>
         <section class="card">
-          <div class="card-head"><h2>Abonelik kodu oluştur</h2><p>Her birim 30 günlük abonelik verir. Discord'da satış yaptıktan sonra müşteriye bu kodu ver.</p></div>
+          <div class="card-head"><h2>Abonelik kodu oluştur</h2><p>Her birim 30 günlük sınırsız abonelik verir. Discord'da satış yaptıktan sonra müşteriye bu kodu ver.</p></div>
           <form class="card-pad" id="codeForm" style="display:grid;gap:14px">
             <div class="field">Abonelik birimi (30 gün)
               <div class="row" style="align-items:center">
@@ -60,7 +59,7 @@
         <section class="card">
           <div class="card-head"><h2>Kodlar</h2></div>
           <div class="table-wrap scroll"><table>
-            <thead><tr><th>Kod</th><th>Oturum</th><th>Not</th><th>Durum</th><th>Oluşturuldu</th><th></th></tr></thead>
+            <thead><tr><th>Kod</th><th>Birim (30g)</th><th>Not</th><th>Durum</th><th>Oluşturuldu</th><th></th></tr></thead>
             <tbody id="codeRows"></tbody>
           </table></div>
         </section>
@@ -69,9 +68,9 @@
       <!-- plans -->
       <div data-p="plans" hidden>
         <section class="card">
-          <div class="card-head"><h2>Paketler</h2><p>Ana sitedeki fiyat bölümünde ve panelde görünür</p><div class="spacer"></div><button class="btn sm" id="addPlan">Paket ekle</button></div>
+          <div class="card-head"><h2>Paketler</h2><p>Ana sitedeki fiyat bölümünde görünür</p><div class="spacer"></div><button class="btn sm" id="addPlan">Paket ekle</button></div>
           <div class="table-wrap"><table>
-            <thead><tr><th>Oturum</th><th>Fiyat (metin)</th><th>Etiket</th><th>Sıra</th><th>Görünür</th><th></th></tr></thead>
+            <thead><tr><th>Yetkili kapasitesi</th><th>Fiyat (metin)</th><th>Etiket</th><th>Sıra</th><th>Görünür</th><th></th></tr></thead>
             <tbody id="planRows"></tbody>
           </table></div>
           <p class="dim card-pad" style="margin:0;padding-top:4px">Fiyatı boş bırakırsan sitede "Fiyat Discord'da" yazar. Etiket (ör. Popüler) paketi öne çıkarır.</p>
@@ -115,7 +114,75 @@
       </div>
     </div>
   </main>
-  <script src="/panel.js"></script>
-  <script src="/super.js"></script>
+
+  <!-- subscription modal -->
+  <div class="modal-backdrop" id="subModal" hidden>
+    <div class="modal" role="dialog" aria-modal="true" aria-labelledby="subModalTitle">
+      <div class="modal-head">
+        <h3 id="subModalTitle">Abonelik ayarla</h3>
+        <button class="btn sm ghost" type="button" data-close-modal="subModal">Kapat</button>
+      </div>
+      <div class="modal-body">
+        <p class="muted" id="subModalCurrent" style="margin:0"></p>
+        <div class="field">
+          <span>Hazır süreler</span>
+          <div class="modal-presets">
+            <button type="button" data-sub-preset="30">1 Aylık</button>
+            <button type="button" data-sub-preset="90">3 Aylık</button>
+            <button type="button" data-sub-preset="unlimited">Sınırsız</button>
+          </div>
+        </div>
+        <form id="subCustomForm" class="row">
+          <label class="field grow">Özel gün sayısı
+            <input class="input" id="subCustomDays" type="number" min="1" max="3650" value="30">
+          </label>
+          <button class="btn primary" type="submit">Gün ekle</button>
+        </form>
+        <div class="modal-actions">
+          <button class="btn sm ghost" type="button" id="subRevokeBtn" style="color:var(--high);margin-right:auto">Aboneliği kaldır</button>
+          <button class="btn sm ghost" type="button" data-close-modal="subModal">İptal</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- discord id modal -->
+  <div class="modal-backdrop" id="discordModal" hidden>
+    <div class="modal" role="dialog" aria-modal="true" aria-labelledby="discordModalTitle">
+      <div class="modal-head">
+        <h3 id="discordModalTitle">Discord ID</h3>
+        <button class="btn sm ghost" type="button" data-close-modal="discordModal">Kapat</button>
+      </div>
+      <form class="modal-body" id="discordModalForm">
+        <label class="field">Discord kullanıcı ID'si (15-22 rakam)
+          <input class="input mono" id="discordModalInput" inputmode="numeric" pattern="[0-9]{15,22}" maxlength="22" required>
+        </label>
+        <div class="modal-actions">
+          <button class="btn sm ghost" type="button" data-close-modal="discordModal">İptal</button>
+          <button class="btn primary" type="submit">Kaydet</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- toggle status modal -->
+  <div class="modal-backdrop" id="toggleModal" hidden>
+    <div class="modal" role="dialog" aria-modal="true" aria-labelledby="toggleModalTitle">
+      <div class="modal-head">
+        <h3 id="toggleModalTitle">Sunucu durumu</h3>
+        <button class="btn sm ghost" type="button" data-close-modal="toggleModal">Kapat</button>
+      </div>
+      <div class="modal-body">
+        <p class="muted" id="toggleModalText" style="margin:0"></p>
+        <div class="modal-actions">
+          <button class="btn sm ghost" type="button" data-close-modal="toggleModal">İptal</button>
+          <button class="btn primary" type="button" id="toggleModalConfirm">Onayla</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <script src="/panel.js?v=20261201-live-1"></script>
+  <script src="/super.js?v=20261201-live-1"></script>
 </body>
 </html>

@@ -15,7 +15,8 @@ const Nox = (() => {
       method: method || (body !== undefined ? 'POST' : 'GET'),
       headers: body !== undefined ? { 'Content-Type': 'application/json' } : {},
       body: body !== undefined ? JSON.stringify(body) : undefined,
-      credentials: 'same-origin'
+      credentials: 'same-origin',
+      cache: 'no-store'
     });
     if (res.status === 401 && !noRedirect) { location.href = '/panel/login.html'; throw new Error('Oturum kapalı.'); }
     const text = await res.text();
@@ -69,7 +70,7 @@ const Nox = (() => {
   async function shell(active, { title, subtitle, actions } = {}) {
     me = await api('/api/auth/me');
     const manage = me.role === 'super' || me.team_role === 'owner';
-    const customize = manage || me.team_role === 'staff';
+    const customize = manage;
     const link = (href, key, label, show = true) => show
       ? `<a href="${href}" class="${active === key ? 'active' : ''}">${icon(key)}${label}</a>` : '';
     const credits = me.unlimited ? 'Sınırsız' : me.credits;
@@ -86,7 +87,7 @@ const Nox = (() => {
           ${link('/panel/customize.html', 'custom', 'Özelleştirme', customize)}
           ${link('/panel/custom-strings.html', 'strings', 'Custom Strings', customize)}
           ${link('/panel/team.html', 'team', 'Ekip', manage)}
-          ${link('/panel/sessions.html', 'sessions', 'Oturumlar')}
+          ${link('/panel/sessions.html', 'sessions', 'Oturumlar', manage)}
           ${link('/panel/account.html', 'account', 'Hesap')}
 ${me.role === 'super' ? `<div class="sep"></div>${link('/panel/super.html', 'super', 'Yönetim')}` : ''}
         </nav>
@@ -143,5 +144,26 @@ ${me.role === 'super' ? `<div class="sep"></div>${link('/panel/super.html', 'sup
     return (0.299 * r + 0.587 * g + 0.114 * b) > 150 ? '#18181a' : '#ffffff';
   }
 
-  return { esc, api, fmt, ago, L, badge, shell, toast, say, refreshCredits, contrastOn, get me() { return me; } };
+  function isUnlimitedSub(expiresAt) {
+    return typeof expiresAt === 'string' && expiresAt.startsWith('9999-');
+  }
+
+  function subscribe(onEvent) {
+    if (typeof EventSource === 'undefined') return () => {};
+    let es = null;
+    let closed = false;
+    const connect = () => {
+      if (closed) return;
+      es = new EventSource('/api/events', { withCredentials: true });
+      es.onmessage = () => { try { onEvent(); } catch { } };
+      es.onerror = () => {
+        if (es) { es.close(); es = null; }
+        if (!closed) setTimeout(connect, 3000);
+      };
+    };
+    connect();
+    return () => { closed = true; if (es) es.close(); };
+  }
+
+  return { esc, api, fmt, ago, L, badge, shell, toast, say, refreshCredits, contrastOn, isUnlimitedSub, subscribe, get me() { return me; } };
 })();

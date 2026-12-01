@@ -1,7 +1,7 @@
 (async () => {
   const { esc, api, fmt, ago, L, badge, toast } = Nox;
   const me = await Nox.shell('scans');
-  const canOperate = me.role === 'super' || me.team_role !== 'viewer';
+  const canOperate = me.can_operate ?? (me.subscription_active && (me.role === 'super' || me.team_role !== 'viewer'));
   if (canOperate) document.getElementById('createCard').hidden = false;
 
   const rowsEl = document.getElementById('rows');
@@ -21,7 +21,7 @@
       const p = r.progress || 0;
       return `<div style="display:grid;gap:5px">${badge('aborted', `Yarıda kesildi %${p}`, true)}<div class="progress aborted"><i style="width:${Math.max(4, p)}%"></i></div><span class="dim" style="font-size:12px">Görev sonlandırılmış olabilir</span></div>`;
     }
-    if (r.status === 'expired' && r.refunded) return `${badge('expired', L.status.expired)}<span class="dim" style="font-size:12px;display:block;margin-top:3px">oturum iade edildi</span>`;
+    if (r.status === 'expired') return badge('expired', L.status.expired);
     return badge(r.status, L.status[r.status] || r.status, true);
   }
   function resultCell(r) {
@@ -115,12 +115,12 @@ try {
     const id = e.target.getAttribute('data-del');
     if (!id) return;
     const r = rows.find(x => String(x.id) === id);
-    const refundNote = r && r.status === 'waiting' ? ' İndirilmediği için oturum iade edilecek.' : ' Raporu da silinir, geri alınamaz.';
-    if (!confirm(`${r ? r.pin : ''} PIN'i silinsin mi?${refundNote}`)) return;
+    const note = r && r.status === 'waiting' ? '' : ' Raporu da silinir, geri alınamaz.';
+    if (!confirm(`${r ? r.pin : ''} PIN'i silinsin mi?${note}`)) return;
     try {
-      const res = await api(`/api/pins/${id}`, { method: 'DELETE' });
-      toast(res && res.refunded ? 'PIN silindi, oturum iade edildi.' : 'PIN silindi.');
-      await Nox.refreshCredits(); me.credits = (await api('/api/auth/me')).credits; load();
+      await api(`/api/pins/${id}`, { method: 'DELETE' });
+      toast('PIN silindi.');
+      load();
     } catch (err) { toast(err.message, true); }
   });
 

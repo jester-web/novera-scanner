@@ -405,3 +405,17 @@ td.actions { text-align: right; white-space: nowrap; }
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after { transition-duration: 0ms !important; }
 }
+
+.modal-backdrop { position: fixed; inset: 0; z-index: 80; display: grid; place-items: center; padding: 20px; background: rgba(7, 7, 9, .72); backdrop-filter: blur(6px); }
+.modal-backdrop[hidden] { display: none; }
+.modal { width: min(460px, 100%); border: 1px solid var(--line-2); border-radius: 18px; background: linear-gradient(155deg, #212124, #141417); box-shadow: 0 28px 80px rgba(0, 0, 0, .6); overflow: hidden; }
+.modal-head { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 18px 20px; border-bottom: 1px solid var(--line); }
+.modal-head h3 { margin: 0; font-size: 17px; letter-spacing: -.02em; }
+.modal-body { padding: 18px 20px; display: grid; gap: 14px; }
+.modal-presets { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; }
+.modal-presets button { min-height: 44px; border: 1px solid var(--line-2); border-radius: 10px; background: rgba(255, 255, 255, .04); color: var(--fg); font-weight: 600; cursor: pointer; transition: background 140ms ease, border-color 140ms ease; }
+.modal-presets button:hover { background: rgba(255, 255, 255, .1); border-color: rgba(255, 255, 255, .28); }
+.modal-actions { display: flex; gap: 8px; justify-content: flex-end; align-items: center; flex-wrap: wrap; }
+.account-badges span.ok { color: var(--ok); border-color: rgba(79, 209, 139, .32); background: rgba(79, 209, 139, .08); }
+.license-status.ok { border-color: rgba(79, 209, 139, .32); background: rgba(79, 209, 139, .06); }
+.license-status.ok b { color: var(--ok); }
