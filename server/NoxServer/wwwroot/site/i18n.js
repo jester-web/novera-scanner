@@ -4,11 +4,11 @@ window.NOX_I18N = {
     "nav.features": "Özellikler", "nav.how": "Nasıl çalışır", "nav.checks": "Özellikler", "nav.privacy": "Gizlilik", "nav.panel": "Panel", "nav.download": "İndir", "nav.pricing": "Fiyatlar", "nav.faq": "SSS", "nav.tools": "Araçlar", "nav.legal": "Yasal",
     "nav.pin": "PIN'im var", "nav.login": "Giriş yap",
 
-    "hero.kicker_html": "<b>NOX</b> · FiveM sunucuları için screenshare aracı",
+    "hero.kicker_html": "",
     "hero.title": "Tek PIN. Hızlı tarama. Ekibine net rapor.",
     "hero.lead_html": "Oyuncuya 6 haneli bir PIN ver. NOX bilgisayarını <b>yaklaşık bir dakika içinde</b> tarar ve raporu <b>yalnızca ekibine</b> gönderir. Oyuncu sonucu görmez; raporu panelde ve Discord'da görürsün.",
     "hero.cta1": "Paketleri gör", "hero.cta2": "Nasıl çalışıyor?",
-    "fact.1": "≈155 KB indirme", "fact.2": "Kurulum yok", "fact.3": "Windows 10 / 11", "fact.4": "30–90 sn tarama",
+    "fact.1": "Kanıta dayalı", "fact.2": "30 gün saklama", "fact.3": "Yalnızca yetkili görür", "fact.4": "",
 
     "app.pin": "PIN'ini gir", "app.pinsub": "6 haneli, sunucu yöneticinden", "app.start": "Taramayı başlat",
     "app.scan": "Sistem analiz ediliyor", "app.done": "Tarama tamamlandı", "app.close": "Bu pencereyi kapatabilirsin.",
@@ -95,11 +95,11 @@ window.NOX_I18N = {
     "nav.features": "Features", "nav.how": "How it works", "nav.checks": "Features", "nav.privacy": "Privacy", "nav.panel": "Panel", "nav.download": "Download", "nav.pricing": "Pricing", "nav.faq": "FAQ", "nav.tools": "Tools", "nav.legal": "Legal",
     "nav.pin": "I have a PIN", "nav.login": "Log in",
 
-    "hero.kicker_html": "<b>NOX</b> · screenshare tool for FiveM servers",
+    "hero.kicker_html": "",
     "hero.title": "One PIN. A fast scan. A clear team report.",
     "hero.lead_html": "Give the player a 6-digit PIN. NOX scans their PC in <b>about a minute</b> and sends the report <b>only to your staff</b>. The player never sees the result; you get it in the panel and Discord.",
     "hero.cta1": "See packages", "hero.cta2": "How does it work?",
-    "fact.1": "≈155 KB download", "fact.2": "No install", "fact.3": "Windows 10 / 11", "fact.4": "30–90 s scan",
+    "fact.1": "Evidence-based", "fact.2": "30-day retention", "fact.3": "Authorised staff only", "fact.4": "",
 
     "app.pin": "Enter your PIN", "app.pinsub": "6 digits, from your server administrator", "app.start": "Start Scan",
     "app.scan": "Analyzing your system", "app.done": "Scan complete", "app.close": "You may now close this window.",

@@ -95,14 +95,17 @@ button { font: inherit; color: inherit; }
 .hero .wrap { display: grid; grid-template-columns: 1.02fr 1fr; gap: 56px; align-items: center; position: relative; }
 .kicker { font-family: var(--mono); font-size: 13px; color: var(--muted); margin: 0 0 22px; }
 .kicker b { color: var(--fg); font-weight: 500; }
+.kicker:empty { display:none; }
 h1 { font-size: clamp(40px, 5.4vw, 66px); line-height: 1.02; letter-spacing: -.04em; font-weight: 650; margin: 0; text-wrap: balance; }
 .hero-title-word { display:inline-block; animation:heroWordIn 620ms var(--ease-out) both; }
 @keyframes heroWordIn { from { opacity:0; transform:translateY(.32em); filter:blur(8px); } to { opacity:1; transform:translateY(0); filter:blur(0); } }
 .lead { font-size: 18px; color: var(--muted); margin: 22px 0 32px; max-width: 520px; text-wrap: pretty; }
 .lead b { color: var(--fg); font-weight: 500; }
 .cta { display: flex; gap: 12px; flex-wrap: wrap; }
-.facts { display: flex; flex-wrap: wrap; gap: 8px 22px; margin-top: 40px; font-family: var(--mono); font-size: 13px; color: var(--dim); }
-.facts span::before { content: "— "; color: #3a3a40; }
+.facts { display: flex; flex-wrap: wrap; gap: 12px 26px; margin-top: 40px; font-size: 14px; color: var(--muted); }
+.facts span { display:inline-flex; align-items:center; gap:10px; }
+.facts span:empty { display:none; }
+.facts span::before { content: "✓"; color: var(--ok); font-weight:700; font-size:17px; }
 
 /* ---------- replica of the scanner window (hero demo) ---------- */
 .app {
