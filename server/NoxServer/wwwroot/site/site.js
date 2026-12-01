@@ -26,6 +26,7 @@
   document.querySelectorAll('[data-lang]').forEach(b => b.addEventListener('click', () => {
     lang = b.dataset.lang;
     localStorage.setItem('nox_lang', lang);
+    b.closest('.lang-menu')?.removeAttribute('open');
     applyLang();
   }));
 

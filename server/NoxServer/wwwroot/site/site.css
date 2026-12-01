@@ -64,7 +64,7 @@ button { font: inherit; color: inherit; }
 .nav .wrap { position:relative; display: flex; align-items: center; height: 64px; gap: 14px; }
 .brand { display: flex; align-items: center; gap: 10px; font-weight: 600; letter-spacing: .04em; font-size: 15px; }
 .brand img { width: 26px; height: 26px; }
-.nav-links { position:absolute; left:50%; transform:translateX(-50%); display: flex; gap: 20px; font-size: 14px; color: var(--muted); white-space:nowrap; }
+.nav-links { position:absolute; left:calc(50% - 34px); transform:translateX(-50%); display: flex; gap: 20px; font-size: 14px; color: var(--muted); white-space:nowrap; }
 .nav-links a { transition: color 150ms ease; }
 .nav-links a:hover { color: var(--fg); }
 .nav .spacer { flex: 1; }
@@ -74,9 +74,10 @@ button { font: inherit; color: inherit; }
 .socials svg { width:17px; height:17px; fill:currentColor; }
 .nav .btn.small { width:94px; justify-content:center; white-space:nowrap; }
 .lang-menu { position:relative; font-size:12px; font-family:var(--mono); }
-.lang-menu summary { display:grid; place-items:center; list-style:none; cursor:pointer; border:1px solid var(--line-2); border-radius:9px; width:34px; height:32px; color:var(--muted); }
+.lang-menu summary { display:grid; place-items:center; list-style:none; cursor:pointer; border:1px solid var(--line-2); border-radius:9px; width:34px; height:32px; color:var(--muted); appearance:none; }
 .lang-menu summary svg { width:16px; height:16px; fill:none; stroke:currentColor; stroke-width:1.7; }
 .lang-menu summary::-webkit-details-marker { display:none; }
+.lang-menu summary::marker { content:""; }
 .lang-menu[open] summary, .lang-menu summary:hover { color:var(--fg); background:rgba(255,255,255,.08); }
 .lang-menu > div { position:absolute; right:0; top:calc(100% + 7px); z-index:30; display:grid; min-width:58px; padding:4px; border:1px solid var(--line-2); border-radius:10px; background:#1b1b1e; box-shadow:0 12px 30px rgba(0,0,0,.35); }
 .lang-menu button { border:0; border-radius:6px; background:transparent; padding:7px 10px; color:var(--muted); cursor:pointer; font:inherit; text-align:left; }
