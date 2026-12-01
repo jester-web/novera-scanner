@@ -77,6 +77,9 @@ namespace NoxScanner
         {
             _shown = _target = 0;
             UpdateArc(0);
+            BrandHeader.Visibility = Visibility.Collapsed;
+            FooterPanel.Visibility = Visibility.Collapsed;
+            ScanStars.Visibility = Visibility.Visible;
             await SwapTo(ScanPanel);
             StartTicker();
 
@@ -103,7 +106,6 @@ namespace NoxScanner
             {
                 _target = Math.Max(_target, Math.Min(0.99, t.Item1));
                 _stage = t.Item2;
-                SetStatus(Strings.T(t.Item2));
             });
             var minimum = Task.Delay(6000);
             var reporting = ReportProgressLoop();
@@ -128,7 +130,7 @@ namespace NoxScanner
             await minimum;
 
             _target = 1;
-            SetStatus(Strings.T("Done"));
+            _stage = Strings.T("Done");
             for (int i = 0; i < 40 && _shown < 0.999; i++) await Task.Delay(40);
             await Task.Delay(250);
             await UploadAsync();
@@ -136,8 +138,7 @@ namespace NoxScanner
 
         private async Task UploadAsync()
         {
-            LoadingText.Text = string.IsNullOrWhiteSpace(_cfg.LoadTitle) ? Strings.T("Finalizing report…") : _cfg.LoadTitle;
-            await SwapTo(LoadPanel);
+            // Keep the same full-width progress screen visible while the report uploads.
             var minimum = Task.Delay(1100);
             try
             {
@@ -208,8 +209,10 @@ namespace NoxScanner
             PinTitle.Text = Strings.T("Enter your PIN");
             PinSub.Text = Strings.T("6 digits, from your server administrator");
             StartButton.Content = Strings.T("Start Scan");
-            ScanTitle.Text = "Scanning";
-            ScanStatus.Text = Strings.T("Preparing scanner…");
+            ScanTitle.Text = "Scanning your system";
+            var scanBrand = string.IsNullOrWhiteSpace(_cfg.BrandName) ? "Nox Scanner" : _cfg.BrandName.Trim();
+            if (!string.IsNullOrWhiteSpace(_cfg.BrandName) && !string.IsNullOrWhiteSpace(_cfg.BrandTag)) scanBrand += " " + _cfg.BrandTag.Trim();
+            ScanBrandText.Text = scanBrand;
             DoneTitle.Text = Strings.T("Scan complete");
             DoneText.Text = Strings.T("You may now close this window.");
             RetryButton.Content = Strings.T("Try again");
@@ -217,7 +220,7 @@ namespace NoxScanner
             if (!string.IsNullOrWhiteSpace(_cfg.PinTitle)) PinTitle.Text = _cfg.PinTitle;
             if (!string.IsNullOrWhiteSpace(_cfg.PinDesc)) PinSub.Text = _cfg.PinDesc;
             if (!string.IsNullOrWhiteSpace(_cfg.PinButton)) StartButton.Content = _cfg.PinButton;
-            if (!string.IsNullOrWhiteSpace(_cfg.ScanTitle) && _cfg.ScanTitle != "Analyzing your system" && _cfg.ScanTitle != "Sistem analiz ediliyor") ScanTitle.Text = _cfg.ScanTitle;
+            if (!string.IsNullOrWhiteSpace(_cfg.ScanTitle) && _cfg.ScanTitle != "Analyzing your system" && _cfg.ScanTitle != "Sistem analiz ediliyor" && _cfg.ScanTitle != "Scanning") ScanTitle.Text = _cfg.ScanTitle;
             if (!string.IsNullOrWhiteSpace(_cfg.DoneTitle)) DoneTitle.Text = _cfg.DoneTitle;
             if (!string.IsNullOrWhiteSpace(_cfg.DoneDesc)) DoneText.Text = _cfg.DoneDesc;
             if (!string.IsNullOrWhiteSpace(_cfg.Warning)) FooterText.Text = _cfg.Warning;
@@ -255,6 +258,8 @@ namespace NoxScanner
                     {
                         var bmp = new System.Windows.Media.Imaging.BitmapImage(); bmp.BeginInit(); bmp.CacheOption = System.Windows.Media.Imaging.BitmapCacheOption.OnLoad; bmp.StreamSource = ms; bmp.EndInit(); bmp.Freeze();
                         BackgroundImage.Source = bmp; BackgroundImage.Opacity = Math.Max(0, Math.Min(1, _cfg.BackgroundOpacity));
+                        if (_cfg.BackgroundBlur > 0)
+                            BackgroundImage.Effect = new System.Windows.Media.Effects.BlurEffect { Radius = Math.Min(24, _cfg.BackgroundBlur), KernelType = System.Windows.Media.Effects.KernelType.Gaussian };
                     }
                 }
                 catch { }
@@ -372,16 +377,7 @@ namespace NoxScanner
         private void UpdateArc(double p)
         {
             ProgressPercent.Text = ((int)Math.Round(p * 100)) + "%";
-            ProgressBarFill.Width = 656 * Math.Max(0, Math.Min(1, p));
-        }
-
-        private string _lastStatus;
-        private void SetStatus(string text)
-        {
-            if (text == _lastStatus) return;
-            _lastStatus = text;
-            ScanStatus.Text = text;
-            ScanStatus.BeginAnimation(OpacityProperty, new DoubleAnimation(0.2, 1, TimeSpan.FromMilliseconds(220)));
+            ProgressBarFill.Width = ProgressTrack.ActualWidth * Math.Max(0, Math.Min(1, p));
         }
 
         // ---------------------------------------------------------------- loading spinner & check

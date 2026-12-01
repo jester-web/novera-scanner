@@ -43,6 +43,33 @@ public sealed class Db
         return cmd.ExecuteNonQuery();
     }
 
+    public int Exec(SqliteConnection connection, SqliteTransaction transaction, string sql, object? args = null)
+    {
+        using var cmd = connection.CreateCommand();
+        cmd.Transaction = transaction;
+        cmd.CommandText = sql;
+        Bind(cmd, args);
+        return cmd.ExecuteNonQuery();
+    }
+
+    public bool Transaction(Func<SqliteConnection, SqliteTransaction, bool> action)
+    {
+        using var connection = Open();
+        using var transaction = connection.BeginTransaction();
+        try
+        {
+            var commit = action(connection, transaction);
+            if (commit) transaction.Commit();
+            else transaction.Rollback();
+            return commit;
+        }
+        catch
+        {
+            try { transaction.Rollback(); } catch { }
+            throw;
+        }
+    }
+
     public long Insert(string sql, object? args = null)
     {
         using var c = Open();

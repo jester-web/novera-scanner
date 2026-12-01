@@ -17,16 +17,17 @@
   const userSearch = document.getElementById('userSearch');
   function drawUsers() {
     const q = userSearch.value.trim().toLowerCase();
-    const list = q ? users.filter(u => `${u.server_name} ${u.username}`.toLowerCase().includes(q)) : users;
+    const list = q ? users.filter(u => `${u.server_name} ${u.username} ${u.discord_id || ''}`.toLowerCase().includes(q)) : users;
     userRows.innerHTML = list.map(u => `
       <tr>
         <td><b>${esc(u.server_name || '—')}</b></td>
-        <td>${esc(u.username)}${u.role === 'super' ? ' ' + badge('info', 'süper') : ''}</td>
+        <td>${u.discord_id ? `<code class="mono">${esc(u.discord_id)}</code>` : '<span class="dim">Discord ID bağlı değil</span>'}${u.role === 'super' ? ' ' + badge('info', 'süper') : ''}</td>
         <td><b style="font-variant-numeric:tabular-nums">${u.role === 'super' ? '∞' : esc(u.credits)}</b></td>
         <td>${esc(u.member_count)} üye</td>
         <td>${esc(u.pin_count)} / ${esc(u.scan_count)}</td>
         <td>${u.disabled ? badge('expired', 'Devre dışı', true) : badge('ok', 'Aktif', true)}</td>
         <td class="actions">${u.role === 'super' ? '' : `
+          <button class="btn sm ghost" data-discord="${esc(u.id)}" data-discord-id="${esc(u.discord_id || '')}" data-name="${esc(u.server_name || 'Sunucu')}">Discord ID</button>
           <button class="btn sm" data-credit="${esc(u.id)}" data-name="${esc(u.server_name || u.username)}">Oturum ±</button>
           <button class="btn sm ghost" data-toggle="${esc(u.id)}" data-dis="${u.disabled ? 0 : 1}">${u.disabled ? 'Etkinleştir' : 'Durdur'}</button>`}</td>
       </tr>`).join('');
@@ -43,6 +44,12 @@
         await api(`/api/super/users/${t.dataset.credit}`, { body: { addCredits: n } });
         toast(n > 0 ? `${n} oturum eklendi.` : `${-n} oturum düşüldü.`);
       }
+      if (t.dataset.discord) {
+        const value = prompt(`${t.dataset.name} için Discord kullanıcı ID'si (15-22 rakam):`, t.dataset.discordId || '');
+        if (value === null) return;
+        await api(`/api/super/users/${t.dataset.discord}`, { body: { discordId: value.trim() } });
+        toast('Discord erişimi güncellendi.');
+      }
       if (t.dataset.toggle) {
         if (t.dataset.dis === '1' && !confirm('Bu sunucu ve tüm ekip üyeleri giriş yapamayacak, oyuncular PIN indiremeyecek. Devam?')) return;
         await api(`/api/super/users/${t.dataset.toggle}`, { body: { disabled: t.dataset.dis === '1' } });
@@ -55,7 +62,7 @@
     e.preventDefault();
     try {
       const f = Object.fromEntries(new FormData(userForm));
-      await api('/api/super/users', { body: { ...f, credits: +f.credits } });
+      await api('/api/super/users', { body: { discordId: f.discordId, serverName: f.serverName, credits: +f.credits } });
       userForm.reset();
       toast('Sunucu hesabı oluşturuldu.');
       loadUsers();

@@ -32,10 +32,28 @@
                     <RowDefinition Height="*" />
                     <RowDefinition Height="Auto" />
                 </Grid.RowDefinitions>
-                <Image x:Name="BackgroundImage" Stretch="UniformToFill" Opacity="0" IsHitTestVisible="False" />
+                <Image x:Name="BackgroundImage" Grid.RowSpan="3" Stretch="UniformToFill" Opacity="0" IsHitTestVisible="False" />
+                <Canvas x:Name="ScanStars" Grid.RowSpan="3" IsHitTestVisible="False" Visibility="Collapsed" Opacity="0.22">
+                    <Ellipse Canvas.Left="100" Canvas.Top="55" Width="3" Height="3" Fill="#A0A0A6" />
+                    <Ellipse Canvas.Left="180" Canvas.Top="92" Width="4" Height="4" Fill="#A0A0A6" />
+                    <Ellipse Canvas.Left="268" Canvas.Top="68" Width="3" Height="3" Fill="#A0A0A6" />
+                    <Ellipse Canvas.Left="392" Canvas.Top="115" Width="4" Height="4" Fill="#A0A0A6" />
+                    <Ellipse Canvas.Left="548" Canvas.Top="83" Width="3" Height="3" Fill="#A0A0A6" />
+                    <Ellipse Canvas.Left="630" Canvas.Top="152" Width="4" Height="4" Fill="#A0A0A6" />
+                    <Ellipse Canvas.Left="72" Canvas.Top="232" Width="4" Height="4" Fill="#A0A0A6" />
+                    <Ellipse Canvas.Left="206" Canvas.Top="260" Width="3" Height="3" Fill="#A0A0A6" />
+                    <Ellipse Canvas.Left="330" Canvas.Top="204" Width="4" Height="4" Fill="#A0A0A6" />
+                    <Ellipse Canvas.Left="472" Canvas.Top="286" Width="3" Height="3" Fill="#A0A0A6" />
+                    <Ellipse Canvas.Left="690" Canvas.Top="252" Width="4" Height="4" Fill="#A0A0A6" />
+                    <Ellipse Canvas.Left="122" Canvas.Top="388" Width="4" Height="4" Fill="#A0A0A6" />
+                    <Ellipse Canvas.Left="290" Canvas.Top="422" Width="3" Height="3" Fill="#A0A0A6" />
+                    <Ellipse Canvas.Left="432" Canvas.Top="370" Width="4" Height="4" Fill="#A0A0A6" />
+                    <Ellipse Canvas.Left="592" Canvas.Top="414" Width="3" Height="3" Fill="#A0A0A6" />
+                    <Ellipse Canvas.Left="708" Canvas.Top="470" Width="4" Height="4" Fill="#A0A0A6" />
+                </Canvas>
 
                 <!-- logo -->
-                <StackPanel Grid.Row="0" HorizontalAlignment="Center" Margin="0,46,0,0">
+                <StackPanel x:Name="BrandHeader" Grid.Row="0" HorizontalAlignment="Center" Margin="0,46,0,0">
                 <Image x:Name="BrandLogo" Width="54" Height="54" Stretch="Uniform" Visibility="Collapsed" RenderOptions.BitmapScalingMode="HighQuality" />
                 <Viewbox x:Name="ShieldLogo" Width="54" Height="54" HorizontalAlignment="Center">
                     <Canvas Width="64" Height="64">
@@ -56,20 +74,6 @@
                         <StackPanel x:Name="Boxes" Orientation="Horizontal" HorizontalAlignment="Center" />
                         <TextBlock x:Name="PinSub" Text="6 digits, from your server administrator" FontSize="15" Foreground="{StaticResource MutedBrush}" HorizontalAlignment="Center" Margin="0,18,0,0" />
                         <Button x:Name="StartButton" Style="{StaticResource PrimaryButton}" Width="396" Height="52" Margin="0,26,0,0" IsHitTestVisible="False" Content="Start Scan" />
-                    </StackPanel>
-
-                    <!-- SCANNING -->
-                    <StackPanel x:Name="ScanPanel" HorizontalAlignment="Stretch" VerticalAlignment="Bottom" Margin="64,0,64,48" Visibility="Collapsed" Opacity="0">
-                        <StackPanel.RenderTransform><TranslateTransform /></StackPanel.RenderTransform>
-                        <Grid Width="656" HorizontalAlignment="Center">
-                            <TextBlock x:Name="ScanTitle" Text="Scanning" FontSize="20" Foreground="{StaticResource MutedBrush}" HorizontalAlignment="Left" />
-                            <TextBlock x:Name="ProgressPercent" Text="0%" FontSize="14" Foreground="{StaticResource MutedBrush}" HorizontalAlignment="Right" />
-                        </Grid>
-                        <TextBlock x:Name="ScanStatus" Text="Preparing scanner…" Visibility="Collapsed" />
-                        <Grid Width="656" Height="10" HorizontalAlignment="Center" Margin="0,12,0,0">
-                            <Border Background="#2E2E31" CornerRadius="6" />
-                            <Border x:Name="ProgressBarFill" Width="0" HorizontalAlignment="Left" Background="#F4F4F5" CornerRadius="6" />
-                        </Grid>
                     </StackPanel>
 
                     <!-- LOADING -->
@@ -109,10 +113,32 @@
                 </Grid>
 
                 <!-- footer -->
-                <Border Grid.Row="2" CornerRadius="18" BorderBrush="#303033" BorderThickness="1" Background="#08FFFFFF"
+                <Border x:Name="FooterPanel" Grid.Row="2" CornerRadius="18" BorderBrush="#303033" BorderThickness="1" Background="#08FFFFFF"
                         Padding="18,8" HorizontalAlignment="Center" Margin="0,0,0,26">
                     <TextBlock x:Name="FooterText" Text="Only download this tool from noxscanner.com — other sources cannot be trusted." FontSize="14" Foreground="#A0A0A6" />
                 </Border>
+
+                <!-- Full-window scan screen: keep the progress bar long and clear the footer below it. -->
+                <Grid x:Name="ScanPanel" Grid.Row="0" Grid.RowSpan="3" Margin="50,34,50,38" Visibility="Collapsed" Opacity="0">
+                    <Grid.RenderTransform><TranslateTransform /></Grid.RenderTransform>
+                    <Grid.RowDefinitions>
+                        <RowDefinition Height="*" />
+                        <RowDefinition Height="Auto" />
+                        <RowDefinition Height="Auto" />
+                    </Grid.RowDefinitions>
+                    <StackPanel Grid.Row="0" Orientation="Horizontal" VerticalAlignment="Top" HorizontalAlignment="Left">
+                        <Ellipse Width="9" Height="9" Fill="{StaticResource TextBrush}" VerticalAlignment="Center" Margin="0,0,13,0" />
+                        <TextBlock x:Name="ScanBrandText" Text="Nox Scanner" FontSize="17" FontWeight="SemiBold" Foreground="{StaticResource TextBrush}" VerticalAlignment="Center" />
+                    </StackPanel>
+                    <Grid Grid.Row="1">
+                        <TextBlock x:Name="ScanTitle" Text="Scanning your system" FontSize="20" Foreground="{StaticResource MutedBrush}" HorizontalAlignment="Left" />
+                        <TextBlock x:Name="ProgressPercent" Text="0%" FontSize="14" Foreground="{StaticResource MutedBrush}" HorizontalAlignment="Right" />
+                    </Grid>
+                    <Grid x:Name="ProgressTrack" Grid.Row="2" Height="10" Margin="0,16,0,0">
+                        <Border Background="#2E2E31" CornerRadius="6" />
+                        <Border x:Name="ProgressBarFill" Width="0" HorizontalAlignment="Left" Background="#F4F4F5" CornerRadius="6" />
+                    </Grid>
+                </Grid>
             </Grid>
         </Border>
     </Grid>

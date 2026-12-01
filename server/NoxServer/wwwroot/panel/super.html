@@ -21,19 +21,18 @@
       <!-- servers -->
       <div data-p="servers" style="display:grid;gap:18px">
         <section class="card">
-          <div class="card-head"><h2>Sunucu hesabı aç</h2><p>Kullanıcılar siteden kendileri de kayıt olabilir</p></div>
+          <div class="card-head"><h2>Discord hesabıyla sunucu ekle</h2><p>Yalnızca eklenen Discord ID sahibi giriş yapabilir.</p></div>
           <form class="card-pad row" id="userForm">
             <label class="field grow">Sunucu adı<input class="input" name="serverName" required maxlength="64"></label>
-            <label class="field grow">Kullanıcı adı<input class="input" name="username" required></label>
-            <label class="field grow">Şifre<input class="input" name="password" type="password" minlength="8" required autocomplete="new-password"></label>
+            <label class="field grow">Discord ID<input class="input mono" name="discordId" inputmode="numeric" pattern="[0-9]{15,22}" maxlength="22" required placeholder="485731561598353418"></label>
             <label class="field">Başlangıç oturumu<input class="input" name="credits" type="number" min="0" max="10000" value="0" style="width:120px"></label>
-            <button class="btn primary" type="submit">Oluştur</button>
+            <button class="btn primary" type="submit">Erişim ver</button>
           </form>
         </section>
         <section class="card">
           <div class="card-head"><h2>Sunucular</h2><div class="spacer"></div><input class="input" id="userSearch" placeholder="Ara" style="max-width:220px;height:34px"></div>
           <div class="table-wrap"><table>
-            <thead><tr><th>Sunucu</th><th>Kullanıcı</th><th>Oturum</th><th>Ekip</th><th>PIN / Rapor</th><th>Durum</th><th></th></tr></thead>
+            <thead><tr><th>Sunucu</th><th>Discord ID</th><th>Oturum</th><th>Ekip</th><th>PIN / Rapor</th><th>Durum</th><th></th></tr></thead>
             <tbody id="userRows"></tbody>
           </table></div>
         </section>

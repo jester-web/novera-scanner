@@ -18,11 +18,11 @@
     logoChanged: false, removeLogo: false, backgroundChanged: false, removeBackground: false,
     view: 'pin',
     texts: JSON.parse(localStorage.getItem('nox_design_texts') || '{}'),
-    bgOpacity: +(localStorage.getItem('nox_bg_opacity') || .35),
+    bgOpacity: +(localStorage.getItem('nox_bg_opacity') ?? .35),
     bgBlur: +(localStorage.getItem('nox_bg_blur') || 0)
   };
   ['brandTag','warning','pinTitle','pinDesc','pinButton','loadTitle','scanTitle','doneTitle','doneDesc'].forEach(k => { const v = b[{brandTag:'brand_tag',warning:'warning_text',pinTitle:'pin_title',pinDesc:'pin_desc',pinButton:'pin_button',loadTitle:'load_title',scanTitle:'scan_title',doneTitle:'done_title',doneDesc:'done_desc'}[k]]; if (v) state.texts[k] = v; });
-  if (state.texts.scanTitle === 'Analyzing your system' || state.texts.scanTitle === 'Sistem analiz ediliyor') state.texts.scanTitle = 'Scanning';
+  if (state.texts.scanTitle === 'Analyzing your system' || state.texts.scanTitle === 'Sistem analiz ediliyor' || state.texts.scanTitle === 'Scanning') state.texts.scanTitle = 'Scanning your system';
 
   const designerTabs = document.querySelector('.designer-tabs');
   const palettePanel = document.querySelector('.designer-panel');
@@ -34,14 +34,15 @@
   extraPanel.querySelector('[data-tx="doneDesc"]')?.closest('label')?.remove();
   extraPanel.querySelector('[data-extra="brand"]').innerHTML += '<label class="field" style="margin-top:16px">Background image<input type="file" id="backgroundFile" accept="image/png,image/jpeg,image/webp"></label><button class="btn sm ghost" type="button" id="backgroundRemove">Remove background</button>';
   designerTabs.after(extraPanel);
-  const defaults={brandName:'',brandTag:'Scanner',warning:'Only download this tool from noxscanner.com — other sources cannot be trusted.',pinTitle:'Enter your PIN',pinDesc:'6 digits, from your server administrator',pinButton:'Start Scan',loadTitle:'Finalizing report…',scanTitle:'Scanning',doneTitle:'Scan complete',doneDesc:'You may now close this window.'};
-  Object.entries(defaults).forEach(([k,v])=>{state.texts[k]=state.texts[k]||v;const el=extraPanel.querySelector(`[data-tx="${k}"]`);if(el){el.value=state.texts[k];el.addEventListener('input',()=>{state.texts[k]=el.value;localStorage.setItem('nox_design_texts',JSON.stringify(state.texts));draw()})}});
+  const nameEl = document.getElementById('brandName');
+  const defaults={brandName:state.name,brandTag:'Scanner',warning:'Only download this tool from noxscanner.com — other sources cannot be trusted.',pinTitle:'Enter your PIN',pinDesc:'6 digits, from your server administrator',pinButton:'Start Scan',loadTitle:'Finalizing report…',scanTitle:'Scanning your system',doneTitle:'Scan complete',doneDesc:'You may now close this window.'};
+  state.texts.brandName = state.name;
+  Object.entries(defaults).forEach(([k,v])=>{state.texts[k]=k==='brandName'?state.name:(state.texts[k]||v);const el=extraPanel.querySelector(`[data-tx="${k}"]`);if(el){el.value=state.texts[k];el.addEventListener('input',()=>{state.texts[k]=el.value;if(k==='brandName'){state.name=el.value.trim();nameEl.value=el.value}localStorage.setItem('nox_design_texts',JSON.stringify(state.texts));draw()})}});
   const opacity=extraPanel.querySelector('#bgOpacity'),blur=extraPanel.querySelector('#bgBlur');opacity.value=state.bgOpacity*100;blur.value=state.bgBlur;const updateOptions=()=>{state.bgOpacity=opacity.value/100;state.bgBlur=+blur.value;localStorage.setItem('nox_bg_opacity',state.bgOpacity);localStorage.setItem('nox_bg_blur',state.bgBlur);extraPanel.querySelector('#bgOpacityOut').textContent=Math.round(state.bgOpacity*100)+'%';extraPanel.querySelector('#bgBlurOut').textContent=state.bgBlur+'px';if(pick&&pv)draw()};opacity.oninput=updateOptions;blur.oninput=updateOptions;updateOptions();
   const showDesignerTab = tab => { palettePanel.hidden = tab !== 'palette'; extraPanel.hidden = tab === 'palette'; extraPanel.querySelectorAll('[data-extra]').forEach(x => x.hidden = x.dataset.extra !== tab); };
   showDesignerTab('palette');
   designerTabs.addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;designerTabs.querySelectorAll('button').forEach(x=>x.classList.toggle('active',x===b));showDesignerTab(['palette','texts','brand','options'][[...designerTabs.children].indexOf(b)])});
 
-  const nameEl = document.getElementById('brandName');
   pick = document.getElementById('colorPick');
   nameEl.value = state.name;
 
@@ -49,24 +50,20 @@
   function draw() {
     const base = T[state.lang];
     const t = { pin: state.texts.pinTitle || base.pin, sub: state.texts.pinDesc || base.sub, start: state.texts.pinButton || base.start, scan: state.texts.scanTitle || base.scan, stage: state.texts.loadTitle || base.stage, done: state.texts.doneTitle || base.done, close: state.texts.doneDesc || base.close, foot: state.texts.warning || base.foot };
+    const scanning = state.view === 'scan';
     pv.style.setProperty('--accent', state.color);
     pv.style.setProperty('--on-accent', contrastOn(state.color));
     pv.classList.toggle('named', !!state.name);
+    pv.classList.toggle('scanning', scanning);
     const card = {
       pin: `<h4>${esc(t.pin)}</h4><div class="dg">${'482913'.split('').map((d, i) => `<i class="${i === 5 ? 'f' : ''}">${i < 5 ? d : ''}</i>`).join('')}</div><p>${esc(t.sub)}</p><div class="bt">${esc(t.start)}</div>`,
-      scan: `<div class="scan-head"><span>${esc(t.scan)}</span><b>63%</b></div><div class="scanbar"><i style="width:63%"></i></div>`,
+      scan: '',
       done: `<div class="ck"><svg viewBox="0 0 58 58" width="62%"><path d="M19 30 L26 37 L40 22"/></svg></div><h4>${esc(t.done)}</h4><p>${esc(t.close)}</p>`
     }[state.view];
-    pv.style.backgroundImage = state.background
-      ? `linear-gradient(rgba(0,0,0,${Math.max(0, 1 - state.bgOpacity)}),rgba(0,0,0,${Math.max(0, 1 - state.bgOpacity)})),url("${state.background}")`
-      : '';
-    pv.style.backgroundSize = state.background ? 'cover' : '';
-    pv.style.backgroundPosition = state.background ? 'center' : '';
-    pv.style.backgroundRepeat = state.background ? 'no-repeat' : '';
     pv.innerHTML = `${state.background ? `<img class="preview-background" src="${state.background}" alt="">` : ''}<div class="wb"><i></i><i></i></div>
-      <div class="lg"><img alt="">${state.name ? '<span></span>' : ''}</div>
-      <div class="cd">${card}</div>
-      <div class="ft">${esc(t.foot)}</div>`;
+      ${scanning
+        ? `<div class="scan-preview"><div class="scan-brand"><i></i><span>${esc(state.name ? `${state.name}${state.texts.brandTag ? ` ${state.texts.brandTag}` : ''}` : 'Nox Scanner')}</span></div><div class="scan-progress"><div class="scan-head"><span>${esc(t.scan)}</span><b>50%</b></div><div class="scanbar"><i style="width:50%"></i></div></div></div>`
+        : `<div class="lg"><img alt="">${state.name ? '<span></span>' : ''}</div><div class="cd">${card}</div><div class="ft">${esc(t.foot)}</div>`}`;
     const previewBg = pv.querySelector('.preview-background');
     if (previewBg) { previewBg.style.opacity = state.bgOpacity; previewBg.style.filter = `blur(${state.bgBlur}px)`; }
     pv.querySelector('.lg img').src = state.logo || '/shared/logo.svg';
@@ -83,8 +80,7 @@
     x.addEventListener('click', () => { state.color = x.dataset.c; draw(); });
   });
   pick.addEventListener('input', () => { state.color = pick.value; draw(); });
-  nameEl.addEventListener('input', () => { state.name = nameEl.value.trim(); draw(); });
-  document.querySelectorAll('[data-tx]').forEach(el => el.addEventListener('input', () => draw()));
+  nameEl.addEventListener('input', () => { state.name = nameEl.value.trim(); state.texts.brandName = nameEl.value; const tx = extraPanel.querySelector('[data-tx="brandName"]'); if (tx) tx.value = nameEl.value; draw(); });
   document.querySelectorAll('#lang button').forEach(x => x.addEventListener('click', () => { state.lang = x.dataset.l; draw(); }));
   document.getElementById('pvTabs').addEventListener('click', e => {
     const t = e.target.closest('button'); if (!t) return;
@@ -111,7 +107,7 @@
     e.target.value = '';
   });
   document.getElementById('logoRemove').addEventListener('click', () => { state.logo = null; state.removeLogo = true; state.logoChanged = false; draw(); });
-  document.getElementById('backgroundFile').addEventListener('change', async e => { const file=e.target.files[0]; if(!file)return; const img=await new Promise((ok,no)=>{const i=new Image();i.onload=()=>ok(i);i.onerror=no;i.src=URL.createObjectURL(file)}); const c=document.createElement('canvas'); const s=Math.min(1,1600/Math.max(img.width,img.height)); c.width=Math.round(img.width*s); c.height=Math.round(img.height*s); c.getContext('2d').drawImage(img,0,0,c.width,c.height); state.background=c.toDataURL('image/jpeg',.82); state.backgroundChanged=true; state.removeBackground=false; draw(); e.target.value=''; });
+  document.getElementById('backgroundFile').addEventListener('change', async e => { const file=e.target.files[0]; if(!file)return; let url; try { url=URL.createObjectURL(file); const img=await new Promise((ok,no)=>{const i=new Image();i.onload=()=>ok(i);i.onerror=no;i.src=url}); const c=document.createElement('canvas'); const s=Math.min(1,1600/Math.max(img.width,img.height)); c.width=Math.round(img.width*s); c.height=Math.round(img.height*s); c.getContext('2d').drawImage(img,0,0,c.width,c.height); state.background=c.toDataURL('image/jpeg',.82); state.backgroundChanged=true; state.removeBackground=false; draw(); } catch { toast('Arka plan görseli okunamadı.', true); } finally { if(url) URL.revokeObjectURL(url); e.target.value=''; } });
   document.getElementById('backgroundRemove').addEventListener('click',()=>{state.background=null;state.backgroundChanged=false;state.removeBackground=true;draw()});
 
   document.getElementById('save').addEventListener('click', async ev => {

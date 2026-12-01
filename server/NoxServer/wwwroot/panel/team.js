@@ -34,12 +34,6 @@
   rowsEl.addEventListener('click', async e => {
     const t = e.target.closest('button'); if (!t) return;
     try {
-      if (t.dataset.pw) {
-        const pw = prompt('Yeni şifre (en az 8 karakter):');
-        if (!pw) return;
-        await api(`/api/team/members/${t.dataset.pw}`, { body: { password: pw } });
-        toast('Şifre değiştirildi.');
-      }
       if (t.dataset.toggle) {
         await api(`/api/team/members/${t.dataset.toggle}`, { body: { disabled: t.dataset.dis === '1' } });
         toast(t.dataset.dis === '1' ? 'Üye durduruldu.' : 'Üye etkinleştirildi.');

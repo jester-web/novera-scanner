@@ -3,46 +3,45 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>Giriş · NOX Panel</title>
+  <meta name="color-scheme" content="dark">
+  <title>Discord ile giriş · Nox Scanner</title>
   <link rel="icon" href="/shared/logo.svg">
-  <link rel="stylesheet" href="/panel/panel.css">
+  <link rel="stylesheet" href="/panel.css?v=20261201-discord-login">
 </head>
-<body>
-  <div class="auth">
-    <div class="left">
-      <a class="brand" href="/"><img src="/shared/logo.svg" alt="">Nox Scanner<small>PANEL</small></a>
-      <h1>Screenshare ekibinin çalışma alanı.</h1>
-      <p>PIN oluştur, taramayı canlı izle, raporu ekibinle değerlendir.</p>
-      <ul>
-        <li>Discord'a otomatik sonuç</li>
-        <li>HWID ile oyuncu geçmişi</li>
-        <li>Yetkili ve izleyici hesapları</li>
-      </ul>
-    </div>
-    <div class="right">
-      <form id="login">
-        <h2>Giriş yap</h2>
-        <label class="field">Kullanıcı adı<input class="input" name="username" autocomplete="username" required></label>
-        <label class="field">Şifre<input class="input" name="password" type="password" autocomplete="current-password" required></label>
-        <button class="btn primary" type="submit">Giriş yap</button>
-        <a class="btn discord-login" href="/api/auth/discord">Discord ile giriş yap</a>
-        <div class="msg" id="loginMsg" role="status"></div>
-        <p class="switch">Hesabın yok mu? <button type="button" data-to="register">Sunucunu kaydet</button></p>
-      </form>
+<body class="discord-only-page">
+  <header class="login-nav">
+    <a class="brand" href="/"><img src="/shared/logo.svg" alt="">Nox Scanner</a>
+    <nav aria-label="Ana menü">
+      <a href="/#checks">Özellikler</a>
+      <a href="/#how">Nasıl çalışır</a>
+      <a href="/#pricing">Paketler</a>
+      <a href="/#faq">SSS</a>
+    </nav>
+    <a class="login-nav-current" href="/panel/login.html" aria-current="page">Giriş yap</a>
+  </header>
 
-      <form id="register" hidden>
-        <h2>Sunucunu kaydet</h2>
-        <label class="field">Sunucu adı<input class="input" name="serverName" placeholder="Örn. Nova Roleplay" maxlength="64" required></label>
-        <label class="field">Kullanıcı adı<input class="input" name="username" autocomplete="username" required></label>
-        <label class="field">Şifre<input class="input" name="password" type="password" autocomplete="new-password" minlength="8" required><span class="hint">En az 8 karakter.</span></label>
-        <label class="field">Oturum kodu (isteğe bağlı)<input class="input mono" name="code" placeholder="NOX-XXXX-XXXX-XXXX-XXXX"><span class="hint">Discord'dan aldığın kodu şimdi ya da sonra Oturumlar sayfasında kullanabilirsin.</span></label>
-        <button class="btn primary" type="submit">Hesabı oluştur</button>
-        <div class="msg" id="regMsg" role="status"></div>
-        <p class="switch">Zaten hesabın var mı? <button type="button" data-to="login">Giriş yap</button></p>
-      </form>
-    </div>
-  </div>
-  <script src="/panel/panel.js"></script>
-  <script src="/panel/login.js"></script>
+  <main class="login-stage">
+    <section class="discord-card" aria-labelledby="loginTitle">
+      <div class="login-mark"><img src="/shared/logo.svg" alt="Nox Scanner"></div>
+      <div class="secure-label"><i></i> Güvenli giriş</div>
+      <h1 id="loginTitle">Discord ile giriş yap</h1>
+      <p class="login-lead">Nox Scanner hesabına Discord hesabınla güvenli şekilde eriş. Parolanı yalnızca Discord’a girersin.</p>
+
+      <a class="btn discord-cta" id="discordLogin" href="/api/auth/discord">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" d="M19.7 5.2A18.7 18.7 0 0 0 15.1 3.8l-.6 1.2a17.2 17.2 0 0 0-5 0l-.6-1.2a18.8 18.8 0 0 0-4.6 1.4C1.4 9.5.6 13.7 1 17.8a18.9 18.9 0 0 0 5.7 2.9l1.2-2a12 12 0 0 1-1.9-.9l.5-.4c3.7 1.7 7.7 1.7 11.3 0l.5.4a12 12 0 0 1-1.9.9l1.2 2a18.8 18.8 0 0 0 5.7-2.9c.5-4.8-.8-8.9-3.6-12.6ZM8.8 14.7c-1.1 0-2-1-2-2.2s.9-2.2 2-2.2 2 1 2 2.2-.9 2.2-2 2.2Zm6.4 0c-1.1 0-2-1-2-2.2s.9-2.2 2-2.2 2 1 2 2.2-.9 2.2-2 2.2Z"/></svg>
+        <span>Discord ile giriş yap</span><b aria-hidden="true">→</b>
+      </a>
+      <p class="login-status" id="loginStatus" role="status" aria-live="polite"></p>
+
+      <div class="login-perks">
+        <div><i aria-hidden="true">⌑</i><span>Discord parolan Nox Scanner ile paylaşılmaz.</span></div>
+        <div><i aria-hidden="true">✓</i><span>Yalnızca hesap kimliğin doğrulanır.</span></div>
+        <div><i aria-hidden="true">＋</i><span>Erişim, hesabına tanımlı ekip yetkilerine göre verilir.</span></div>
+      </div>
+      <a class="login-back" href="/">← Ana sayfaya dön</a>
+    </section>
+  </main>
+  <script src="/panel.js?v=20261201-discord-login"></script>
+  <script src="/login.js?v=20261201-discord-login"></script>
 </body>
 </html>

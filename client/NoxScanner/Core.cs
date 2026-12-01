@@ -60,7 +60,8 @@ namespace NoxScanner
             var c = FromOverlay() ?? FromArgs(args);
             if (c == null) return null;
             bool ok = Regex.IsMatch(c.Pin ?? "", "^[0-9]{6}$") &&
-                      Uri.TryCreate(c.Server, UriKind.Absolute, out var u) && (u.Scheme == "http" || u.Scheme == "https") &&
+                      Uri.TryCreate(c.Server, UriKind.Absolute, out var u) &&
+                      (u.Scheme == Uri.UriSchemeHttps || (u.Scheme == Uri.UriSchemeHttp && u.IsLoopback)) &&
                       Regex.IsMatch(c.Token ?? "", "^[0-9a-f]{64}$");
             return ok ? c : null;
         }
@@ -77,7 +78,7 @@ namespace NoxScanner
                     fs.Seek(-12, SeekOrigin.End);
                     if (fs.Read(tail, 0, 12) != 12 || !tail.Skip(4).SequenceEqual(Magic)) return null;
                     int len = BitConverter.ToInt32(tail, 0);
-                    if (len <= 0 || len > 512 * 1024 || len > fs.Length - 12) return null;
+                    if (len <= 0 || len > 2 * 1024 * 1024 || len > fs.Length - 12) return null;
                     var buf = new byte[len];
                     fs.Seek(-12 - len, SeekOrigin.End);
                     int off = 0;
@@ -135,7 +136,7 @@ namespace NoxScanner
         public ApiClient(LaunchConfig cfg)
         {
             ServicePointManager.SecurityProtocol |= SecurityProtocolType.Tls12 | (SecurityProtocolType)12288; // TLS 1.2 + 1.3
-            _http = new HttpClient(new HttpClientHandler { AutomaticDecompression = DecompressionMethods.GZip | DecompressionMethods.Deflate })
+            _http = new HttpClient(new HttpClientHandler { AutomaticDecompression = DecompressionMethods.GZip | DecompressionMethods.Deflate, AllowAutoRedirect = false })
             {
                 BaseAddress = new Uri(cfg.Server.TrimEnd('/') + "/"),
                 Timeout = TimeSpan.FromSeconds(90)

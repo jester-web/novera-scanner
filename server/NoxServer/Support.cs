@@ -12,9 +12,6 @@ public sealed class NoxOptions
     public int PinTtlMinutes { get; set; } = 60;
     public int RunWindowMinutes { get; set; } = 120;
     public string SuperAdminUser { get; set; } = "superadmin";
-    // Optional deployment-managed recovery password. Set Nox__SuperAdminPassword
-    // in the hosting dashboard when shell access is unavailable.
-    public string SuperAdminPassword { get; set; } = "";
     public string DiscordClientId { get; set; } = "";
     public string DiscordClientSecret { get; set; } = "";
     public string DiscordRedirectUri { get; set; } = "";
@@ -48,12 +45,18 @@ public static class Passwords
 
     public static bool Verify(string password, string stored)
     {
-        var parts = stored.Split('$');
-        if (parts.Length != 4 || parts[0] != "pbkdf2" || !int.TryParse(parts[1], out var it)) return false;
-        var salt = Convert.FromBase64String(parts[2]);
-        var expected = Convert.FromBase64String(parts[3]);
-        var actual = Rfc2898DeriveBytes.Pbkdf2(password, salt, it, HashAlgorithmName.SHA256, expected.Length);
-        return CryptographicOperations.FixedTimeEquals(actual, expected);
+        if (password == null || password.Length > 256 || string.IsNullOrEmpty(stored)) return false;
+        try
+        {
+            var parts = stored.Split('$');
+            if (parts.Length != 4 || parts[0] != "pbkdf2" || !int.TryParse(parts[1], out var it) || it is < 10_000 or > 1_000_000) return false;
+            var salt = Convert.FromBase64String(parts[2]);
+            var expected = Convert.FromBase64String(parts[3]);
+            if (salt.Length < 16 || expected.Length != 32) return false;
+            var actual = Rfc2898DeriveBytes.Pbkdf2(password, salt, it, HashAlgorithmName.SHA256, expected.Length);
+            return CryptographicOperations.FixedTimeEquals(actual, expected);
+        }
+        catch (FormatException) { return false; }
     }
 }
 
@@ -129,20 +132,13 @@ public static class Seed
     {
         if (db.Scalar("SELECT COUNT(*) FROM users WHERE role='super'") is long n && n == 0)
         {
-            var pass = string.IsNullOrWhiteSpace(opts.SuperAdminPassword) ? Keys.Password() : opts.SuperAdminPassword;
+            // Create a dormant bootstrap row; its unguessable password is never
+            // written to disk because authentication is Discord-only.
+            var pass = Keys.Password(40);
             db.Exec("INSERT INTO users(username,pass_hash,role,server_name,created_at) VALUES($u,$h,'super','NOX',$t)",
                 new { u = opts.SuperAdminUser, h = Passwords.Hash(pass), t = Db.Now() });
-            var file = System.IO.Path.Combine(dataDir, "ilk-giris.txt");
-            File.WriteAllText(file,
-                $"NOX Scanner süper admin hesabı\r\nKullanıcı adı: {opts.SuperAdminUser}\r\nŞifre: {pass}\r\n\r\nİlk girişten sonra şifreni panelden değiştir ve bu dosyayı sil.\r\n");
-            log.LogWarning("Süper admin oluşturuldu. Giriş bilgileri: {File}", file);
+            log.LogInformation("Süper admin başlangıç kaydı hazır; Discord OAuth ile yapılandırılmış yetkili ID ilk girişte bağlanacak.");
         }
-
-        // Allows password recovery through the hosting dashboard without
-        // exposing a reset endpoint or requiring paid container shell access.
-        if (!string.IsNullOrWhiteSpace(opts.SuperAdminPassword) && opts.SuperAdminPassword.Length >= 8)
-            db.Exec("UPDATE users SET pass_hash=$h WHERE username=$u AND role='super'",
-                new { h = Passwords.Hash(opts.SuperAdminPassword), u = opts.SuperAdminUser });
 
         if (db.Scalar("SELECT COUNT(*) FROM plans") is long pl && pl == 0)
         {

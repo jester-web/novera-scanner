@@ -3,7 +3,7 @@
 A FiveM-focused screenshare / cheat-check tool. An admin creates a PIN; the player enters the PIN on the website, downloads the EXE and runs it. The EXE fills in the PIN with an animation, scans, and sends the results **only to the admin panel**. The player only sees "Scan complete".
 
 ```
-server/NoxServer             ASP.NET Core 8 + SQLite: two websites + API on one server
+server/NoxServer             ASP.NET Core 10 + SQLite: two websites + API on one server
   wwwroot/site               Main site (TR/EN): sales, how it works, privacy, player PIN page
   wwwroot/panel              Admin panel: scans, reports, customization, team, sessions, management
   wwwroot/shared             Shared logo
@@ -19,7 +19,8 @@ build.ps1                    Builds the EXE, copies it into client-bin, and buil
 
 - Main site: http://localhost:5080 (player PIN page: `/pin.html`)
 - Admin panel: http://localhost:5081
-- On first startup, a super admin account is created. Its credentials are in `server/NoxServer/data/ilk-giris.txt`. Change the password after logging in and delete that file.
+- Panel sign-in uses Discord OAuth only. Configure `Nox__DiscordClientId`, `Nox__DiscordClientSecret`, `Nox__DiscordRedirectUri`, and `Nox__DiscordSuperAdminIds` in the host. The initial super-admin Discord ID is `485731561598353418` by default; add other trusted IDs as a comma-separated list.
+- Unknown Discord IDs are denied. A super admin can grant a server account access by Discord ID in Management, and an owner can invite staff by Discord ID on the Team page.
 
 `.\build.ps1 -DevExe` builds an EXE that runs **without** admin rights, for local testing only. Use the default build (Release, which asks for admin) for real players.
 
@@ -29,7 +30,7 @@ Locally the two sites are split by port: 5080 is the site, 5081 is the panel. In
 
 - One **session** = one scan of one player. Creating a PIN uses 1 session.
 - If the PIN expires before anyone downloads it (60 min), or it is deleted before it's downloaded, the session is refunded automatically.
-- Selling happens on Discord. The super admin creates a **session code** in Management → Session codes (1/3/5/7 quick buttons) and gives it to the customer. The customer enters the code at registration or on the Sessions page.
+- Selling happens on Discord. The super admin creates a **session code** in Management → Session codes (1/3/5/7 quick buttons) and gives it to the customer. The account must first be granted access by Discord ID; the owner can then enter the code on the Sessions page.
 - Packages and prices are edited in Management → Packages and shown on the main site. Leave the price empty and the site says "Price on Discord".
 - The Discord invite link is set in Management → Settings. All "Buy" buttons point to it.
 
@@ -82,7 +83,7 @@ Browser history, passwords, tokens and file contents are **not** collected. Only
 - No finding is proof of cheating on its own; make the call after looking at the whole report.
 
 ## Going live
-- Run the server behind HTTPS (e.g. nginx/IIS reverse proxy). Change `Urls` in `appsettings.json`, and set `Nox:PublicUrl` to the public address the EXE will connect to (e.g. `https://noxscanner.com`).
+- Deploy with the .NET 10 Docker image and run the server behind HTTPS. Set `Nox__PublicUrl` to the public API address the EXE will connect to and set `Nox__PanelUrl` to the panel address used in Discord report links.
 - Back up `data/` (database + session keys).
 - If the EXE is not code-signed, Windows SmartScreen/Defender may warn. Getting a code-signing certificate is recommended.
 "# noxscanner" 
