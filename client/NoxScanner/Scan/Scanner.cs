@@ -68,7 +68,7 @@ namespace NoxScanner.Scan
             var high = findings.Count(f => string.Equals(f["severity"]?.ToString(), "high", StringComparison.OrdinalIgnoreCase));
             var medium = findings.Count(f => string.Equals(f["severity"]?.ToString(), "medium", StringComparison.OrdinalIgnoreCase));
             var low = findings.Count(f => string.Equals(f["severity"]?.ToString(), "low", StringComparison.OrdinalIgnoreCase));
-            var risk = Math.Min(100, high * 45 + medium * 18 + low * 4);
+            var risk = CalculateRiskScore(high, medium, low);
             var automatic = high > 0 ? "detected" : medium > 0 ? "suspicious" : "clean";
             return new Dictionary<string, object>
             {
@@ -83,6 +83,26 @@ namespace NoxScanner.Scan
                 ["riskScore"] = risk,
                 ["artifacts"] = ctx.Artifacts,
             };
+        }
+
+        private static int CalculateRiskScore(int high, int medium, int low)
+        {
+            var highScore = high <= 0 ? 0
+                : high == 1 ? 45
+                : high == 2 ? 70
+                : high == 3 ? 85
+                : 85 + (high - 3) * 7;
+
+            var medScore = medium <= 0 ? 0
+                : medium == 1 ? 14
+                : medium == 2 ? 24
+                : Math.Min(45, 24 + (medium - 2) * 5);
+
+            var lowScore = Math.Min(12, Math.Max(0, low) * 2);
+
+            var total = highScore + medScore + lowScore;
+            if (high == 0) total = Math.Min(55, total);
+            return Math.Min(100, total);
         }
     }
 }

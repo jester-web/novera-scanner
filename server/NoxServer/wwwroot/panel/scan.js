@@ -58,7 +58,16 @@
       clean: 'Bilinen imzalarla eşleşme bulunmadı.'
     };
     const count = s => findings.filter(f => f.severity === s).length;
-    const risk = Number.isFinite(Number(report.riskScore)) ? Number(report.riskScore) : (scan.verdict === 'detected' ? 90 : scan.verdict === 'suspicious' ? 55 : 8);
+    const calcRisk = (high, medium, low) => {
+      const h = Number(high) || 0, m = Number(medium) || 0, l = Number(low) || 0;
+      const highScore = h <= 0 ? 0 : h === 1 ? 45 : h === 2 ? 70 : h === 3 ? 85 : 85 + (h - 3) * 7;
+      const medScore = m <= 0 ? 0 : m === 1 ? 14 : m === 2 ? 24 : Math.min(45, 24 + (m - 2) * 5);
+      const lowScore = Math.min(12, Math.max(0, l) * 2);
+      let total = highScore + medScore + lowScore;
+      if (h === 0) total = Math.min(55, total);
+      return Math.min(100, total);
+    };
+    const risk = calcRisk(scan.high, scan.medium, scan.low);
     const automatic = report.automaticDecision || scan.verdict;
 
     page.innerHTML = `
