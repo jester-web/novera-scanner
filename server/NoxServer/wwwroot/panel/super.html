@@ -19,12 +19,13 @@
       <!-- servers -->
       <div data-p="servers" style="display:grid;gap:18px">
         <section class="card">
-          <div class="card-head"><h2>Discord hesabıyla sunucu ekle</h2><p>Yalnızca eklenen Discord ID sahibi giriş yapabilir.</p></div>
+          <div class="card-head"><h2>Discord hesabıyla sunucu ekle</h2><p>Sunucu davet bağlantısından sunucu adı ve profil resmi otomatik çekilir.</p></div>
           <form class="card-pad row" id="userForm">
-            <label class="field grow">Sunucu adı<input class="input" name="serverName" required maxlength="64"></label>
+            <label class="field grow">Sunucu adresi (Discord davet)<input class="input mono" name="inviteUrl" required placeholder="https://discord.gg/..."></label>
             <label class="field grow">Discord ID<input class="input mono" name="discordId" inputmode="numeric" pattern="[0-9]{15,22}" maxlength="22" required placeholder="485731561598353418"></label>
             <button class="btn primary" type="submit">Erişim ver</button>
           </form>
+          <div class="card-pad" id="invitePreview" hidden style="padding-top:0"></div>
         </section>
         <section class="card">
           <div class="card-head"><h2>Sunucular</h2><div class="spacer"></div><input class="input" id="userSearch" placeholder="Ara" style="max-width:220px;height:34px"></div>

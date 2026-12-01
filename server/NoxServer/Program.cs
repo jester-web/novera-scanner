@@ -1479,28 +1479,50 @@ app.MapPost("/api/client/report", async (HttpContext ctx) =>
 // ---------- super admin ----------
 var super = app.MapGroup("/api/super").RequireAuthorization("super");
 
+super.MapGet("/discord-invite", async (string? url) =>
+{
+    var (name, iconUrl, inviteUrl, err) = await ResolveDiscordInviteAsync(url);
+    return err != null ? Err(400, err) : Results.Json(new { name, icon_url = iconUrl, invite_url = inviteUrl });
+});
+
 super.MapGet("/users", () => Results.Json(db.Rows("""
-    SELECT u.id,u.username,u.discord_id,u.role,u.server_name,u.credits,u.expires_at,u.subscription_plan,u.disabled,u.created_at,
+    SELECT u.id,u.username,u.discord_id,u.role,u.server_name,u.server_icon,u.server_invite,u.credits,u.expires_at,u.subscription_plan,u.disabled,u.created_at,
            1 + (SELECT COUNT(*) FROM users m WHERE m.parent_id=u.id) AS member_count,
            (SELECT COUNT(*) FROM pins p WHERE p.owner_id=u.id) AS pin_count,
            (SELECT COUNT(*) FROM pins p JOIN scans s ON s.pin_id=p.id WHERE p.owner_id=u.id) AS scan_count
     FROM users u WHERE u.parent_id IS NULL ORDER BY u.id
     """)));
 
-super.MapPost("/users", (CreateUserReq req, ClaimsPrincipal me) =>
+super.MapPost("/users", async (CreateUserReq req, ClaimsPrincipal me) =>
 {
     var discordId = req.DiscordId?.Trim() ?? "";
     if (!Regex.IsMatch(discordId, "^[0-9]{15,22}$")) return Err(400, "Geçerli bir Discord ID gir (15-22 rakam).");
     if (db.Row("SELECT id FROM users WHERE discord_id=$d", new { d = discordId }) != null) return Err(400, "Bu Discord ID zaten kayıtlı.");
     var username = "discord_" + discordId;
     if (UsernameTaken(username)) return Err(400, "Bu Discord hesabına bağlı bir kullanıcı adı zaten var.");
-    var server = (req.ServerName ?? "").Trim();
-    if (server.Length is < 2 or > 64) return Err(400, "Sunucu adı 2-64 karakter olmalı.");
-    var id = db.Insert("INSERT INTO users(username,pass_hash,role,team_role,server_name,brand_name,credits,discord_id,created_at) VALUES($u,$h,'admin','owner',$s,$s,0,$d,$t)",
-        new { u = username, h = Passwords.Hash(Keys.Password()), s = server, d = discordId, t = Db.Now() });
+
+    string? server = null;
+    string? serverIcon = null;
+    string? serverInvite = null;
+    if (!string.IsNullOrWhiteSpace(req.InviteUrl))
+    {
+        var (resolvedName, iconUrl, inviteUrl, err) = await ResolveDiscordInviteAsync(req.InviteUrl);
+        if (err != null) return Err(400, err);
+        server = resolvedName;
+        serverIcon = iconUrl;
+        serverInvite = inviteUrl;
+    }
+    else
+    {
+        server = (req.ServerName ?? "").Trim();
+        if (server.Length is < 2 or > 64) return Err(400, "Geçerli bir Discord sunucu daveti veya sunucu adı gir.");
+    }
+
+    var id = db.Insert("INSERT INTO users(username,pass_hash,role,team_role,server_name,server_icon,server_invite,brand_name,credits,discord_id,created_at) VALUES($u,$h,'admin','owner',$s,$si,$inv,$s,0,$d,$t)",
+        new { u = username, h = Passwords.Hash(Keys.Password()), s = server, si = serverIcon, inv = serverInvite, d = discordId, t = Db.Now() });
     if (req.Credits > 0) Credit(id, Math.Min(req.Credits, 10000), "Yönetici tarafından eklendi", me.Id(), null);
     Audit(Ctx(me), "super.user.created", id.ToString(), discordId);
-    return Results.Json(new { id });
+    return Results.Json(new { id, server_name = server, server_icon = serverIcon, server_invite = serverInvite });
 });
 
 super.MapPost("/users/{id:long}", (long id, UpdateUserReq req, ClaimsPrincipal me) =>
@@ -1697,6 +1719,34 @@ static string? Clean(string? s, int max)
     return t.Length == 0 ? null : t.Length > max ? t[..max] : t;
 }
 
+async Task<(string? name, string? iconUrl, string? inviteUrl, string? error)> ResolveDiscordInviteAsync(string? raw)
+{
+    var text = (raw ?? "").Trim();
+    if (string.IsNullOrEmpty(text)) return (null, null, null, "Discord sunucu davet bağlantısı gir.");
+    var m = Regex.Match(text, @"(?:https?://)?(?:www\.)?(?:discord\.gg|discord(?:app)?\.com/invite)/([A-Za-z0-9-]+)", RegexOptions.IgnoreCase);
+    var code = m.Success ? m.Groups[1].Value : (Regex.IsMatch(text, @"^[A-Za-z0-9-]{2,32}$") ? text : "");
+    if (string.IsNullOrEmpty(code)) return (null, null, null, "Geçerli bir Discord davet adresi gir (örn. https://discord.gg/...).");
+    try
+    {
+        using var res = await http.GetAsync($"https://discord.com/api/v10/invites/{Uri.EscapeDataString(code)}?with_counts=true");
+        if (!res.IsSuccessStatusCode) return (null, null, null, "Discord sunucu daveti geçersiz veya süresi dolmuş.");
+        var node = JsonNode.Parse(await res.Content.ReadAsStringAsync());
+        var guild = node?["guild"];
+        var guildName = Clean(guild?["name"]?.ToString(), 64);
+        var guildId = guild?["id"]?.ToString();
+        var iconHash = guild?["icon"]?.ToString();
+        if (string.IsNullOrWhiteSpace(guildName)) return (null, null, null, "Bu davetten sunucu adı alınamadı.");
+        var iconUrl = !string.IsNullOrWhiteSpace(guildId) && !string.IsNullOrWhiteSpace(iconHash)
+            ? $"https://cdn.discordapp.com/icons/{guildId}/{iconHash}.png?size=64"
+            : null;
+        return (guildName, iconUrl, $"https://discord.gg/{code}", null);
+    }
+    catch
+    {
+        return (null, null, null, "Discord sunucu bilgisi alınamadı, biraz sonra tekrar dene.");
+    }
+}
+
 _ = Task.Run(async () =>
 {
     using var monitorTimer = new PeriodicTimer(TimeSpan.FromSeconds(15));
@@ -1721,7 +1771,7 @@ record MemberUpdateReq(string? Role, bool? Disabled);
 record BrandingReq(string? BrandName, string? BrandColor, string? ScanLang, string? WebhookUrl, string? Logo, bool RemoveLogo, string? BrandTag, string? Warning, string? PinTitle, string? PinDesc, string? PinButton, string? LoadTitle, string? ScanTitle, string? DoneTitle, string? DoneDesc, string? Background, bool RemoveBackground, double BgOpacity, int BgBlur);
 record CodeReq(string? Code);
 record ProgressReq(int Percent, string? Stage);
-record CreateUserReq(string? DiscordId, string? ServerName, int Credits);
+record CreateUserReq(string? DiscordId, string? ServerName, string? InviteUrl = null, int Credits = 0);
 record UpdateUserReq(bool? Disabled, int? AddCredits, string? DiscordId);
 record SubscriptionReq(int Days = 0, bool Unlimited = false, bool Revoke = false, string? Plan = null);
 record CodeCreateReq(int Sessions, int Count, string? Note);

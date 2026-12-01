@@ -38,12 +38,25 @@
       : `${badge('expired', 'Süresi doldu')}<span class="dim mono" style="display:block;font-size:11.5px;margin-top:2px">${esc(fmt(u.expires_at))}</span>`;
   }
 
+  function serverCell(u) {
+    const name = u.server_name || '—';
+    const av = u.server_icon
+      ? `<span class="mini-avatar"><img src="${esc(u.server_icon)}" alt=""></span>`
+      : u.role === 'super'
+        ? `<span class="mini-avatar"><img src="/shared/logo.svg" alt=""></span>`
+        : `<span class="mini-avatar">${esc(name.slice(0, 2).toUpperCase())}</span>`;
+    const sub = u.server_invite
+      ? `<small class="dim mono" style="display:block;font-size:11.5px">${esc(u.server_invite.replace(/^https?:\/\//, ''))}</small>`
+      : '';
+    return `<div class="user-mini">${av}<div><b>${esc(name)}</b>${sub}</div></div>`;
+  }
+
   function drawUsers() {
     const q = userSearch.value.trim().toLowerCase();
-    const list = q ? users.filter(u => `${u.server_name} ${u.username} ${u.discord_id || ''}`.toLowerCase().includes(q)) : users;
+    const list = q ? users.filter(u => `${u.server_name} ${u.username} ${u.discord_id || ''} ${u.server_invite || ''}`.toLowerCase().includes(q)) : users;
     userRows.innerHTML = list.map(u => `
       <tr>
-        <td><b>${esc(u.server_name || '—')}</b></td>
+        <td>${serverCell(u)}</td>
         <td>${u.discord_id ? `<code class="mono">${esc(u.discord_id)}</code>` : '<span class="dim">Discord ID bağlı değil</span>'}${u.role === 'super' ? ' ' + badge('info', 'süper') : ''}</td>
         <td>${formatSub(u)}</td>
         <td>${esc(u.member_count)} üye</td>
@@ -141,12 +154,35 @@
   });
 
   const userForm = document.getElementById('userForm');
+  const invitePreview = document.getElementById('invitePreview');
+  let previewTimer;
+  userForm.inviteUrl.addEventListener('input', () => {
+    clearTimeout(previewTimer);
+    const val = userForm.inviteUrl.value.trim();
+    if (!val || val.length < 4) { invitePreview.hidden = true; invitePreview.innerHTML = ''; return; }
+    previewTimer = setTimeout(async () => {
+      try {
+        const info = await api(`/api/super/discord-invite?url=${encodeURIComponent(val)}`);
+        const av = info.icon_url
+          ? `<span class="mini-avatar"><img src="${esc(info.icon_url)}" alt=""></span>`
+          : `<span class="mini-avatar">${esc((info.name || '?').slice(0, 2).toUpperCase())}</span>`;
+        invitePreview.innerHTML = `<div class="user-mini">${av}<div><b>${esc(info.name)}</b><small class="dim mono" style="display:block">${esc(info.invite_url)}</small></div></div>`;
+        invitePreview.hidden = false;
+      } catch (err) {
+        invitePreview.innerHTML = `<span class="msg err">${esc(err.message)}</span>`;
+        invitePreview.hidden = false;
+      }
+    }, 350);
+  });
+
   userForm.addEventListener('submit', async e => {
     e.preventDefault();
     try {
       const f = Object.fromEntries(new FormData(userForm));
-      await api('/api/super/users', { body: { discordId: f.discordId, serverName: f.serverName, credits: 0 } });
+      await api('/api/super/users', { body: { discordId: f.discordId, inviteUrl: f.inviteUrl, credits: 0 } });
       userForm.reset();
+      invitePreview.hidden = true;
+      invitePreview.innerHTML = '';
       toast('Sunucu hesabı oluşturuldu.');
       loadUsers();
     } catch (err) { toast(err.message, true); }
