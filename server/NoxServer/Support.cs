@@ -17,6 +17,7 @@ public sealed class NoxOptions
     public string DiscordClientId { get; set; } = "";
     public string DiscordClientSecret { get; set; } = "";
     public string DiscordRedirectUri { get; set; } = "";
+    public string DiscordBotToken { get; set; } = "";
     public string DiscordSuperAdminIds { get; set; } = "485731561598353418";
     /// <summary>Requests on this local port are served the admin panel (dev). In production use PanelHosts.</summary>
     public int PanelPort { get; set; } = 5081;

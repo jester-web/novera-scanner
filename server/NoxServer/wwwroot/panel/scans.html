@@ -6,8 +6,8 @@
   <title>Taramalar · NOX Panel</title>
   <link rel="icon" href="/shared/logo.svg">
   <link rel="stylesheet" href="/panel.css?v=20261201-theme-1">
-  <script src="/panel/panel.js"></script>
-  <script src="/panel/dashboard.js"></script>
+  <script src="/panel/panel.js?v=20261201-discord-1"></script>
+  <script src="/panel/dashboard.js?v=20261201-discord-1"></script>
 </head>
 <body>
   <main>
@@ -21,10 +21,11 @@
             <p class="muted" style="margin:4px 0 0">Oluşturulan PIN 24 saat boyunca geçerlidir.</p>
           </div>
           <form id="create">
-            <input class="input" name="label" maxlength="80" placeholder="Oyuncu adı veya Discord etiketi" aria-label="Oyuncu notu">
+            <input class="input mono" name="discordId" inputmode="numeric" pattern="[0-9]{15,22}" maxlength="22" required placeholder="Oyuncu Discord ID (485731561598353418)" aria-label="Oyuncu Discord ID">
             <button class="btn primary" type="submit">PIN oluştur</button>
           </form>
         </div>
+        <div class="card-pad" id="playerPreview" hidden style="padding-top:0"></div>
         <div class="newpin" id="newPin" hidden>
           <div class="big" id="newPinValue"></div>
           <div class="muted">Oyuncu bu PIN'i <b style="color:var(--fg)">noxscanner.com/pin</b> sayfasına girecek.<br><span id="newPinExp" class="dim"></span></div>

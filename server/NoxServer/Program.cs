@@ -334,10 +334,25 @@ void NotifyAllTeams(string kind = "refresh")
         foreach (var ch in subs.Values) ch.Writer.TryWrite(kind);
 }
 
-static string? DiscordAvatarUrl(object? discordId, object? avatarHash) =>
-    discordId is string did && avatarHash is string ah && !string.IsNullOrWhiteSpace(did) && !string.IsNullOrWhiteSpace(ah)
-        ? $"https://cdn.discordapp.com/avatars/{did}/{ah}.png?size=64"
-        : null;
+static string? DiscordAvatarUrl(object? discordId, object? avatarHash)
+{
+    if (avatarHash is string ah && !string.IsNullOrWhiteSpace(ah))
+    {
+        if (ah.StartsWith("https://", StringComparison.OrdinalIgnoreCase) || ah.StartsWith("http://", StringComparison.OrdinalIgnoreCase))
+            return ah;
+        if (discordId is string did && !string.IsNullOrWhiteSpace(did))
+        {
+            var ext = ah.StartsWith("a_", StringComparison.Ordinal) ? "gif" : "png";
+            return $"https://cdn.discordapp.com/avatars/{did}/{ah}.{ext}?size=64";
+        }
+    }
+    return null;
+}
+
+static string DiscordDefaultAvatarUrl(string discordId) =>
+    ulong.TryParse(discordId, out var uid)
+        ? $"https://cdn.discordapp.com/embed/avatars/{(uid >> 22) % 6}.png"
+        : "https://cdn.discordapp.com/embed/avatars/0.png";
 
 UserCtx Ctx(ClaimsPrincipal p) => CtxById(p.Id());
 
@@ -396,7 +411,7 @@ bool IsAbortedScan(Dictionary<string, object?> p)
 void CheckAbortedScans()
 {
     var active = db.Rows("""
-        SELECT p.id,p.pin,p.owner_id,p.label,p.status,p.expires_at,p.started_at,p.last_heartbeat,p.progress,p.stage,u.webhook_url
+        SELECT p.id,p.pin,p.owner_id,p.label,p.player_discord_id,p.player_name,p.status,p.expires_at,p.started_at,p.last_heartbeat,p.progress,p.stage,u.webhook_url
         FROM pins p JOIN users u ON u.id=p.owner_id
         WHERE p.status='scanning' AND p.aborted_notified=0 AND p.expires_at>$now
         """, new { now = Db.Now() });
@@ -413,8 +428,9 @@ void CheckAbortedScans()
                 new { name = "PIN", value = (string)p["pin"]!, inline = true },
                 new { name = "Son ilerleme", value = $"%{pct} ({stage})", inline = true },
             };
-            if (!string.IsNullOrEmpty(p["label"] as string))
-                fields.Add(new { name = "Oyuncu / Not", value = (string)p["label"]!, inline = false });
+            var playerText = FormatPinPlayer(p["player_name"] as string ?? p["label"] as string, p["player_discord_id"] as string);
+            if (!string.IsNullOrEmpty(playerText))
+                fields.Add(new { name = "Oyuncu", value = playerText, inline = false });
             _ = Webhook(hook, Embed("Tarama yarıda kesildi: Oyuncu süreci kapattı", "Oyuncu tarama tamamlanmadan uygulamayı sonlandırmış olabilir.", 0xFF5D5D, fields, $"{panelUrl}/scan.html?id={p["id"]}"));
         }
     }
@@ -722,7 +738,22 @@ app.MapGet("/api/leaderboard", (string? scope, string? range, ClaimsPrincipal us
     });
 }).RequireAuthorization();
 
-app.MapGet("/api/lookup", (string? q, ClaimsPrincipal user) =>
+app.MapGet("/api/discord-user", async (string? id) =>
+{
+    var (info, err) = await ResolveDiscordUserAsync(id);
+    return err != null || info == null
+        ? Err(400, err ?? "Discord kullanıcısı bulunamadı.")
+        : Results.Json(new
+        {
+            id = info.Id,
+            username = info.Username,
+            global_name = info.GlobalName,
+            display_name = info.DisplayName,
+            avatar_url = info.AvatarUrl
+        });
+}).RequireAuthorization();
+
+app.MapGet("/api/lookup", async (string? q, ClaimsPrincipal user) =>
 {
     var c = Ctx(user);
     var raw = (q ?? "").Trim();
@@ -752,11 +783,20 @@ app.MapGet("/api/lookup", (string? q, ClaimsPrincipal user) =>
     var since365 = Db.Iso(nowUtc.AddDays(-365));
 
     string? knownName = null;
+    string? knownAvatar = null;
     if (kind == "discord")
+    {
         knownName = db.Scalar("SELECT NULLIF(discord_username,'') FROM users WHERE discord_id=$d LIMIT 1", new { d = target }) as string;
+        var (resolvedUser, _) = await ResolveDiscordUserAsync(target);
+        if (resolvedUser != null)
+        {
+            knownName = resolvedUser.DisplayName;
+            knownAvatar = resolvedUser.AvatarUrl;
+        }
+    }
 
     var allRecent = db.Rows("""
-        SELECT p.id,p.pin,p.owner_id,p.label,s.verdict,s.high,s.medium,s.low,s.machine,s.win_user,s.hwid,s.decision,s.received_at,s.report
+        SELECT p.id,p.pin,p.owner_id,p.label,p.player_discord_id,p.player_name,p.player_avatar,s.verdict,s.high,s.medium,s.low,s.machine,s.win_user,s.hwid,s.decision,s.received_at,s.report
         FROM pins p JOIN scans s ON s.pin_id=p.id
         WHERE s.received_at >= $since365
         ORDER BY s.received_at DESC
@@ -765,8 +805,12 @@ app.MapGet("/api/lookup", (string? q, ClaimsPrincipal user) =>
     bool MatchesTarget(Dictionary<string, object?> row)
     {
         var label = (row["label"] as string) ?? "";
+        var pDid = (row["player_discord_id"] as string) ?? "";
+        var pName = (row["player_name"] as string) ?? "";
         var machine = (row["machine"] as string) ?? "";
         var winUser = (row["win_user"] as string) ?? "";
+        if (pDid.Equals(target, StringComparison.OrdinalIgnoreCase)) return true;
+        if (pName.Contains(target, StringComparison.OrdinalIgnoreCase)) return true;
         if (label.Contains(target, StringComparison.OrdinalIgnoreCase)) return true;
         if (kind == "query" && (machine.Equals(target, StringComparison.OrdinalIgnoreCase) || winUser.Equals(target, StringComparison.OrdinalIgnoreCase))) return true;
         if (target.Length >= 15 && row["report"] is string rep && rep.Contains(target, StringComparison.OrdinalIgnoreCase)) return true;
@@ -797,6 +841,9 @@ app.MapGet("/api/lookup", (string? q, ClaimsPrincipal user) =>
             id = r["id"],
             pin = r["pin"],
             label = r["label"],
+            player_discord_id = r["player_discord_id"],
+            player_name = r["player_name"],
+            player_avatar_url = DiscordAvatarUrl(r["player_discord_id"], r["player_avatar"]),
             verdict,
             decision,
             high = r["high"],
@@ -834,6 +881,9 @@ app.MapGet("/api/lookup", (string? q, ClaimsPrincipal user) =>
         {
             if (r["hwid"] is not string hw || !matchedHwids.Contains(hw)) continue;
             var label = (r["label"] as string) ?? "";
+            var pDid = (r["player_discord_id"] as string) ?? "";
+            if (Regex.IsMatch(pDid, @"^\d{15,22}$") && !string.Equals(pDid, target, StringComparison.Ordinal))
+                linkedDiscord.Add(pDid);
             var report = (r["report"] as string) ?? "";
             foreach (Match m in Regex.Matches(report, @"7656119\d{10}"))
                 if (!string.Equals(m.Value, target, StringComparison.Ordinal)) linkedSteam.Add(m.Value);
@@ -857,6 +907,7 @@ app.MapGet("/api/lookup", (string? q, ClaimsPrincipal user) =>
         kind,
         target,
         display_name = knownName,
+        avatar_url = knownAvatar,
         threat,
         own_scans = ownScans,
         shared = new { total = sharedTotal, detected = sharedDetected, suspicious = sharedSuspicious, clean = sharedClean, last_seen = sharedLastSeen },
@@ -880,7 +931,7 @@ app.MapGet("/api/pins", (ClaimsPrincipal user) =>
     RefundExpired(c.IsSuper ? null : c.TeamId);
     CheckAbortedScans();
     var sql = """
-        SELECT p.id,p.pin,p.label,p.status,p.created_at,p.expires_at,p.started_at,p.last_heartbeat,p.progress,p.stage,p.refunded,
+        SELECT p.id,p.pin,p.label,p.player_discord_id,p.player_name,p.player_avatar,p.status,p.created_at,p.expires_at,p.started_at,p.last_heartbeat,p.progress,p.stage,p.refunded,
                u.server_name AS team, COALESCE(NULLIF(cb.discord_username,''),cb.username) AS created_by_name,
                cb.discord_id AS created_by_discord_id, cb.discord_avatar AS created_by_avatar,
                s.verdict,s.high,s.medium,s.low,s.info,s.machine,s.win_user,s.decision,
@@ -893,19 +944,28 @@ app.MapGet("/api/pins", (ClaimsPrincipal user) =>
     {
         r["status"] = IsAbortedScan(r) ? "aborted" : EffectiveStatus(r);
         r["created_by_avatar_url"] = DiscordAvatarUrl(r["created_by_discord_id"], r["created_by_avatar"]);
+        r["player_avatar_url"] = DiscordAvatarUrl(r["player_discord_id"], r["player_avatar"]);
         r.Remove("created_by_discord_id");
         r.Remove("created_by_avatar");
+        r.Remove("player_avatar");
     }
     return Results.Json(rows);
 }).RequireAuthorization();
 
-app.MapPost("/api/pins", (PinReq req, ClaimsPrincipal user) =>
+app.MapPost("/api/pins", async (PinReq req, ClaimsPrincipal user) =>
 {
     var c = Ctx(user);
     if (!c.CanOperate) return Err(403, "Bu işlem için yetkin yok.");
     RefundExpired(c.TeamId);
-    var label = (req.Label ?? "").Trim();
-    if (label.Length > 80) label = label[..80];
+
+    var rawDiscord = !string.IsNullOrWhiteSpace(req.DiscordId) ? req.DiscordId : req.Label;
+    var (playerUser, playerErr) = await ResolveDiscordUserAsync(rawDiscord);
+    if (playerErr != null || playerUser == null)
+        return Err(400, playerErr ?? "Geçerli bir oyuncu Discord ID gir.");
+
+    var label = Clean(playerUser.DisplayName, 80) ?? playerUser.Id;
+    var playerName = Clean(playerUser.DisplayName, 80) ?? playerUser.Username;
+    var playerAvatar = playerUser.AvatarUrl;
 
     string pin;
     int tries = 0;
@@ -918,13 +978,21 @@ app.MapPost("/api/pins", (PinReq req, ClaimsPrincipal user) =>
     if (!c.Unlimited && db.Exec("UPDATE users SET credits=credits-1 WHERE id=$t AND credits>0", new { t = c.TeamId }) != 1)
         return Err(402, "Oturum hakkın kalmadı. Oturumlar sayfasından kod kullan veya paket satın al.");
 
-    var id = db.Insert("INSERT INTO pins(pin,owner_id,created_by,label,status,charged,created_at,expires_at) VALUES($pin,$team,$uid,$label,'waiting',$ch,$t,$e)",
-        new { pin, team = c.TeamId, uid = c.Id, label, ch = c.Unlimited ? 0 : 1, t = Db.Now(), e = Db.Iso(DateTime.UtcNow.AddMinutes(opts.PinTtlMinutes)) });
+    var id = db.Insert("INSERT INTO pins(pin,owner_id,created_by,label,player_discord_id,player_name,player_avatar,status,charged,created_at,expires_at) VALUES($pin,$team,$uid,$label,$pdid,$pname,$pavatar,'waiting',$ch,$t,$e)",
+        new { pin, team = c.TeamId, uid = c.Id, label, pdid = playerUser.Id, pname = playerName, pavatar = playerAvatar, ch = c.Unlimited ? 0 : 1, t = Db.Now(), e = Db.Iso(DateTime.UtcNow.AddMinutes(opts.PinTtlMinutes)) });
     if (!c.Unlimited)
         db.Exec("INSERT INTO credit_log(team_id,delta,reason,user_id,pin,created_at) VALUES($t,-1,'PIN oluşturuldu',$u,$p,$now)",
             new { t = c.TeamId, u = c.Id, p = pin, now = Db.Now() });
-    Audit(c, "pin.created", pin, label);
-    return Results.Json(new { id, pin, expires_at = db.Scalar("SELECT expires_at FROM pins WHERE id=$id", new { id }) });
+    Audit(c, "pin.created", pin, $"{playerName} ({playerUser.Id})");
+    return Results.Json(new
+    {
+        id,
+        pin,
+        expires_at = db.Scalar("SELECT expires_at FROM pins WHERE id=$id", new { id }),
+        player_discord_id = playerUser.Id,
+        player_name = playerName,
+        player_avatar_url = playerAvatar
+    });
 }).RequireAuthorization();
 
 app.MapDelete("/api/pins/{id:long}", (long id, ClaimsPrincipal user) =>
@@ -945,12 +1013,14 @@ app.MapGet("/api/scans/{pinId:long}", (long pinId, ClaimsPrincipal user) =>
     var c = Ctx(user);
     CheckAbortedScans();
     var p = db.Row("""
-        SELECT p.id,p.pin,p.label,p.status,p.created_at,p.expires_at,p.downloaded_at,p.started_at,p.last_heartbeat,p.completed_at,p.progress,p.stage,
+        SELECT p.id,p.pin,p.label,p.player_discord_id,p.player_name,p.player_avatar,p.status,p.created_at,p.expires_at,p.downloaded_at,p.started_at,p.last_heartbeat,p.completed_at,p.progress,p.stage,
                p.owner_id,p.download_ip,p.client_ip,u.username AS owner,u.server_name,COALESCE(NULLIF(cb.discord_username,''),cb.username) AS created_by_name
         FROM pins p JOIN users u ON u.id=p.owner_id LEFT JOIN users cb ON cb.id=p.created_by WHERE p.id=$id
         """, new { id = pinId });
     if (p == null || (!c.IsSuper && (long)p["owner_id"]! != c.TeamId)) return Err(404, "Kayıt bulunamadı.");
     p["status"] = IsAbortedScan(p) ? "aborted" : EffectiveStatus(p);
+    p["player_avatar_url"] = DiscordAvatarUrl(p["player_discord_id"], p["player_avatar"]);
+    p.Remove("player_avatar");
     var s = db.Row("SELECT verdict,high,medium,low,info,received_at,hwid,machine,win_user,decision,decision_note,decided_by,decided_at,report FROM scans WHERE pin_id=$id", new { id = pinId });
     var report = s?["report"] as string;
     s?.Remove("report");
@@ -958,7 +1028,7 @@ app.MapGet("/api/scans/{pinId:long}", (long pinId, ClaimsPrincipal user) =>
     List<Dictionary<string, object?>> history = [];
     if (s?["hwid"] is string hwid && !string.IsNullOrWhiteSpace(hwid))
         history = db.Rows("""
-            SELECT p.id,p.pin,p.label,s.received_at,s.verdict,s.decision,u.server_name AS team
+            SELECT p.id,p.pin,p.label,p.player_discord_id,p.player_name,s.received_at,s.verdict,s.decision,u.server_name AS team
             FROM scans s JOIN pins p ON p.id=s.pin_id JOIN users u ON u.id=p.owner_id
             WHERE s.hwid=$h AND s.pin_id<>$id
             """ + (c.IsSuper ? "" : " AND p.owner_id=$team") + " ORDER BY s.id DESC LIMIT 50",
@@ -967,7 +1037,7 @@ app.MapGet("/api/scans/{pinId:long}", (long pinId, ClaimsPrincipal user) =>
     var legacyWinUser = s != null && s.TryGetValue("win_user", out var winUserValue) ? winUserValue as string : null;
     if (history.Count == 0 && !string.IsNullOrWhiteSpace(legacyMachine) && !string.IsNullOrWhiteSpace(legacyWinUser))
         history = db.Rows("""
-            SELECT p.id,p.pin,p.label,s.received_at,s.verdict,s.decision,u.server_name AS team
+            SELECT p.id,p.pin,p.label,p.player_discord_id,p.player_name,s.received_at,s.verdict,s.decision,u.server_name AS team
             FROM scans s JOIN pins p ON p.id=s.pin_id JOIN users u ON u.id=p.owner_id
             WHERE s.machine=$machine AND s.win_user=$winUser AND s.pin_id<>$id
             """ + (c.IsSuper ? "" : " AND p.owner_id=$team") + " ORDER BY s.id DESC LIMIT 50",
@@ -1469,7 +1539,8 @@ app.MapPost("/api/client/report", async (HttpContext ctx) =>
             new { name = "Bulgular", value = $"{high} yüksek · {medium} orta · {low} düşük", inline = true },
             new { name = "Bilgisayar", value = $"{Str("machineName") ?? "?"} / {Str("userName") ?? "?"}", inline = true },
         };
-        if (!string.IsNullOrEmpty(p["label"] as string)) fields.Add(new { name = "Not", value = (string)p["label"]!, inline = false });
+        var playerText = FormatPinPlayer(p["player_name"] as string ?? p["label"] as string, p["player_discord_id"] as string);
+        if (!string.IsNullOrEmpty(playerText)) fields.Add(new { name = "Oyuncu", value = playerText, inline = false });
         if (seen > 0) fields.Add(new { name = "HWID geçmişi", value = $"Bu bilgisayar daha önce {seen} kez tarandı.", inline = false });
         _ = Webhook(hook, Embed($"Tarama tamamlandı: {title}", "Raporu panelde aç.", color, fields, $"{panelUrl}/scan.html?id={p["id"]}"));
     }
@@ -1485,18 +1556,28 @@ super.MapGet("/discord-invite", async (string? url) =>
     return err != null ? Err(400, err) : Results.Json(new { name, icon_url = iconUrl, invite_url = inviteUrl });
 });
 
-super.MapGet("/users", () => Results.Json(db.Rows("""
-    SELECT u.id,u.username,u.discord_id,u.role,u.server_name,u.server_icon,u.server_invite,u.credits,u.expires_at,u.subscription_plan,u.disabled,u.created_at,
-           1 + (SELECT COUNT(*) FROM users m WHERE m.parent_id=u.id) AS member_count,
-           (SELECT COUNT(*) FROM pins p WHERE p.owner_id=u.id) AS pin_count,
-           (SELECT COUNT(*) FROM pins p JOIN scans s ON s.pin_id=p.id WHERE p.owner_id=u.id) AS scan_count
-    FROM users u WHERE u.parent_id IS NULL ORDER BY u.id
-    """)));
+super.MapGet("/users", () =>
+{
+    var rows = db.Rows("""
+        SELECT u.id,u.username,u.discord_id,u.discord_username,u.discord_avatar,u.role,u.server_name,u.server_icon,u.server_invite,u.credits,u.expires_at,u.subscription_plan,u.disabled,u.created_at,
+               1 + (SELECT COUNT(*) FROM users m WHERE m.parent_id=u.id) AS member_count,
+               (SELECT COUNT(*) FROM pins p WHERE p.owner_id=u.id) AS pin_count,
+               (SELECT COUNT(*) FROM pins p JOIN scans s ON s.pin_id=p.id WHERE p.owner_id=u.id) AS scan_count
+        FROM users u WHERE u.parent_id IS NULL ORDER BY u.id
+        """);
+    foreach (var r in rows)
+    {
+        r["avatar_url"] = DiscordAvatarUrl(r["discord_id"], r["discord_avatar"]);
+        r.Remove("discord_avatar");
+    }
+    return Results.Json(rows);
+});
 
 super.MapPost("/users", async (CreateUserReq req, ClaimsPrincipal me) =>
 {
     var discordId = req.DiscordId?.Trim() ?? "";
-    if (!Regex.IsMatch(discordId, "^[0-9]{15,22}$")) return Err(400, "Geçerli bir Discord ID gir (15-22 rakam).");
+    var (du, duErr) = await ResolveDiscordUserAsync(discordId);
+    if (duErr != null || du == null) return Err(400, duErr ?? "Geçerli bir Discord ID gir (15-22 rakam).");
     if (db.Row("SELECT id FROM users WHERE discord_id=$d", new { d = discordId }) != null) return Err(400, "Bu Discord ID zaten kayıtlı.");
     var username = "discord_" + discordId;
     if (UsernameTaken(username)) return Err(400, "Bu Discord hesabına bağlı bir kullanıcı adı zaten var.");
@@ -1518,14 +1599,15 @@ super.MapPost("/users", async (CreateUserReq req, ClaimsPrincipal me) =>
         if (server.Length is < 2 or > 64) return Err(400, "Geçerli bir Discord sunucu daveti veya sunucu adı gir.");
     }
 
-    var id = db.Insert("INSERT INTO users(username,pass_hash,role,team_role,server_name,server_icon,server_invite,brand_name,credits,discord_id,created_at) VALUES($u,$h,'admin','owner',$s,$si,$inv,$s,0,$d,$t)",
-        new { u = username, h = Passwords.Hash(Keys.Password()), s = server, si = serverIcon, inv = serverInvite, d = discordId, t = Db.Now() });
+    var storedAvatar = du.AvatarHash ?? du.AvatarUrl;
+    var id = db.Insert("INSERT INTO users(username,pass_hash,role,team_role,server_name,server_icon,server_invite,brand_name,credits,discord_id,discord_username,discord_avatar,created_at) VALUES($u,$h,'admin','owner',$s,$si,$inv,$s,0,$d,$dn,$da,$t)",
+        new { u = username, h = Passwords.Hash(Keys.Password()), s = server, si = serverIcon, inv = serverInvite, d = discordId, dn = du.DisplayName, da = storedAvatar, t = Db.Now() });
     if (req.Credits > 0) Credit(id, Math.Min(req.Credits, 10000), "Yönetici tarafından eklendi", me.Id(), null);
     Audit(Ctx(me), "super.user.created", id.ToString(), discordId);
-    return Results.Json(new { id, server_name = server, server_icon = serverIcon, server_invite = serverInvite });
+    return Results.Json(new { id, server_name = server, server_icon = serverIcon, server_invite = serverInvite, discord_id = discordId, discord_username = du.DisplayName, avatar_url = du.AvatarUrl });
 });
 
-super.MapPost("/users/{id:long}", (long id, UpdateUserReq req, ClaimsPrincipal me) =>
+super.MapPost("/users/{id:long}", async (long id, UpdateUserReq req, ClaimsPrincipal me) =>
 {
     var u = db.Row("SELECT * FROM users WHERE id=$id AND parent_id IS NULL", new { id });
     if (u == null) return Err(404, "Bulunamadı.");
@@ -1537,9 +1619,10 @@ super.MapPost("/users/{id:long}", (long id, UpdateUserReq req, ClaimsPrincipal m
     if (req.DiscordId is string rawDiscordId)
     {
         var discordId = rawDiscordId.Trim();
-        if (!Regex.IsMatch(discordId, "^[0-9]{15,22}$")) return Err(400, "Geçerli bir Discord ID gir (15-22 rakam).");
+        var (du, duErr) = await ResolveDiscordUserAsync(discordId);
+        if (duErr != null || du == null) return Err(400, duErr ?? "Geçerli bir Discord ID gir (15-22 rakam).");
         if (db.Row("SELECT id FROM users WHERE discord_id=$d AND id<>$id", new { d = discordId, id }) != null) return Err(400, "Bu Discord ID başka bir hesaba bağlı.");
-        db.Exec("UPDATE users SET discord_id=$d WHERE id=$id", new { d = discordId, id });
+        db.Exec("UPDATE users SET discord_id=$d, discord_username=$dn, discord_avatar=$da WHERE id=$id", new { d = discordId, dn = du.DisplayName, da = du.AvatarHash ?? du.AvatarUrl, id });
     }
     if (req.AddCredits is int add && add != 0)
     {
@@ -1719,6 +1802,96 @@ static string? Clean(string? s, int max)
     return t.Length == 0 ? null : t.Length > max ? t[..max] : t;
 }
 
+static string? FormatPinPlayer(string? name, string? discordId)
+{
+    var hasName = !string.IsNullOrWhiteSpace(name);
+    var hasId = !string.IsNullOrWhiteSpace(discordId);
+    if (hasName && hasId) return $"{name} (`{discordId}`)";
+    if (hasName) return name;
+    if (hasId) return $"`{discordId}`";
+    return null;
+}
+
+var discordUserCache = new ConcurrentDictionary<string, (DateTime ExpiresAt, DiscordUserInfo User)>(StringComparer.Ordinal);
+
+async Task<(DiscordUserInfo? user, string? error)> ResolveDiscordUserAsync(string? raw)
+{
+    var discordId = (raw ?? "").Trim();
+    if (!Regex.IsMatch(discordId, "^[0-9]{15,22}$"))
+        return (null, "Geçerli bir Discord ID gir (15-22 rakam).");
+
+    if (discordUserCache.TryGetValue(discordId, out var cached) && cached.ExpiresAt > DateTime.UtcNow)
+        return (cached.User, null);
+
+    DiscordUserInfo? resolved = null;
+
+    if (!string.IsNullOrWhiteSpace(opts.DiscordBotToken))
+    {
+        try
+        {
+            using var req = new HttpRequestMessage(HttpMethod.Get, $"https://discord.com/api/v10/users/{discordId}");
+            req.Headers.Authorization = new System.Net.Http.Headers.AuthenticationHeaderValue("Bot", opts.DiscordBotToken.Trim());
+            using var res = await http.SendAsync(req);
+            if (res.IsSuccessStatusCode)
+            {
+                var node = JsonNode.Parse(await res.Content.ReadAsStringAsync());
+                var username = Clean(node?["username"]?.ToString(), 64);
+                var globalName = Clean(node?["global_name"]?.ToString(), 64);
+                var avatarHash = node?["avatar"]?.ToString();
+                if (!string.IsNullOrWhiteSpace(username))
+                {
+                    var display = globalName ?? username;
+                    var avatarUrl = DiscordAvatarUrl(discordId, avatarHash) ?? DiscordDefaultAvatarUrl(discordId);
+                    resolved = new DiscordUserInfo(discordId, username, globalName, display, avatarHash, avatarUrl);
+                }
+            }
+        }
+        catch { }
+    }
+
+    if (resolved == null)
+    {
+        try
+        {
+            using var req = new HttpRequestMessage(HttpMethod.Get, $"https://japi.rest/discord/v1/user/{discordId}");
+            req.Headers.UserAgent.ParseAdd("NoxScanner/1.0");
+            using var res = await http.SendAsync(req);
+            if (res.IsSuccessStatusCode)
+            {
+                var data = JsonNode.Parse(await res.Content.ReadAsStringAsync())?["data"];
+                var username = Clean(data?["username"]?.ToString(), 64);
+                var globalName = Clean(data?["global_name"]?.ToString(), 64);
+                var avatarHash = data?["avatar"]?.ToString();
+                var defaultAvatar = data?["defaultAvatarURL"]?.ToString();
+                if (!string.IsNullOrWhiteSpace(username))
+                {
+                    var display = globalName ?? username;
+                    var avatarUrl = DiscordAvatarUrl(discordId, avatarHash) ?? defaultAvatar ?? DiscordDefaultAvatarUrl(discordId);
+                    resolved = new DiscordUserInfo(discordId, username, globalName, display, avatarHash, avatarUrl);
+                }
+            }
+        }
+        catch { }
+    }
+
+    if (resolved == null)
+    {
+        var existing = db.Row("SELECT discord_username, discord_avatar FROM users WHERE discord_id=$d AND NULLIF(discord_username,'') IS NOT NULL LIMIT 1", new { d = discordId });
+        if (existing?["discord_username"] is string dn && !string.IsNullOrWhiteSpace(dn))
+        {
+            var ah = existing["discord_avatar"] as string;
+            var avatarUrl = DiscordAvatarUrl(discordId, ah) ?? DiscordDefaultAvatarUrl(discordId);
+            resolved = new DiscordUserInfo(discordId, dn, dn, dn, ah, avatarUrl);
+        }
+    }
+
+    if (resolved == null)
+        return (null, "Bu Discord ID için kullanıcı bilgisi bulunamadı.");
+
+    discordUserCache[discordId] = (DateTime.UtcNow.AddMinutes(10), resolved);
+    return (resolved, null);
+}
+
 async Task<(string? name, string? iconUrl, string? inviteUrl, string? error)> ResolveDiscordInviteAsync(string? raw)
 {
     var text = (raw ?? "").Trim();
@@ -1763,7 +1936,8 @@ _ = Task.Run(async () =>
 
 app.Run();
 
-record PinReq(string? Label);
+record PinReq(string? Label = null, string? DiscordId = null);
+record DiscordUserInfo(string Id, string Username, string? GlobalName, string DisplayName, string? AvatarHash, string AvatarUrl);
 record DownloadReq(string? Pin);
 record DecisionReq(string? Decision, string? Note);
 record MemberReq(string? DiscordId, string? Role);

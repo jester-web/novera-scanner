@@ -34,6 +34,17 @@
     return `<div class="user-mini">${av}<span>${esc(r.created_by_name)}</span></div>`;
   }
 
+  function playerCell(r) {
+    const name = r.player_name || r.label || '—';
+    const did = r.player_discord_id || '';
+    const extra = `${r.hwid_seen ? `<span class="repeat">Bu bilgisayar ${esc(r.hwid_seen)} kez daha tarandı</span>` : ''}${me.role === 'super' && r.team ? `<span class="dim" style="display:block;font-size:12px">${esc(r.team)}</span>` : ''}`;
+    if (!did && !r.player_avatar_url) return `${esc(name)}${extra}`;
+    const av = r.player_avatar_url
+      ? `<span class="mini-avatar sm"><img src="${esc(r.player_avatar_url)}" alt=""></span>`
+      : `<span class="mini-avatar sm">${esc(String(name).slice(0, 2).toUpperCase())}</span>`;
+    return `<div class="user-mini">${av}<div><b>${esc(name)}</b>${did ? `<small class="dim mono" style="display:block;font-size:11.5px">${esc(did)}</small>` : ''}${extra}</div></div>`;
+  }
+
   function render() {
     const done = rows.filter(x => x.verdict);
     const detected = rows.filter(x => x.verdict === 'detected' || x.decision === 'cheat').length;
@@ -66,7 +77,7 @@
     latestRows.innerHTML = recent.map(r => `
       <tr>
         <td class="pin-cell">${esc(r.pin)}</td>
-        <td>${esc(r.label || '—')}${r.hwid_seen ? `<span class="repeat">Bu bilgisayar ${esc(r.hwid_seen)} kez daha tarandı</span>` : ''}${me.role === 'super' ? `<span class="dim" style="display:block;font-size:12px">${esc(r.team || '')}</span>` : ''}</td>
+        <td>${playerCell(r)}</td>
         <td>${statusCell(r)}</td>
         <td>${resultCell(r)}</td>
         <td>${r.machine ? `${esc(r.machine)}<span class="dim" style="display:block;font-size:12px">${esc(r.win_user || '')}</span>` : '<span class="dim">—</span>'}</td>

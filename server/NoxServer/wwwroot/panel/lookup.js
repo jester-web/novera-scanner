@@ -45,7 +45,7 @@
             ${own.map(r => `
               <tr>
                 <td class="pin-cell">${esc(r.pin)}</td>
-                <td>${esc(r.label || '—')}</td>
+                <td>${r.player_avatar_url || r.player_discord_id ? `<div class="user-mini">${r.player_avatar_url ? `<span class="mini-avatar sm"><img src="${esc(r.player_avatar_url)}" alt=""></span>` : ''}<div><b>${esc(r.player_name || r.label || '—')}</b>${r.player_discord_id ? `<small class="dim mono" style="display:block;font-size:11.5px">${esc(r.player_discord_id)}</small>` : ''}</div></div>` : esc(r.label || '—')}</td>
                 <td>${badge(r.verdict, L.verdict[r.verdict] || r.verdict)}</td>
                 <td>${r.machine ? `${esc(r.machine)}<span class="dim" style="display:block;font-size:12px">${esc(r.win_user || '')}</span>` : '<span class="dim">—</span>'}</td>
                 <td class="muted" title="${esc(fmt(r.received_at))}">${esc(ago(r.received_at))}</td>
@@ -69,9 +69,12 @@
           <div class="lookup-res-top">
             <div class="lookup-res-id">
               <small>${esc(kindLabel(d.kind))}</small>
-              <div>
-                <b>${esc(d.target)}</b>
-                ${d.display_name ? `<span>${esc(d.display_name)}</span>` : ''}
+              <div class="user-mini">
+                ${d.avatar_url ? `<span class="mini-avatar"><img src="${esc(d.avatar_url)}" alt=""></span>` : ''}
+                <div>
+                  <b>${esc(d.target)}</b>
+                  ${d.display_name ? `<span>${esc(d.display_name)}</span>` : ''}
+                </div>
               </div>
             </div>
             <div class="lookup-threat">

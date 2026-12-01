@@ -51,13 +51,22 @@
     return `<div class="user-mini">${av}<div><b>${esc(name)}</b>${sub}</div></div>`;
   }
 
+  function ownerCell(u) {
+    if (!u.discord_id) return `<span class="dim">Discord ID bağlı değil</span>${u.role === 'super' ? ' ' + badge('info', 'süper') : ''}`;
+    const name = u.discord_username || u.username || u.discord_id;
+    const av = u.avatar_url
+      ? `<span class="mini-avatar sm"><img src="${esc(u.avatar_url)}" alt=""></span>`
+      : `<span class="mini-avatar sm">${esc(String(name).slice(0, 2).toUpperCase())}</span>`;
+    return `<div class="user-mini">${av}<div><b>${esc(name)}${u.role === 'super' ? ' ' + badge('info', 'süper') : ''}</b><small class="dim mono" style="display:block;font-size:11.5px">${esc(u.discord_id)}</small></div></div>`;
+  }
+
   function drawUsers() {
     const q = userSearch.value.trim().toLowerCase();
-    const list = q ? users.filter(u => `${u.server_name} ${u.username} ${u.discord_id || ''} ${u.server_invite || ''}`.toLowerCase().includes(q)) : users;
+    const list = q ? users.filter(u => `${u.server_name} ${u.username} ${u.discord_username || ''} ${u.discord_id || ''} ${u.server_invite || ''}`.toLowerCase().includes(q)) : users;
     userRows.innerHTML = list.map(u => `
       <tr>
         <td>${serverCell(u)}</td>
-        <td>${u.discord_id ? `<code class="mono">${esc(u.discord_id)}</code>` : '<span class="dim">Discord ID bağlı değil</span>'}${u.role === 'super' ? ' ' + badge('info', 'süper') : ''}</td>
+        <td>${ownerCell(u)}</td>
         <td>${formatSub(u)}</td>
         <td>${esc(u.member_count)} üye</td>
         <td>${esc(u.pin_count)} / ${esc(u.scan_count)}</td>
@@ -70,6 +79,27 @@
   }
   async function loadUsers() { users = await api('/api/super/users'); drawUsers(); }
   userSearch.addEventListener('input', drawUsers);
+
+  const discordModalInput = document.getElementById('discordModalInput');
+  const discordModalPreview = document.getElementById('discordModalPreview');
+  let discordModalTimer;
+  async function updateDiscordModalPreview(val) {
+    const clean = (val || '').trim();
+    if (!/^[0-9]{15,22}$/.test(clean)) { discordModalPreview.hidden = true; discordModalPreview.innerHTML = ''; return; }
+    try {
+      const u = await api(`/api/discord-user?id=${encodeURIComponent(clean)}`);
+      const sub = u.username && u.username !== u.display_name ? `@${u.username} · ` : '';
+      discordModalPreview.innerHTML = `<div class="user-mini"><span class="mini-avatar sm"><img src="${esc(u.avatar_url)}" alt=""></span><div><b>${esc(u.display_name)}</b><small class="dim mono" style="display:block;font-size:11.5px">${esc(sub)}${esc(u.id)}</small></div></div>`;
+      discordModalPreview.hidden = false;
+    } catch (err) {
+      discordModalPreview.innerHTML = `<span class="msg err">${esc(err.message)}</span>`;
+      discordModalPreview.hidden = false;
+    }
+  }
+  discordModalInput.addEventListener('input', () => {
+    clearTimeout(discordModalTimer);
+    discordModalTimer = setTimeout(() => updateDiscordModalPreview(discordModalInput.value), 300);
+  });
 
   userRows.addEventListener('click', e => {
     const t = e.target.closest('button'); if (!t) return;
@@ -90,7 +120,8 @@
       const u = users.find(x => String(x.id) === t.dataset.discord); if (!u) return;
       activeDiscordUser = u;
       document.getElementById('discordModalTitle').textContent = `${u.server_name || 'Sunucu'} · Discord ID`;
-      document.getElementById('discordModalInput').value = u.discord_id || '';
+      discordModalInput.value = u.discord_id || '';
+      updateDiscordModalPreview(u.discord_id || '');
       openModal('discordModal');
     }
     if (t.dataset.toggle) {
@@ -155,24 +186,58 @@
 
   const userForm = document.getElementById('userForm');
   const invitePreview = document.getElementById('invitePreview');
-  let previewTimer;
+  let inviteState = { key: '', html: '' };
+  let ownerState = { key: '', html: '' };
+  let inviteTimer, ownerTimer;
+
+  function renderCreatePreview() {
+    const parts = [inviteState.html, ownerState.html].filter(Boolean);
+    invitePreview.innerHTML = parts.join('');
+    invitePreview.hidden = parts.length === 0;
+  }
+
   userForm.inviteUrl.addEventListener('input', () => {
-    clearTimeout(previewTimer);
+    clearTimeout(inviteTimer);
     const val = userForm.inviteUrl.value.trim();
-    if (!val || val.length < 4) { invitePreview.hidden = true; invitePreview.innerHTML = ''; return; }
-    previewTimer = setTimeout(async () => {
+    if (!val || val.length < 4) { inviteState = { key: '', html: '' }; renderCreatePreview(); return; }
+    inviteTimer = setTimeout(async () => {
       try {
         const info = await api(`/api/super/discord-invite?url=${encodeURIComponent(val)}`);
+        if (userForm.inviteUrl.value.trim() !== val) return;
         const av = info.icon_url
           ? `<span class="mini-avatar"><img src="${esc(info.icon_url)}" alt=""></span>`
           : `<span class="mini-avatar">${esc((info.name || '?').slice(0, 2).toUpperCase())}</span>`;
-        invitePreview.innerHTML = `<div class="user-mini">${av}<div><b>${esc(info.name)}</b><small class="dim mono" style="display:block">${esc(info.invite_url)}</small></div></div>`;
-        invitePreview.hidden = false;
+        inviteState = { key: val, html: `<div class="user-mini">${av}<div><b>${esc(info.name)}</b><small class="dim mono" style="display:block">${esc(info.invite_url)}</small></div></div>` };
+        renderCreatePreview();
       } catch (err) {
-        invitePreview.innerHTML = `<span class="msg err">${esc(err.message)}</span>`;
-        invitePreview.hidden = false;
+        if (userForm.inviteUrl.value.trim() !== val) return;
+        inviteState = { key: val, html: `<span class="msg err">${esc(err.message)}</span>` };
+        renderCreatePreview();
       }
     }, 350);
+  });
+
+  userForm.discordId.addEventListener('input', () => {
+    clearTimeout(ownerTimer);
+    const val = userForm.discordId.value.trim();
+    if (!/^[0-9]{15,22}$/.test(val)) {
+      ownerState = { key: val, html: val ? '<span class="dim" style="font-size:12px">Discord ID 15-22 rakam olmalıdır.</span>' : '' };
+      renderCreatePreview();
+      return;
+    }
+    ownerTimer = setTimeout(async () => {
+      try {
+        const u = await api(`/api/discord-user?id=${encodeURIComponent(val)}`);
+        if (userForm.discordId.value.trim() !== val) return;
+        const sub = u.username && u.username !== u.display_name ? `@${u.username} · ` : '';
+        ownerState = { key: val, html: `<div class="user-mini"><span class="mini-avatar"><img src="${esc(u.avatar_url)}" alt=""></span><div><b>${esc(u.display_name)}</b><small class="dim mono" style="display:block;font-size:11.5px">${esc(sub)}${esc(u.id)}</small></div></div>` };
+        renderCreatePreview();
+      } catch (err) {
+        if (userForm.discordId.value.trim() !== val) return;
+        ownerState = { key: val, html: `<span class="msg err">${esc(err.message)}</span>` };
+        renderCreatePreview();
+      }
+    }, 300);
   });
 
   userForm.addEventListener('submit', async e => {
@@ -181,8 +246,9 @@
       const f = Object.fromEntries(new FormData(userForm));
       await api('/api/super/users', { body: { discordId: f.discordId, inviteUrl: f.inviteUrl, credits: 0 } });
       userForm.reset();
-      invitePreview.hidden = true;
-      invitePreview.innerHTML = '';
+      inviteState = { key: '', html: '' };
+      ownerState = { key: '', html: '' };
+      renderCreatePreview();
       toast('Sunucu hesabı oluşturuldu.');
       loadUsers();
     } catch (err) { toast(err.message, true); }

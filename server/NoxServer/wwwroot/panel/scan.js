@@ -124,7 +124,7 @@
             <div class="card-head"><h2>HWID geçmişi</h2><p>${history.length ? `${history.length} önceki tarama` : 'İlk kez taranıyor'}</p></div>
             ${history.length ? `<div class="hist">${history.map(h => `
               <a href="/panel/scan.html?id=${encodeURIComponent(h.id)}">
-                <span><span class="pin-cell">${esc(h.pin)}</span> ${esc(h.label || '')}</span>
+                <span><span class="pin-cell">${esc(h.pin)}</span> ${esc(h.player_name || h.label || '')}${h.player_discord_id ? ` <small class="dim mono">(${esc(h.player_discord_id)})</small>` : ''}</span>
                 <span>${h.decision ? badge(h.decision, L.decision[h.decision]) : badge(h.verdict, L.verdict[h.verdict])}</span>
                 <small>${esc(fmt(h.received_at))}${h.team ? ' · ' + esc(h.team) : ''}</small>
               </a>`).join('')}</div>` : '<div class="empty" style="padding:22px">Bu bilgisayar daha önce taranmamış.</div>'}
@@ -134,7 +134,8 @@
             <div class="card-head"><h2>Tarama</h2></div>
             <div class="kv" style="grid-template-columns:1fr 1fr">
               <div><span>PIN</span><b class="mono">${esc(pin.pin)}</b></div>
-              <div><span>Oyuncu</span><b>${esc(pin.label || '—')}</b></div>
+              <div><span>Oyuncu</span><b>${pin.player_avatar_url ? `<span class="user-mini"><span class="mini-avatar sm"><img src="${esc(pin.player_avatar_url)}" alt=""></span><span>${esc(pin.player_name || pin.label || '—')}</span></span>` : esc(pin.player_name || pin.label || '—')}</b></div>
+              <div><span>Oyuncu Discord ID</span><b class="mono">${esc(pin.player_discord_id || '—')}</b></div>
               <div><span>Oluşturan</span><b>${esc(pin.created_by_name || '—')}</b></div>
               <div><span>Süre</span><b>${report.durationMs ? esc((report.durationMs / 1000).toFixed(1)) + ' sn' : '—'}</b></div>
               <div><span>Başladı</span><b>${esc(fmt(report.startedAt))}</b></div>

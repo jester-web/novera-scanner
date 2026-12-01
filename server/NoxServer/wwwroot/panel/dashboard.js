@@ -19,6 +19,17 @@
     return `<div class="user-mini">${av}<span>${esc(r.created_by_name)}</span></div>`;
   }
 
+  function playerCell(r) {
+    const name = r.player_name || r.label || '—';
+    const did = r.player_discord_id || '';
+    const extra = `${r.hwid_seen ? `<span class="repeat">Bu bilgisayar ${esc(r.hwid_seen)} kez daha tarandı</span>` : ''}${me.role === 'super' && r.team ? `<span class="dim" style="display:block;font-size:12px">${esc(r.team)}</span>` : ''}`;
+    if (!did && !r.player_avatar_url) return `${esc(name)}${extra}`;
+    const av = r.player_avatar_url
+      ? `<span class="mini-avatar sm"><img src="${esc(r.player_avatar_url)}" alt=""></span>`
+      : `<span class="mini-avatar sm">${esc(String(name).slice(0, 2).toUpperCase())}</span>`;
+    return `<div class="user-mini">${av}<div><b>${esc(name)}</b>${did ? `<small class="dim mono" style="display:block;font-size:11.5px">${esc(did)}</small>` : ''}${extra}</div></div>`;
+  }
+
   function statusCell(r) {
     if (r.status === 'scanning') {
       const p = r.progress || 0;
@@ -49,7 +60,7 @@
     let list = rows;
     if (filter === 'live') list = list.filter(live);
     if (filter === 'done') list = list.filter(done);
-    if (q) list = list.filter(r => [r.pin, r.label, r.machine, r.win_user, r.created_by_name, r.team].some(v => String(v || '').toLowerCase().includes(q)));
+    if (q) list = list.filter(r => [r.pin, r.label, r.player_name, r.player_discord_id, r.machine, r.win_user, r.created_by_name, r.team].some(v => String(v || '').toLowerCase().includes(q)));
 
     if (!list.length) {
       rowsEl.innerHTML = rows.length
@@ -60,7 +71,7 @@
     rowsEl.innerHTML = list.map(r => `
       <tr>
         <td class="pin-cell">${esc(r.pin)}</td>
-        <td>${esc(r.label || '—')}${r.hwid_seen ? `<span class="repeat">Bu bilgisayar ${esc(r.hwid_seen)} kez daha tarandı</span>` : ''}${me.role === 'super' ? `<span class="dim" style="display:block;font-size:12px">${esc(r.team || '')}</span>` : ''}</td>
+        <td>${playerCell(r)}</td>
         <td>${statusCell(r)}</td>
         <td>${resultCell(r)}</td>
         <td>${r.machine ? `${esc(r.machine)}<span class="dim" style="display:block;font-size:12px">${esc(r.win_user || '')}</span>` : '<span class="dim">—</span>'}</td>
@@ -129,16 +140,42 @@ try {
   });
 
   const create = document.getElementById('create');
+  const playerPreview = document.getElementById('playerPreview');
+  let playerTimer;
+  create.discordId.addEventListener('input', () => {
+    clearTimeout(playerTimer);
+    const val = create.discordId.value.trim();
+    if (!/^[0-9]{15,22}$/.test(val)) {
+      playerPreview.hidden = !val;
+      playerPreview.innerHTML = val ? '<span class="dim" style="font-size:12px">Discord ID 15-22 rakam olmalıdır.</span>' : '';
+      return;
+    }
+    playerTimer = setTimeout(async () => {
+      try {
+        const u = await api(`/api/discord-user?id=${encodeURIComponent(val)}`);
+        const av = `<span class="mini-avatar"><img src="${esc(u.avatar_url)}" alt=""></span>`;
+        const sub = u.username && u.username !== u.display_name ? `@${u.username} · ` : '';
+        playerPreview.innerHTML = `<div class="user-mini">${av}<div><b>${esc(u.display_name)}</b><small class="dim mono" style="display:block;font-size:11.5px">${esc(sub)}${esc(u.id)}</small></div></div>`;
+        playerPreview.hidden = false;
+      } catch (err) {
+        playerPreview.innerHTML = `<span class="msg err">${esc(err.message)}</span>`;
+        playerPreview.hidden = false;
+      }
+    }, 300);
+  });
+
   create.addEventListener('submit', async e => {
     e.preventDefault();
     const btn = create.querySelector('button');
     btn.disabled = true;
     try {
-      const r = await api('/api/pins', { body: { label: create.label.value } });
+      const r = await api('/api/pins', { body: { discordId: create.discordId.value.trim() } });
       document.getElementById('newPinValue').textContent = r.pin;
       document.getElementById('newPinExp').textContent = `Son indirme: ${fmt(r.expires_at)}`;
       document.getElementById('newPin').hidden = false;
       create.reset();
+      playerPreview.hidden = true;
+      playerPreview.innerHTML = '';
       await Nox.refreshCredits();
       me.credits = (await api('/api/auth/me')).credits;
       load();

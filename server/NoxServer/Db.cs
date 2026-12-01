@@ -395,6 +395,9 @@ public sealed class Db
         EnsureColumn(c, "users", "bg_opacity", "REAL NOT NULL DEFAULT 0.35");
         EnsureColumn(c, "users", "bg_blur", "INTEGER NOT NULL DEFAULT 0");
         EnsureColumn(c, "pins", "created_by", "INTEGER");
+        EnsureColumn(c, "pins", "player_discord_id", "TEXT");
+        EnsureColumn(c, "pins", "player_name", "TEXT");
+        EnsureColumn(c, "pins", "player_avatar", "TEXT");
         EnsureColumn(c, "pins", "progress", "INTEGER");
         EnsureColumn(c, "pins", "stage", "TEXT");
         EnsureColumn(c, "pins", "charged", "INTEGER NOT NULL DEFAULT 0");
