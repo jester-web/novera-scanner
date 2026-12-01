@@ -61,14 +61,14 @@ button { font: inherit; color: inherit; }
   transition: border-color 200ms ease;
 }
 .nav.scrolled { border-bottom-color: var(--line); }
-.nav .wrap { display: flex; align-items: center; height: 64px; gap: 14px; }
+.nav .wrap { position:relative; display: flex; align-items: center; height: 64px; gap: 14px; }
 .brand { display: flex; align-items: center; gap: 10px; font-weight: 600; letter-spacing: .04em; font-size: 15px; }
 .brand img { width: 26px; height: 26px; }
-.nav-links { display: flex; gap: 18px; font-size: 14px; color: var(--muted); }
+.nav-links { position:absolute; left:50%; transform:translateX(-50%); display: flex; gap: 20px; font-size: 14px; color: var(--muted); white-space:nowrap; }
 .nav-links a { transition: color 150ms ease; }
 .nav-links a:hover { color: var(--fg); }
 .nav .spacer { flex: 1; }
-.socials { display:flex; align-items:center; gap:10px; font-size:12px; color:var(--muted); }
+.socials { display:flex; align-items:center; gap:8px; font-size:12px; color:var(--muted); }
 .socials a { display:grid; place-items:center; width:25px; height:25px; color:var(--muted); }
 .socials a:hover { color:var(--fg); }
 .socials svg { width:17px; height:17px; fill:currentColor; }
@@ -81,6 +81,7 @@ button { font: inherit; color: inherit; }
 .lang-menu > div { position:absolute; right:0; top:calc(100% + 7px); z-index:30; display:grid; min-width:58px; padding:4px; border:1px solid var(--line-2); border-radius:10px; background:#1b1b1e; box-shadow:0 12px 30px rgba(0,0,0,.35); }
 .lang-menu button { border:0; border-radius:6px; background:transparent; padding:7px 10px; color:var(--muted); cursor:pointer; font:inherit; text-align:left; }
 .lang-menu button:hover, .lang-menu button[aria-pressed="true"] { background:rgba(255,255,255,.1); color:var(--fg); }
+.nav .spacer { flex:1; }
 
 /* ---------- hero ---------- */
 .hero { padding: 88px 0 72px; position: relative; overflow: hidden; }
