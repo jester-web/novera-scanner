@@ -108,13 +108,13 @@ main { min-width: 0; }
 }
 .btn:active { transform: scale(.97); }
 .btn:disabled { opacity: .45; cursor: default; transform: none; }
-.btn.primary { background: linear-gradient(135deg, var(--accent), var(--accent-2)); color: #fff; border-color: transparent; font-weight: 600; box-shadow: 0 7px 20px rgba(88, 101, 242, .25); }
+.btn.primary { background: linear-gradient(135deg, #f4f4f5, #c9c9cf); color: #18181a; border-color: transparent; font-weight: 600; box-shadow: 0 7px 20px rgba(255, 255, 255, .12); }
 .btn.danger { color: var(--high); }
 .btn.ghost { background: transparent; border-color: transparent; color: var(--muted); }
 .btn.sm { height: 30px; padding: 0 10px; font-size: 13px; border-radius: 8px; }
 @media (hover: hover) and (pointer: fine) {
   .btn:hover:not(:disabled) { background: #1f1f23; border-color: rgba(255, 255, 255, .2); }
-  .btn.primary:hover:not(:disabled) { background: #fff; color: #18181a; }
+  .btn.primary:hover:not(:disabled) { background: #fff; color: #18181a; box-shadow: 0 9px 24px rgba(255, 255, 255, .18); }
   .btn.ghost:hover:not(:disabled) { background: rgba(255, 255, 255, .05); color: var(--fg); }
 }
 

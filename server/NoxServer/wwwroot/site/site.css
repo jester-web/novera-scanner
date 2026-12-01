@@ -40,11 +40,11 @@ button { font: inherit; color: inherit; }
   transition: transform 160ms var(--ease-out), background-color 160ms ease, border-color 160ms ease;
 }
 .btn:active { transform: scale(.97); }
-.btn.primary { background: linear-gradient(135deg, var(--accent), var(--accent-2)); color: #fff; border-color: transparent; font-weight: 600; box-shadow: 0 7px 20px rgba(124, 140, 255, .25); }
+.btn.primary { background: linear-gradient(135deg, #f4f4f5, #c9c9cf); color: #18181a; border-color: transparent; font-weight: 600; box-shadow: 0 7px 20px rgba(255, 255, 255, .12); }
 .btn.small { height: 36px; padding: 0 14px; font-size: 14px; border-radius: 10px; }
 @media (hover: hover) and (pointer: fine) {
   .btn:hover { background: rgba(255, 255, 255, .05); border-color: rgba(255, 255, 255, .24); }
-  .btn.primary:hover { background: #fff; color: #18181a; }
+  .btn.primary:hover { background: #fff; color: #18181a; box-shadow: 0 9px 24px rgba(255, 255, 255, .18); }
 }
 
 /* ---------- nav ---------- */
