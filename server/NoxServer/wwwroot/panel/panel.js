@@ -85,19 +85,24 @@ const Nox = (() => {
     shellEl.innerHTML = `
       <aside>
         <a class="brand" href="/panel/"><img src="/shared/logo.svg" alt="">Nox Scanner</a>
-        <nav class="side-nav">
-          ${link('/panel/', 'overview', 'Overview')}
-          ${link('/panel/scans.html', 'scans', 'Taramalar')}
-          ${link('/panel/leaderboard.html', 'leaderboard', 'Sıralama')}
-          ${link('/panel/lookup.html', 'lookup', 'Lookup')}
-          ${link('/panel/customize.html', 'custom', 'Özelleştirme', customize)}
-          ${link('/panel/custom-strings.html', 'strings', 'Custom Strings', customize)}
-          ${link('/panel/team.html', 'team', 'Ekip', manage)}
-          ${link('/panel/sessions.html', 'sessions', 'Oturumlar', manage)}
-          ${link('/panel/tutorial.html', 'tutorial', 'Tutorial')}
-          ${link('/panel/account.html', 'account', 'Hesap')}
-${me.role === 'super' ? `<div class="sep"></div>${link('/panel/super.html', 'super', 'Yönetim')}` : ''}
-        </nav>
+        <div class="side-scroll">
+          <nav class="side-nav">
+            <span class="side-label">Ana</span>
+            ${link('/panel/', 'overview', 'Overview')}
+            ${link('/panel/scans.html', 'scans', 'Taramalar')}
+            ${link('/panel/leaderboard.html', 'leaderboard', 'Sıralama')}
+            ${link('/panel/lookup.html', 'lookup', 'Lookup')}
+            ${(customize || manage) ? `<span class="side-label">Araçlar</span>
+            ${link('/panel/customize.html', 'custom', 'Özelleştirme', customize)}
+            ${link('/panel/custom-strings.html', 'strings', 'Custom Strings', customize)}
+            ${link('/panel/team.html', 'team', 'Ekip', manage)}
+            ${link('/panel/sessions.html', 'sessions', 'Oturumlar', manage)}` : ''}
+            <span class="side-label">Diğer</span>
+            ${link('/panel/tutorial.html', 'tutorial', 'Tutorial')}
+            ${link('/panel/account.html', 'account', 'Hesap')}
+            ${me.role === 'super' ? `<span class="side-label">Yönetim</span>${link('/panel/super.html', 'super', 'Yönetim')}` : ''}
+          </nav>
+        </div>
         <nav class="side-nav side-bottom">
           ${link('/panel/notifications.html', 'notifications', 'Bildirimler')}
         </nav>

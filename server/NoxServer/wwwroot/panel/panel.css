@@ -152,6 +152,27 @@ aside {
   text-underline-offset: 3px;
 }
 
+.side-scroll {
+  flex: 1;
+  min-height: 0;
+  overflow-y: auto;
+  scrollbar-width: thin;
+  padding-right: 2px;
+}
+
+.side-label {
+  display: block;
+  padding: 12px 10px 4px;
+  font-size: 11px;
+  font-weight: 600;
+  color: var(--dim);
+  letter-spacing: .02em;
+}
+
+.side-label:first-child {
+  padding-top: 2px;
+}
+
 .side-nav {
   display: grid;
   gap: 2px;
