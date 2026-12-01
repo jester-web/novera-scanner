@@ -21,7 +21,7 @@ public sealed class NoveraOptions
     public string DiscordSuperAdminIds { get; set; } = "485731561598353418";
     /// <summary>Requests on this local port are served the admin panel (dev). In production use PanelHosts.</summary>
     public int PanelPort { get; set; } = 5081;
-    public string[] PanelHosts { get; set; } = ["panel.noverascanner.com", "panel.noxscanner.com"];
+    public string[] PanelHosts { get; set; } = ["panel.noverascanner.com"];
     /// <summary>Public URL of the panel, used in Discord messages. Empty = http://localhost:{PanelPort}.</summary>
     public string PanelUrl { get; set; } = "";
     public int MaxTeamMembers { get; set; } = 15;

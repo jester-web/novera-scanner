@@ -43,7 +43,7 @@
 
   <ItemGroup>
     <Resource Include="Assets\novera.ico" />
-    
+    <Resource Include="Assets\novera-logo.png" />
   </ItemGroup>
 
 </Project>

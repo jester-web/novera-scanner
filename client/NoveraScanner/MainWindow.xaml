@@ -55,13 +55,7 @@
                 <!-- logo -->
                 <StackPanel x:Name="BrandHeader" Grid.Row="0" HorizontalAlignment="Center" Margin="0,46,0,0">
                 <Image x:Name="BrandLogo" Width="54" Height="54" Stretch="Uniform" Visibility="Collapsed" RenderOptions.BitmapScalingMode="HighQuality" />
-                <Viewbox x:Name="ShieldLogo" Width="54" Height="54" HorizontalAlignment="Center">
-                    <Canvas Width="64" Height="64">
-                        <Path Fill="#F4F4F5" Data="M32,4 L54,12 L54,30 C54,44 44.5,54.5 32,60 C19.5,54.5 10,44 10,30 L10,12 Z" />
-                        <Path Fill="#141415" Data="M32,9.5 L49,15.6 L49,30 C49,41.2 41.6,49.8 32,54.4 C22.4,49.8 15,41.2 15,30 L15,15.6 Z" />
-                        <Path Fill="#F4F4F5" Data="M22.5,42 L22.5,20 L26.6,20 L37.4,34.8 L37.4,20 L41.5,20 L41.5,42 L37.4,42 L26.6,27.2 L26.6,42 Z" />
-                    </Canvas>
-                </Viewbox>
+                <Image x:Name="ShieldLogo" Width="54" Height="54" Stretch="Uniform" HorizontalAlignment="Center" Source="Assets/novera-logo.png" RenderOptions.BitmapScalingMode="HighQuality" />
                 <TextBlock x:Name="BrandNameText" FontSize="14" Foreground="#A0A0A6" HorizontalAlignment="Center" Margin="0,8,0,0" Visibility="Collapsed" />
                 </StackPanel>
 

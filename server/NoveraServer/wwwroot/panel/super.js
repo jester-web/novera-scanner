@@ -45,7 +45,7 @@
     const av = u.server_icon
       ? `<span class="mini-avatar"><img src="${esc(u.server_icon)}" alt=""></span>`
       : u.role === 'super'
-        ? `<span class="mini-avatar"><img src="/shared/logo.svg" alt=""></span>`
+        ? `<span class="mini-avatar"><img src="/shared/logo.png" alt=""></span>`
         : `<span class="mini-avatar">${esc(name.slice(0, 2).toUpperCase())}</span>`;
     const sub = u.server_invite
       ? `<small class="dim mono" style="display:block;font-size:11.5px">${esc(u.server_invite.replace(/^https?:\/\//, ''))}</small>`

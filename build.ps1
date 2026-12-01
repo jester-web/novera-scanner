@@ -1,4 +1,4 @@
-﻿# Builds the Novera Scanner EXE and places it where the server serves downloads from.
+# Builds the Novera Scanner EXE and places it where the server serves downloads from.
 #   .\build.ps1            -> Release EXE (asks for admin when the player runs it)  [use this for real players]
 #   .\build.ps1 -DevExe    -> Debug EXE (runs without admin, for local testing only)
 #   .\build.ps1 -Run       -> build, then start the server on http://localhost:5080

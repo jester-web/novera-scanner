@@ -20,7 +20,6 @@ using NoveraServer;
 var builder = WebApplication.CreateBuilder(args);
 
 var opts = new NoveraOptions();
-builder.Configuration.GetSection("Nox").Bind(opts);
 builder.Configuration.GetSection("Novera").Bind(opts);
 var root = builder.Environment.ContentRootPath;
 var dataDir = Path.GetFullPath(Path.Combine(root, opts.DataDir));
@@ -29,13 +28,6 @@ Directory.CreateDirectory(dataDir);
 using var startupLoggerFactory = LoggerFactory.Create(logging => logging.AddConsole());
 var firestore = FirestoreMirror.TryCreate(builder.Configuration, startupLoggerFactory.CreateLogger<FirestoreMirror>());
 var dbPath = Path.Combine(dataDir, "novera.db");
-var legacyDbPath = Path.Combine(dataDir, "nox.db");
-if (!File.Exists(dbPath) && File.Exists(legacyDbPath))
-{
-    File.Move(legacyDbPath, dbPath);
-    foreach (var suffix in new[] { "-wal", "-shm" })
-        if (File.Exists(legacyDbPath + suffix)) File.Move(legacyDbPath + suffix, dbPath + suffix);
-}
 var db = new Db(dbPath, firestore);
 if (firestore != null)
 {
@@ -491,7 +483,7 @@ bool UsernameTaken(string username) => db.Scalar("SELECT COUNT(*) FROM users WHE
 IResult? RedeemCode(string? raw, long teamId, long userId)
 {
     var normalized = (raw ?? "").Trim().ToUpperInvariant();
-    if (!Regex.IsMatch(normalized, @"^(?:NVR|NOX)-(?:[A-Z2-9]{4}-){3}[A-Z2-9]{4}$")) return Err(400, "Kod geçersiz veya daha önce kullanılmış.");
+    if (!Regex.IsMatch(normalized, @"^(?:NVR)-(?:[A-Z2-9]{4}-){3}[A-Z2-9]{4}$")) return Err(400, "Kod geçersiz veya daha önce kullanılmış.");
     var code = db.Row("SELECT * FROM codes WHERE code=$c", new { c = normalized });
     if (code == null || Convert.ToInt64(code["revoked"]) != 0 || code["used_by"] != null) return Err(400, "Kod geçersiz veya daha önce kullanılmış.");
     var owner = db.Row("SELECT expires_at FROM users WHERE id=$id", new { id = teamId });
@@ -1377,8 +1369,7 @@ app.MapGet("/api/public/info", (HttpContext ctx) =>
     // default for local development.
     var configuredPanelHost = app.Environment.IsDevelopment() ? null : opts.PanelHosts.FirstOrDefault(h =>
         !string.IsNullOrWhiteSpace(h) &&
-        !h.Equals("panel.noverascanner.com", StringComparison.OrdinalIgnoreCase) &&
-        !h.Equals("panel.noxscanner.com", StringComparison.OrdinalIgnoreCase));
+        !h.Equals("panel.noverascanner.com", StringComparison.OrdinalIgnoreCase));
     var resolvedPanelUrl = !string.IsNullOrWhiteSpace(opts.PanelUrl)
         ? opts.PanelUrl.TrimEnd('/')
         : app.Environment.IsDevelopment() ? panelUrl
@@ -1444,7 +1435,6 @@ app.MapPost("/api/download", (DownloadReq req, HttpContext ctx) =>
 Dictionary<string, object?>? PinByToken(HttpContext ctx)
 {
     var token = ctx.Request.Headers["X-Novera-Token"].ToString();
-    if (string.IsNullOrEmpty(token)) token = ctx.Request.Headers["X-Nox-Token"].ToString();
     if (token.Length != 64) return null;
     return db.Row("SELECT * FROM pins WHERE token=$token", new { token });
 }
@@ -1485,7 +1475,6 @@ app.MapPost("/api/client/report", async (HttpContext ctx) =>
     if (status == "expired") return Err(410, "expired");
     if (status is not ("scanning" or "downloaded")) return Err(410, "not_scanning");
     var providedSignature = ctx.Request.Headers["X-Novera-Report-Signature"].ToString();
-    if (string.IsNullOrEmpty(providedSignature)) providedSignature = ctx.Request.Headers["X-Nox-Report-Signature"].ToString();
     var tokenText = p["token"] as string ?? "";
     if (!Regex.IsMatch(providedSignature, "^[0-9a-fA-F]{64}$") || string.IsNullOrWhiteSpace(tokenText)) return Err(401, "invalid_report_signature");
 

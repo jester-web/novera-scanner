@@ -90,7 +90,7 @@
     if (name) el.classList.add('named');
     el.innerHTML = `
       <div class="wbtns"><i></i><i></i></div>
-      <div class="alogo"><img src="/shared/logo.svg" alt="">${name ? `<span></span>` : ''}</div>
+      <div class="alogo"><img src="/shared/logo.png" alt="">${name ? `<span></span>` : ''}</div>
       <div class="acard">
         <div class="stage on" data-s="pin"><h4 data-i18n="app.pin"></h4><div class="digits">${'<i><b></b></i>'.repeat(6)}</div><p data-i18n="app.pinsub"></p><div class="abtn" data-i18n="app.start"></div></div>
         <div class="stage" data-s="scan"><div class="ring"><svg viewBox="0 0 80 80"><circle class="track" cx="40" cy="40" r="35"/><circle class="bar" cx="40" cy="40" r="35"/></svg><span>0</span></div><div class="gap"></div><h4 data-i18n="app.scan"></h4><p class="st"></p></div>

@@ -18,11 +18,6 @@ public sealed class Db
         _cs = new SqliteConnectionStringBuilder { DataSource = path, Mode = SqliteOpenMode.ReadWriteCreate }.ToString();
         var dir = Path.GetDirectoryName(path) ?? ".";
         _backupPath = Path.Combine(dir, "novera-backup.json");
-        var legacyBackup = Path.Combine(dir, "nox-backup.json");
-        if (!File.Exists(_backupPath) && File.Exists(legacyBackup))
-        {
-            try { File.Move(legacyBackup, _backupPath); } catch { }
-        }
         _firestore = firestore;
         Init();
         RestoreFromFirestore();
