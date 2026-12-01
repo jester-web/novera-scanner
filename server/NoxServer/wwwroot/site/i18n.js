@@ -60,7 +60,7 @@ window.NOX_I18N = {
 
     "price.title": "Abonelik süreni seç.",
     "price.lead": "Süre bazlı abonelikle panel ve tarama özelliklerini aktif tut. Plan süren boyunca sınırsız tarama yap.",
-    "price.unit1": "ay", "price.unit": "ay", "price.ask": "Fiyat Discord'da", "price.buy": "Abonelik al", "price.soon": "Satış yakında",
+    "price.unit1": "ay", "price.unit": "ay", "price.ask": "Fiyat Discord'da", "price.buy": "Discord'dan satın al", "price.soon": "Discord'dan satın al",
     "price.loading": "Paketler yükleniyor…",
     "t1.b": "Süre boyunca aktif", "t1.p": "Planın aktif olduğu süre boyunca panel ve tarama özelliklerini kullan.",
     "t2.b": "Sınırsız tarama", "t2.p": "Aktif abonelik döneminde PIN ve tarama sayısı sınırlandırılmaz.",
@@ -150,7 +150,7 @@ window.NOX_I18N = {
 
     "price.title": "Choose your subscription.",
     "price.lead": "Keep your panel and scanning features active with a time-based subscription. Create and run scans without per-session limits during your plan.",
-    "price.unit1": "month", "price.unit": "months", "price.ask": "Price on Discord", "price.buy": "Get subscription", "price.soon": "Sales opening soon",
+    "price.unit1": "month", "price.unit": "months", "price.ask": "Price on Discord", "price.buy": "Buy on Discord", "price.soon": "Buy on Discord",
     "price.loading": "Loading packages…",
     "t1.b": "Active for your term", "t1.p": "Use the panel and scanning features while your plan is active.",
     "t2.b": "Unlimited scans", "t2.p": "PINs and scans have no per-session limit during an active subscription.",

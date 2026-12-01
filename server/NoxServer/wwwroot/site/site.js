@@ -159,12 +159,9 @@
       price.textContent = `≈$${value % 1 ? value.toFixed(2) : value}/mo`;
       if (!Number.isFinite(parsed)) price.classList.add('ask');
       const a = card.querySelector('a');
-      if (info.discord_url) {
-        a.href = info.discord_url; a.target = '_blank'; a.rel = 'noopener'; a.textContent = t('price.buy');
-        if (p.badge) a.classList.add('primary');
-      } else {
-        a.textContent = t('price.soon'); a.setAttribute('aria-disabled', 'true'); a.style.opacity = '.5'; a.style.pointerEvents = 'none';
-      }
+      const salesUrl = info.discord_url || 'https://discord.gg/nvt7mWwCwR';
+      a.href = salesUrl; a.target = '_blank'; a.rel = 'noopener'; a.textContent = t('price.buy');
+      a.classList.add('primary');
       host.appendChild(card);
     });
   }
