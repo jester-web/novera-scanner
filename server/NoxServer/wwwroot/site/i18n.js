@@ -78,6 +78,7 @@ window.NOX_I18N = {
 
     "final.title": "Bir sonraki screenshare'i NOX ile yap.", "final.login": "Panele giriş",
     "foot.privacy": "Gizlilik", "foot.pin": "Oyuncu: PIN gir", "foot.only": "Bu aracı yalnızca noxscanner.com'dan indir.",
+    "foot.tagline": "Bulunamayanı bulmak için.", "foot.product": "Ürün", "foot.legal": "Yasal", "foot.support": "Destek", "foot.features": "Özellikler", "foot.how": "Nasıl çalışır", "foot.prices": "Fiyatlar", "foot.faq": "SSS", "foot.tools": "Araçlar", "foot.terms": "Şartlar", "foot.refund": "İade", "foot.dmca": "DMCA", "foot.partner": "Partner", "foot.security": "Güvenlik", "foot.contact": "İletişim", "foot.discord": "Discord",
 
     "pin.title": "PIN'ini gir", "pin.sub": "6 haneli, sunucu yöneticinden aldığın kod", "pin.btn": "Tarayıcıyı indir",
     "pin.preparing": "Hazırlanıyor…", "pin.started": "İndirme başladı. Dosyayı çalıştır, Windows sorduğunda \"Evet\" de.",
@@ -168,6 +169,7 @@ window.NOX_I18N = {
 
     "final.title": "Run your next screenshare with NOX.", "final.login": "Admin login",
     "foot.privacy": "Privacy", "foot.pin": "Players: enter PIN", "foot.only": "Only download this tool from noxscanner.com.",
+    "foot.tagline": "Find what others miss.", "foot.product": "Product", "foot.legal": "Legal", "foot.support": "Support", "foot.features": "Features", "foot.how": "How it works", "foot.prices": "Pricing", "foot.faq": "FAQ", "foot.tools": "Tools", "foot.terms": "Terms", "foot.refund": "Refunds", "foot.dmca": "DMCA", "foot.partner": "Partners", "foot.security": "Security", "foot.contact": "Contact", "foot.discord": "Discord",
 
     "pin.title": "Enter your PIN", "pin.sub": "6 digits, from your server administrator", "pin.btn": "Download scanner",
     "pin.preparing": "Preparing…", "pin.started": "Download started. Run the file and click \"Yes\" when Windows asks.",

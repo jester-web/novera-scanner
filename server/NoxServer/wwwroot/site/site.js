@@ -3,16 +3,22 @@
   const reduce = matchMedia('(prefers-reduced-motion: reduce)').matches;
   let lang = localStorage.getItem('nox_lang') || ((navigator.language || '').toLowerCase().startsWith('tr') ? 'tr' : 'en');
   const t = k => (dict[lang] && dict[lang][k]) ?? dict.tr[k] ?? k;
+  const footerText = {
+    tr: { 'foot.tagline':'Bulunamayanı bulmak için.','foot.product':'Ürün','foot.legal':'Yasal','foot.support':'Destek','foot.features':'Özellikler','foot.how':'Nasıl çalışır','foot.prices':'Fiyatlar','foot.faq':'SSS','foot.tools':'Araçlar','foot.terms':'Şartlar','foot.refund':'İade','foot.dmca':'DMCA','foot.partner':'Partner','foot.security':'Güvenlik','foot.contact':'İletişim','foot.discord':'Discord','foot.privacy':'Gizlilik','foot.pin':'Oyuncu: PIN gir','foot.only':"Bu aracı yalnızca noxscanner.com'dan indir." },
+    en: { 'foot.tagline':'Find what others miss.','foot.product':'Product','foot.legal':'Legal','foot.support':'Support','foot.features':'Features','foot.how':'How it works','foot.prices':'Pricing','foot.faq':'FAQ','foot.tools':'Tools','foot.terms':'Terms','foot.refund':'Refunds','foot.dmca':'DMCA','foot.partner':'Partners','foot.security':'Security','foot.contact':'Contact','foot.discord':'Discord','foot.privacy':'Privacy','foot.pin':'Players: enter PIN','foot.only':'Only download this tool from noxscanner.com.' }
+  };
 
   // ---------- i18n ----------
   function applyLang() {
     document.documentElement.lang = lang;
     document.querySelectorAll('[data-i18n]').forEach(el => {
       const k = el.dataset.i18n;
-      if (k.endsWith('_html')) el.innerHTML = t(k); else el.textContent = t(k);
+      if (k.endsWith('_html')) el.innerHTML = t(k);
+      else el.textContent = (dict[lang]?.[k] ?? dict.tr[k]) ?? footerText[lang]?.[k] ?? k;
     });
     document.querySelectorAll('[data-lang]').forEach(b => b.setAttribute('aria-pressed', String(b.dataset.lang === lang)));
     document.querySelectorAll('.lang-menu summary').forEach(s => { s.title = lang.toUpperCase(); });
+    document.querySelectorAll('[data-current-lang]').forEach(el => { el.textContent = lang.toUpperCase(); });
     document.querySelectorAll('[data-only]').forEach(el => { el.hidden = el.dataset.only !== lang; });
     const title = document.querySelector('meta[name="nox-title"]');
     if (title) document.title = title.dataset[lang] || document.title;
