@@ -161,6 +161,12 @@ app.UseStaticFiles(new StaticFileOptions { FileProvider = sharedFiles, RequestPa
 // of host detection so they also work behind a single-host Docker proxy.
 app.UseWhen(ctx => panelAssetNames.Contains(ctx.Request.Path.Value ?? ""), b =>
 {
+    b.Use(async (ctx, next) =>
+    {
+        ctx.Response.Headers.CacheControl = "no-cache, no-store, must-revalidate";
+        ctx.Response.Headers.Pragma = "no-cache";
+        await next();
+    });
     b.UseStaticFiles(new StaticFileOptions { FileProvider = panelFiles });
 });
 app.UseWhen(ctx => ctx.Request.Path.StartsWithSegments("/panel"), b =>
