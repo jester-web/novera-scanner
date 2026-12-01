@@ -48,7 +48,7 @@ button { font: inherit; color: inherit; }
 }
 
 /* ---------- nav ---------- */
-.sale-banner { min-height: 40px; display:flex; align-items:center; justify-content:center; gap:14px; padding:0 18px; background:#19191b; border-bottom:1px solid var(--line); color:var(--fg); font-size:14px; letter-spacing:.01em; }
+.sale-banner { position:sticky; top:0; z-index:21; min-height:40px; display:flex; align-items:center; justify-content:center; gap:14px; padding:0 18px; background:#19191b; border-bottom:1px solid var(--line); color:var(--fg); font-size:14px; letter-spacing:.01em; }
 .sale-banner b { letter-spacing:.12em; font-size:13px; }
 .sale-banner strong { font-size:14px; }
 .sale-spark { color:#d9d9de; font-size:17px; }
@@ -56,7 +56,7 @@ button { font: inherit; color: inherit; }
 .sale-banner a { color:var(--fg); font-weight:700; text-decoration:underline; text-underline-offset:3px; }
 .sale-banner a:hover { color:#fff; }
 .nav {
-  position: sticky; top: 0; z-index: 20; border-bottom: 1px solid transparent;
+  position: sticky; top: 40px; z-index: 20; border-bottom: 1px solid transparent;
   background: rgba(16, 16, 17, .82); backdrop-filter: saturate(140%) blur(12px);
   transition: border-color 200ms ease;
 }
