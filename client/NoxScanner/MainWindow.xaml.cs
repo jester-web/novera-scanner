@@ -90,10 +90,14 @@ namespace NoxScanner
             }
             catch (ApiRejectedException ex)
             {
-                await ShowError(Strings.T(ex.Reason == "already_completed" ? "Scan already completed" : "PIN expired"),
-                    Strings.T(ex.Reason == "already_completed"
-                        ? "This PIN has already been used. Ask your server administrator for a new one."
-                        : "This PIN is no longer valid. Ask your server administrator for a new one."), null);
+                var (title, message) = ex.Reason switch
+                {
+                    "already_completed" => ("Scan already completed", "This PIN has already been used. Ask your server administrator for a new one."),
+                    "already_started" => ("Scan already running", "A scan is already running for this PIN. Check the panel before opening another copy."),
+                    "invalid_token" => ("Invalid scan session", "This scanner link is no longer valid. Download the scanner again with a fresh PIN."),
+                    _ => ("PIN expired", "This PIN is no longer valid. Ask your server administrator for a new one.")
+                };
+                await ShowError(Strings.T(title), Strings.T(message), null);
                 return;
             }
             catch
@@ -146,12 +150,15 @@ namespace NoxScanner
             }
             catch (ApiRejectedException ex)
             {
-                var title = ex.Reason == "report_already_received" ? "Scan already completed" : "Session expired";
-                var message = ex.Reason == "report_already_received"
-                    ? "The scan report was already received. Open the panel to view the result."
-                    : ex.Reason == "invalid_report_signature"
-                        ? "The report could not be verified. Download a fresh scanner and try again."
-                        : "This scan session is no longer valid. Ask your server administrator for a new PIN.";
+                var (title, message) = ex.Reason switch
+                {
+                    "report_already_received" => ("Scan already completed", "The scan report was already received. Open the panel to view the result."),
+                    "invalid_report_signature" => ("Report verification failed", "The report could not be verified. Download a fresh scanner and try again."),
+                    "not_scanning" => ("Scan state changed", "The server no longer sees this PIN as an active scan. Check the panel for a saved report."),
+                    "invalid_token" => ("Invalid scan session", "This scanner session is no longer recognized. Ask your administrator for a fresh PIN."),
+                    "expired" => ("Session expired", "This scan session expired before the report arrived. Ask your server administrator for a new PIN."),
+                    _ => ("Couldn't complete scan", "The server rejected this report. Ask your administrator to check the panel and server logs.")
+                };
                 await ShowError(Strings.T(title), Strings.T(message), null);
                 return;
             }
