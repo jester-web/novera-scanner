@@ -121,6 +121,26 @@ var panelAssetNames = new HashSet<string>(StringComparer.OrdinalIgnoreCase)
     "/panel.css", "/panel.js", "/login.js", "/dashboard.js", "/customize.js",
     "/custom-strings.js", "/overview.js", "/team.js", "/sessions.js", "/account.js", "/scan.js", "/super.js"
 };
+var cleanPages = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase)
+{
+    ["/"] = "/index.html",
+    ["/pin"] = "/pin.html",
+    ["/privacy"] = "/privacy.html",
+    ["/terms"] = "/terms.html",
+    ["/refund"] = "/refund.html",
+    ["/dmca"] = "/dmca.html",
+    ["/partner"] = "/partner.html",
+    ["/security"] = "/security.html",
+    ["/panel/login"] = "/panel/login.html",
+    ["/panel/scans"] = "/panel/scans.html",
+    ["/panel/scan"] = "/panel/scan.html",
+    ["/panel/customize"] = "/panel/customize.html",
+    ["/panel/custom-strings"] = "/panel/custom-strings.html",
+    ["/panel/team"] = "/panel/team.html",
+    ["/panel/sessions"] = "/panel/sessions.html",
+    ["/panel/account"] = "/panel/account.html",
+    ["/panel/super"] = "/panel/super.html"
+};
 
 app.Use(async (ctx, next) =>
 {
@@ -131,6 +151,23 @@ app.Use(async (ctx, next) =>
     h["Permissions-Policy"] = "camera=(), microphone=(), geolocation=()";
     h["Content-Security-Policy"] = "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob: https://cdn.discordapp.com; connect-src 'self'; object-src 'none'; base-uri 'self'; form-action 'self'; frame-ancestors 'none'";
     if (!app.Environment.IsDevelopment()) h["Strict-Transport-Security"] = "max-age=15552000";
+    await next();
+});
+app.Use(async (ctx, next) =>
+{
+    var path = ctx.Request.Path.Value ?? "/";
+    if (cleanPages.TryGetValue(path, out var document))
+    {
+        ctx.Request.Path = document;
+        await next();
+        return;
+    }
+    var clean = cleanPages.FirstOrDefault(x => x.Value.Equals(path, StringComparison.OrdinalIgnoreCase));
+    if (!string.IsNullOrEmpty(clean.Key))
+    {
+        ctx.Response.Redirect(clean.Key + ctx.Request.QueryString, permanent: true);
+        return;
+    }
     await next();
 });
 app.UseRequestDecompression();
