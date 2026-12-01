@@ -44,7 +44,14 @@
       : remainingText(d.subscription_expires_at);
     document.getElementById('used').textContent = `Bugüne kadar ${d.used} tarama tamamlandı.`;
 
-    if (!d.can_manage) document.getElementById('redeemCard').hidden = true;
+    const count = Number(d.member_count ?? 1);
+    const max = Math.max(1, Number(d.max_members ?? 15));
+    const pct = Math.min(100, Math.max(4, Math.round((count / max) * 100)));
+    document.getElementById('teamRatio').textContent = `${count} / ${max}`;
+    document.getElementById('teamRatioBar').style.width = `${pct}%`;
+    document.getElementById('teamRatioDesc').textContent = count >= max
+      ? `Ekip limiti dolu (${max} kişilik paket).`
+      : `${max} kişilik pakette ${max - count} kişilik boş yer var.`;
 
     const rows = d.recent || [];
     document.getElementById('log').innerHTML = rows.length ? rows.map(r => `
@@ -55,20 +62,6 @@
         <td>${esc(r.actor || '—')}</td>
       </tr>`).join('') : '<tr><td colspan="4" class="empty">Henüz işlem kaydı yok.</td></tr>';
   }
-
-  const form = document.getElementById('redeem');
-  form.addEventListener('submit', async e => {
-    e.preventDefault();
-    const msg = document.getElementById('redeemMsg');
-    try {
-      await api('/api/team/redeem', { body: { code: form.code.value } });
-      form.reset();
-      say(msg, '');
-      toast('Kod kullanıldı, abonelik süresi eklendi.');
-      await Nox.refreshCredits();
-      load();
-    } catch (err) { say(msg, err.message, 'err'); }
-  });
 
   subscribe(load);
   document.addEventListener('visibilitychange', () => { if (!document.hidden) load(); });

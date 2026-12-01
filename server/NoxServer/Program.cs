@@ -1289,10 +1289,14 @@ app.MapGet("/api/team/sessions", (HttpContext ctx, ClaimsPrincipal user) =>
         FROM audit_log a LEFT JOIN users u ON u.id=a.user_id
         WHERE a.team_id=$t ORDER BY a.id DESC LIMIT 50
         """, new { t = c.TeamId });
+    var memberCount = 1 + Convert.ToInt64(db.Scalar("SELECT COUNT(*) FROM users WHERE parent_id=$t", new { t = c.TeamId }) ?? 0);
+    var maxMembers = TeamMaxMembers(c.TeamId);
     return Results.Json(new
     {
         credits,
         unlimited = c.Unlimited,
+        member_count = memberCount,
+        max_members = maxMembers,
         subscription_active = c.HasSubscription,
         subscription_unlimited = c.IsUnlimitedSubscription,
         subscription_plan = !c.HasSubscription ? null : !string.IsNullOrWhiteSpace(c.SubscriptionPlan) ? c.SubscriptionPlan : c.IsUnlimitedSubscription ? "Sınırsız" : "Aktif Abonelik",
