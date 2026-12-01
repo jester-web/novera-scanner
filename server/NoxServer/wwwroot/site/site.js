@@ -15,6 +15,11 @@
     document.querySelectorAll('[data-only]').forEach(el => { el.hidden = el.dataset.only !== lang; });
     const title = document.querySelector('meta[name="nox-title"]');
     if (title) document.title = title.dataset[lang] || document.title;
+    const sale = (lang === 'en')
+      ? ['NEW YEAR SALE', '15% off every membership', 'ends December 31', 'See plans →']
+      : ['YILBAŞI İNDİRİMİ', 'tüm aboneliklerde %15 indirim', '31 Aralık’a kadar', 'Paketleri gör →'];
+    [document.querySelector('[data-sale-title]'), document.querySelector('[data-sale-offer]'), document.querySelector('[data-sale-until]'), document.querySelector('[data-sale-plans]')]
+      .forEach((el, i) => { if (el) el.textContent = sale[i]; });
     renderPlans();
   }
   document.querySelectorAll('[data-lang]').forEach(b => b.addEventListener('click', () => {
@@ -22,6 +27,14 @@
     localStorage.setItem('nox_lang', lang);
     applyLang();
   }));
+
+  const publicNav = document.querySelector('.nav');
+  if (publicNav && !document.querySelector('.sale-banner')) {
+    const sale = document.createElement('div');
+    sale.className = 'sale-banner';
+    sale.innerHTML = '<span class="sale-spark">✦</span><b data-sale-title></b><strong data-sale-offer></strong><span class="sale-until" data-sale-until></span><a href="#pricing" data-sale-plans></a>';
+    publicNav.parentNode.insertBefore(sale, publicNav);
+  }
 
   // ---------- nav border on scroll ----------
   const nav = document.querySelector('.nav');

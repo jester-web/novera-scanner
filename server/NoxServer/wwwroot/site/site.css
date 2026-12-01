@@ -48,6 +48,13 @@ button { font: inherit; color: inherit; }
 }
 
 /* ---------- nav ---------- */
+.sale-banner { min-height: 40px; display:flex; align-items:center; justify-content:center; gap:14px; padding:0 18px; background:#19191b; border-bottom:1px solid var(--line); color:var(--fg); font-size:14px; letter-spacing:.01em; }
+.sale-banner b { letter-spacing:.12em; font-size:13px; }
+.sale-banner strong { font-size:14px; }
+.sale-spark { color:#d9d9de; font-size:17px; }
+.sale-until { padding:6px 11px; border-radius:999px; background:#303034; color:var(--muted); font-size:12px; font-weight:600; }
+.sale-banner a { color:var(--fg); font-weight:700; text-decoration:underline; text-underline-offset:3px; }
+.sale-banner a:hover { color:#fff; }
 .nav {
   position: sticky; top: 0; z-index: 20; border-bottom: 1px solid transparent;
   background: rgba(16, 16, 17, .82); backdrop-filter: saturate(140%) blur(12px);
@@ -311,6 +318,10 @@ footer a:hover { color: var(--fg); }
   .report { position: static; }
 }
 @media (max-width: 560px) {
+  .sale-banner { gap:8px; font-size:11px; white-space:nowrap; overflow:hidden; }
+  .sale-banner b { font-size:10px; }
+  .sale-banner strong { font-size:11px; }
+  .sale-until { display:none; }
   .pinrow { gap: 8px; }
   .pinrow input { width: 44px; height: 56px; font-size: 22px; }
   .pincard { padding: 30px 18px 24px; }
