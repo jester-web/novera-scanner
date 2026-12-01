@@ -539,6 +539,12 @@ app.MapGet("/api/team", (ClaimsPrincipal user) =>
     return Results.Json(new { can_manage = c.CanManage, max = opts.MaxTeamMembers, members });
 }).RequireAuthorization();
 
+app.MapGet("/api/team/audit", (ClaimsPrincipal user) =>
+{
+    var c = Ctx(user);
+    return Results.Json(db.Rows("SELECT id,user_id,action,target,details,created_at FROM audit_log WHERE team_id=$team ORDER BY id DESC LIMIT 500", new { team = c.TeamId }));
+}).RequireAuthorization();
+
 app.MapPost("/api/team/members", (MemberReq req, ClaimsPrincipal user) =>
 {
     var c = Ctx(user);
@@ -552,6 +558,7 @@ app.MapPost("/api/team/members", (MemberReq req, ClaimsPrincipal user) =>
     var username = "discord_" + discordId;
     var id = db.Insert("INSERT INTO users(username,pass_hash,role,parent_id,team_role,discord_id,created_at) VALUES($u,$h,'admin',$t,$r,$d,$now)",
         new { u = username, h = Passwords.Hash(Keys.Password()), t = c.TeamId, r = req.Role, d = discordId, now = Db.Now() });
+    Audit(c, "team.member.created", discordId, req.Role);
     return Results.Json(new { id });
 }).RequireAuthorization();
 
@@ -566,6 +573,7 @@ app.MapPost("/api/team/members/{id:long}", (long id, MemberUpdateReq req, Claims
         db.Exec("UPDATE users SET team_role=$r WHERE id=$id", new { r = req.Role, id });
     }
     if (req.Disabled is bool dis) db.Exec("UPDATE users SET disabled=$d WHERE id=$id", new { d = dis ? 1 : 0, id });
+    Audit(c, "team.member.updated", id.ToString(), $"role={req.Role ?? "-"};disabled={req.Disabled?.ToString() ?? "-"}");
     return Results.Ok();
 }).RequireAuthorization();
 
@@ -575,7 +583,9 @@ app.MapDelete("/api/team/members/{id:long}", (long id, ClaimsPrincipal user) =>
     if (!c.CanManage) return Err(403, "Ekibi yalnızca hesap sahibi yönetebilir.");
     // Keep the member's PINs: they belong to the team; only the creator link is cleared.
     db.Exec("UPDATE pins SET created_by=NULL WHERE created_by=$id AND owner_id=$t", new { id, t = c.TeamId });
-    return db.Exec("DELETE FROM users WHERE id=$id AND parent_id=$t", new { id, t = c.TeamId }) > 0 ? Results.Ok() : Err(404, "Üye bulunamadı.");
+    var removed = db.Exec("DELETE FROM users WHERE id=$id AND parent_id=$t", new { id, t = c.TeamId });
+    if (removed > 0) Audit(c, "team.member.deleted", id.ToString());
+    return removed > 0 ? Results.Ok() : Err(404, "Üye bulunamadı.");
 }).RequireAuthorization();
 
 app.MapGet("/api/team/branding", (ClaimsPrincipal user) =>
@@ -618,6 +628,7 @@ app.MapPost("/api/team/branding", (BrandingReq req, ClaimsPrincipal user) =>
     else if (!string.IsNullOrEmpty(req.Background)) { if (!Regex.IsMatch(req.Background, "^data:image/(png|jpeg|webp);base64,[A-Za-z0-9+/=]+$")) return Err(400, "Arka plan PNG, JPG veya WEBP olmalı."); if (req.Background.Length > 900000) return Err(400, "Arka plan en fazla 650 KB olabilir."); background = req.Background; }
     db.Exec("""UPDATE users SET brand_name=$n, brand_tag=$tag, warning_text=$warning, pin_title=$pt, pin_desc=$pd, pin_button=$pb, load_title=$load, scan_title=$scan, done_title=$done, done_desc=$dd, brand_color=$c, scan_lang=$l, brand_logo=$logo, background_image=$bg, bg_opacity=$opacity, bg_blur=$blur WHERE id=$t""",
         new { n = name.Length == 0 ? null : name, tag = Clean(req.BrandTag, 40), warning = Clean(req.Warning, 220), pt = Clean(req.PinTitle, 120), pd = Clean(req.PinDesc, 220), pb = Clean(req.PinButton, 80), load = Clean(req.LoadTitle, 120), scan = Clean(req.ScanTitle, 120), done = Clean(req.DoneTitle, 120), dd = Clean(req.DoneDesc, 220), c = color, l = lang, logo, bg = background, opacity = Math.Clamp(req.BgOpacity, 0, 1), blur = Math.Clamp(req.BgBlur, 0, 24), t = c.TeamId });
+    Audit(c, "team.branding.updated", c.TeamId.ToString());
     return Results.Ok();
 }).RequireAuthorization();
 
@@ -628,6 +639,7 @@ app.MapPost("/api/team/webhook-test", async (ClaimsPrincipal user) =>
     var hook = db.Scalar("SELECT webhook_url FROM users WHERE id=$t", new { t = c.TeamId }) as string;
     if (hook == null || !ValidWebhook(hook)) return Err(400, "Önce geçerli bir Discord webhook adresi kaydet.");
     using var res = await http.PostAsJsonAsync(hook, Embed("NOX bağlantı testi", "Tarama sonuçları bu kanala düşecek.", 0xF4F4F5, [], panelUrl));
+    Audit(c, "team.webhook.tested", null, res.IsSuccessStatusCode ? "success" : $"status={(int)res.StatusCode}");
     return res.IsSuccessStatusCode ? Results.Ok() : Err(400, $"Discord isteği reddetti ({(int)res.StatusCode}). Adresi kontrol et.");
 }).RequireAuthorization().RequireRateLimiting("webhook");
 
@@ -654,6 +666,7 @@ app.MapPost("/api/team/custom-strings", (CustomStringsReq req, ClaimsPrincipal u
     if (type == "sha1" && !Regex.IsMatch(value, "^[0-9a-fA-F]{40}$")) return Err(400, "SHA-1 40 hex karakter olmalı.");
     var id = db.Insert("INSERT INTO signatures(type,value,label,severity,enabled,created_at,owner_id) VALUES($type,$value,$label,$sev,1,$t,$team)",
         new { type, value, label, sev = req.Severity is "high" or "medium" or "low" or "info" ? req.Severity : "medium", t = Db.Now(), team = c.TeamId });
+    Audit(c, "team.string.created", id.ToString(), type);
     return Results.Json(new { id });
 }).RequireAuthorization();
 
@@ -673,6 +686,7 @@ app.MapPost("/api/team/custom-strings/bulk", (BulkStringsReq req, ClaimsPrincipa
         db.Exec("INSERT INTO signatures(type,value,label,severity,enabled,created_at,owner_id) VALUES('keyword',$v,$l,'medium',1,$t,$team)",
             new { v = value, l = Clean(parts[0], 120) ?? value, t = Db.Now(), team = c.TeamId }); count++;
     }
+    Audit(c, "team.strings.bulk_created", null, count.ToString());
     return Results.Json(new { count });
 }).RequireAuthorization();
 
@@ -680,7 +694,9 @@ app.MapDelete("/api/team/custom-strings/{id:long}", (long id, ClaimsPrincipal us
 {
     var c = Ctx(user);
     if (!c.CanCustomize) return Err(403, "Bu hesabın özelleştirme yetkisi yok.");
-    return db.Exec("DELETE FROM signatures WHERE id=$id AND owner_id=$team", new { id, team = c.TeamId }) > 0 ? Results.Ok() : Err(404, "String bulunamadı.");
+    var removedString = db.Exec("DELETE FROM signatures WHERE id=$id AND owner_id=$team", new { id, team = c.TeamId });
+    if (removedString > 0) Audit(c, "team.string.deleted", id.ToString());
+    return removedString > 0 ? Results.Ok() : Err(404, "String bulunamadı.");
 }).RequireAuthorization();
 
 app.MapPost("/api/team/virustotal", (VirusTotalReq req, ClaimsPrincipal user) =>
@@ -691,6 +707,7 @@ app.MapPost("/api/team/virustotal", (VirusTotalReq req, ClaimsPrincipal user) =>
     if (key.Length > 200) return Err(400, "API key geçersiz.");
     var protectedKey = key.Length == 0 ? null : "enc:" + vtProtector.Protect(key);
     db.Exec("UPDATE users SET vt_api_key=$key WHERE id=$team", new { key = protectedKey, team = c.TeamId });
+    Audit(c, "team.virustotal.updated", null, key.Length == 0 ? "removed" : "configured");
     return Results.Ok();
 }).RequireAuthorization();
 
@@ -938,6 +955,7 @@ super.MapPost("/users", (CreateUserReq req, ClaimsPrincipal me) =>
     var id = db.Insert("INSERT INTO users(username,pass_hash,role,team_role,server_name,brand_name,credits,discord_id,created_at) VALUES($u,$h,'admin','owner',$s,$s,0,$d,$t)",
         new { u = username, h = Passwords.Hash(Keys.Password()), s = server, d = discordId, t = Db.Now() });
     if (req.Credits > 0) Credit(id, Math.Min(req.Credits, 10000), "Yönetici tarafından eklendi", me.Id(), null);
+    Audit(Ctx(me), "super.user.created", id.ToString(), discordId);
     return Results.Json(new { id });
 });
 
@@ -963,10 +981,11 @@ super.MapPost("/users/{id:long}", (long id, UpdateUserReq req, ClaimsPrincipal m
         if (cur + add < 0) add = (int)-cur;
         if (add != 0) Credit(id, add, add > 0 ? "Yönetici tarafından eklendi" : "Yönetici tarafından düşüldü", me.Id(), null);
     }
+    Audit(Ctx(me), "super.user.updated", id.ToString());
     return Results.Ok();
 });
 
-super.MapPost("/users/{id:long}/subscription", (long id, SubscriptionReq req) =>
+super.MapPost("/users/{id:long}/subscription", (long id, SubscriptionReq req, ClaimsPrincipal me) =>
 {
     if (req.Days is < 1 or > 3650) return Err(400, "Abonelik süresi 1-3650 gün olmalı.");
     var u = db.Row("SELECT id,expires_at FROM users WHERE id=$id AND parent_id IS NULL", new { id });
@@ -975,6 +994,7 @@ super.MapPost("/users/{id:long}/subscription", (long id, SubscriptionReq req) =>
     var current = DateTime.TryParse(u["expires_at"] as string, out var parsed) && parsed > now ? parsed : now;
     var expiry = Db.Iso(current.AddDays(req.Days));
     db.Exec("UPDATE users SET expires_at=$e WHERE id=$id", new { e = expiry, id });
+    Audit(Ctx(me), "super.subscription.granted", id.ToString(), $"days={req.Days};expires={expiry}");
     return Results.Json(new { id, subscription_expires_at = expiry });
 });
 
@@ -985,7 +1005,7 @@ super.MapGet("/codes", () => Results.Json(db.Rows("""
     FROM codes c LEFT JOIN users u ON u.id=c.used_by ORDER BY c.id DESC LIMIT 500
     """)));
 
-super.MapPost("/codes", (CodeCreateReq req) =>
+super.MapPost("/codes", (CodeCreateReq req, ClaimsPrincipal me) =>
 {
     var sessions = Math.Clamp(req.Sessions, 1, 1000);
     var count = Math.Clamp(req.Count, 1, 50);
@@ -996,46 +1016,54 @@ super.MapPost("/codes", (CodeCreateReq req) =>
         db.Exec("INSERT INTO codes(code,sessions,note,created_at) VALUES($code,$s,$n,$t)", new { code, s = sessions, n = (req.Note ?? "").Trim(), t = Db.Now() });
         list.Add(code);
     }
+    Audit(Ctx(me), "super.codes.created", null, $"count={count};units={sessions}");
     return Results.Json(new { codes = list });
 });
 
-super.MapDelete("/codes/{id:long}", (long id) =>
-    db.Exec("UPDATE codes SET revoked=1 WHERE id=$id AND used_by IS NULL", new { id }) > 0 ? Results.Ok() : Err(400, "Kullanılmış kod iptal edilemez."));
+super.MapDelete("/codes/{id:long}", (long id, ClaimsPrincipal me) =>
+{
+    var changed = db.Exec("UPDATE codes SET revoked=1 WHERE id=$id AND used_by IS NULL", new { id });
+    if (changed > 0) Audit(Ctx(me), "super.code.revoked", id.ToString());
+    return changed > 0 ? Results.Ok() : Err(400, "Kullanılmış kod iptal edilemez.");
+});
 
 super.MapGet("/plans", () => Results.Json(db.Rows("SELECT * FROM plans ORDER BY sort, sessions")));
 
-super.MapPost("/plans", (PlanReq req) =>
+super.MapPost("/plans", (PlanReq req, ClaimsPrincipal me) =>
 {
     if (req.Sessions is < 1 or > 1000) return Err(400, "Oturum sayısı 1-1000 olmalı.");
     var id = db.Insert("INSERT INTO plans(sessions,price,badge,sort,active) VALUES($s,$p,$b,$o,$a)",
         new { s = req.Sessions, p = Clean(req.Price, 40), b = Clean(req.Badge, 24), o = req.Sort, a = req.Active ? 1 : 0 });
+    Audit(Ctx(me), "super.plan.created", id.ToString());
     return Results.Json(new { id });
 });
 
-super.MapPost("/plans/{id:long}", (long id, PlanReq req) =>
+super.MapPost("/plans/{id:long}", (long id, PlanReq req, ClaimsPrincipal me) =>
 {
     if (req.Sessions is < 1 or > 1000) return Err(400, "Oturum sayısı 1-1000 olmalı.");
-    return db.Exec("UPDATE plans SET sessions=$s, price=$p, badge=$b, sort=$o, active=$a WHERE id=$id",
-        new { s = req.Sessions, p = Clean(req.Price, 40), b = Clean(req.Badge, 24), o = req.Sort, a = req.Active ? 1 : 0, id }) > 0
-        ? Results.Ok() : Err(404, "Bulunamadı.");
+    var changed = db.Exec("UPDATE plans SET sessions=$s, price=$p, badge=$b, sort=$o, active=$a WHERE id=$id",
+        new { s = req.Sessions, p = Clean(req.Price, 40), b = Clean(req.Badge, 24), o = req.Sort, a = req.Active ? 1 : 0, id });
+    if (changed > 0) Audit(Ctx(me), "super.plan.updated", id.ToString());
+    return changed > 0 ? Results.Ok() : Err(404, "Bulunamadı.");
 });
 
 super.MapDelete("/plans/{id:long}", (long id) => db.Exec("DELETE FROM plans WHERE id=$id", new { id }) > 0 ? Results.Ok() : Err(404, "Bulunamadı."));
 
 super.MapGet("/settings", () => Results.Json(new { discord_url = db.Scalar("SELECT value FROM settings WHERE key='discord_url'") }));
 
-super.MapPost("/settings", (SettingsReq req) =>
+super.MapPost("/settings", (SettingsReq req, ClaimsPrincipal me) =>
 {
     var url = (req.DiscordUrl ?? "").Trim();
     if (url.Length > 0 && !Regex.IsMatch(url, @"^https://(discord\.gg|discord\.com|www\.discord\.com)/[\w/-]+$"))
         return Err(400, "Discord adresi https://discord.gg/... biçiminde olmalı.");
     db.Exec("INSERT INTO settings(key,value) VALUES('discord_url',$v) ON CONFLICT(key) DO UPDATE SET value=$v", new { v = url.Length == 0 ? null : url });
+    Audit(Ctx(me), "super.settings.updated", "discord_url");
     return Results.Ok();
 });
 
 super.MapGet("/signatures", () => Results.Json(db.Rows("SELECT * FROM signatures ORDER BY id DESC")));
 
-super.MapPost("/signatures", (SignatureReq req) =>
+super.MapPost("/signatures", (SignatureReq req, ClaimsPrincipal me) =>
 {
     var type = (req.Type ?? "").Trim().ToLowerInvariant();
     var sev = (req.Severity ?? "medium").Trim().ToLowerInvariant();
@@ -1048,14 +1076,23 @@ super.MapPost("/signatures", (SignatureReq req) =>
     if (type is "sha256" or "sha1") value = value.ToLowerInvariant();
     var id = db.Insert("INSERT INTO signatures(type,value,label,severity,enabled,created_at) VALUES($type,$value,$label,$sev,1,$t)",
         new { type, value, label = (req.Label ?? "").Trim(), sev, t = Db.Now() });
+    Audit(Ctx(me), "super.signature.created", id.ToString(), type);
     return Results.Json(new { id });
 });
 
-super.MapPost("/signatures/{id:long}/toggle", (long id) =>
-    db.Exec("UPDATE signatures SET enabled=1-enabled WHERE id=$id", new { id }) > 0 ? Results.Ok() : Err(404, "Bulunamadı."));
+super.MapPost("/signatures/{id:long}/toggle", (long id, ClaimsPrincipal me) =>
+{
+    var changed = db.Exec("UPDATE signatures SET enabled=1-enabled WHERE id=$id", new { id });
+    if (changed > 0) Audit(Ctx(me), "super.signature.toggled", id.ToString());
+    return changed > 0 ? Results.Ok() : Err(404, "Bulunamadı.");
+});
 
-super.MapDelete("/signatures/{id:long}", (long id) =>
-    db.Exec("DELETE FROM signatures WHERE id=$id", new { id }) > 0 ? Results.Ok() : Err(404, "Bulunamadı."));
+super.MapDelete("/signatures/{id:long}", (long id, ClaimsPrincipal me) =>
+{
+    var changed = db.Exec("DELETE FROM signatures WHERE id=$id", new { id });
+    if (changed > 0) Audit(Ctx(me), "super.signature.deleted", id.ToString());
+    return changed > 0 ? Results.Ok() : Err(404, "Bulunamadı.");
+});
 
 static string? Clean(string? s, int max)
 {
