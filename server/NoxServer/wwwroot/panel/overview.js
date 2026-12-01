@@ -37,7 +37,7 @@
   function playerCell(r) {
     const name = r.player_name || r.label || '—';
     const did = r.player_discord_id || '';
-    const extra = `${r.hwid_seen ? `<span class="repeat">Bu bilgisayar ${esc(r.hwid_seen)} kez daha tarandı</span>` : ''}${me.role === 'super' && r.team ? `<span class="dim" style="display:block;font-size:12px">${esc(r.team)}</span>` : ''}`;
+    const extra = r.hwid_seen ? `<span class="repeat">Bu bilgisayar ${esc(r.hwid_seen)} kez daha tarandı</span>` : '';
     if (!did && !r.player_avatar_url) return `${esc(name)}${extra}`;
     const av = r.player_avatar_url
       ? `<span class="mini-avatar sm"><img src="${esc(r.player_avatar_url)}" alt=""></span>`
