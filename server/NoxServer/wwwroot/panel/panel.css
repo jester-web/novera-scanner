@@ -176,6 +176,12 @@ td.actions { text-align: right; white-space: nowrap; }
   transition: background-color 150ms ease, color 150ms ease; }
 .tabs button.active { background: rgba(255, 255, 255, .07); color: var(--fg); border-color: var(--line); }
 .tabs button .n { color: var(--dim); margin-left: 5px; font-variant-numeric: tabular-nums; }
+.report-category-tabs { display:flex; gap:5px; padding:4px; margin-bottom:12px; border:1px solid var(--line-2); border-radius:12px; background:rgba(255,255,255,.035); }
+.report-category-tabs button { flex:1; display:flex; align-items:center; justify-content:center; gap:7px; min-height:38px; border:0; border-radius:8px; background:transparent; color:var(--muted); cursor:pointer; font-weight:600; }
+.report-category-tabs button:hover { background:rgba(255,255,255,.06); color:var(--fg); }
+.report-category-tabs button.active { background:#e6e6eb; color:#18181a; }
+.report-category-tabs button span { color:var(--dim); font:500 12px var(--mono); }
+.report-category-tabs button.active span { color:#55555c; }
 
 .kv { display: grid; grid-template-columns: repeat(auto-fill, minmax(220px, 1fr)); gap: 14px 24px; padding: 18px 20px; }
 .kv div { display: grid; gap: 2px; min-width: 0; }

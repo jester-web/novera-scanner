@@ -68,7 +68,13 @@
 
       <div class="report-grid">
         <div>
-          <section class="card">
+          <div class="report-category-tabs" id="reportCategoryTabs" role="tablist" aria-label="Rapor kategorileri">
+            <button class="active" data-category="findings" role="tab" aria-selected="true">Bulgular<span>${findings.length}</span></button>
+            <button data-category="modules" role="tab" aria-selected="false">Modüller<span>${(report.modules || []).length}</span></button>
+            <button data-category="records" role="tab" aria-selected="false">Kayıtlar<span>${Object.values(report.artifacts || {}).filter(Array.isArray).reduce((n, rows) => n + rows.length, 0)}</span></button>
+          </div>
+
+          <section class="card report-category-panel" data-report-category="findings">
             <div class="card-head">
               <h2>Bulgular</h2>
               <div class="spacer"></div>
@@ -80,7 +86,7 @@
             <div id="findings"></div>
           </section>
 
-          <section class="card">
+          <section class="card report-category-panel" data-report-category="modules" hidden>
             <div class="card-head"><h2>Modüller</h2><p>Her modülün ne kadar sürdüğü ve varsa notu</p></div>
             <div class="modules">${(report.modules || []).map(m => `
               <div class="${m.status === 'error' ? 'err' : ''}"><b>${esc(m.name)}</b>
@@ -88,7 +94,7 @@
                 ${m.note ? `<span>${esc(m.note)}</span>` : ''}</div>`).join('')}</div>
           </section>
 
-          <section class="card">
+          <section class="card report-category-panel" data-report-category="records" hidden>
             <div class="card-head">
               <h2>Kayıtlar</h2>
               <div class="spacer"></div>
@@ -155,6 +161,19 @@
       <p class="dim" style="margin:0;font-size:12.5px">Bir programın geçmişte çalışmış olması ya da bilgisayarda bulunması tek başına hile kanıtı değildir. Kararı bulguların tamamına bakarak ver.</p>`;
 
     // findings
+    const categoryTabs = document.getElementById('reportCategoryTabs');
+    const categoryPanels = document.querySelectorAll('[data-report-category]');
+    categoryTabs.addEventListener('click', e => {
+      const button = e.target.closest('button'); if (!button) return;
+      const category = button.dataset.category;
+      categoryTabs.querySelectorAll('button').forEach(x => {
+        const active = x === button;
+        x.classList.toggle('active', active);
+        x.setAttribute('aria-selected', String(active));
+      });
+      categoryPanels.forEach(panel => { panel.hidden = panel.dataset.reportCategory !== category; });
+    });
+
     const fEl = document.getElementById('findings');
     const showFindings = s => {
       const list = s ? findings.filter(f => f.severity === s) : findings;
