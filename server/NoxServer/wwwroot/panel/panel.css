@@ -114,7 +114,7 @@ main { min-width: 0; }
 .btn.sm { height: 30px; padding: 0 10px; font-size: 13px; border-radius: 8px; }
 @media (hover: hover) and (pointer: fine) {
   .btn:hover:not(:disabled) { background: #1f1f23; border-color: rgba(255, 255, 255, .2); }
-  .btn.primary:hover:not(:disabled) { background: #fff; }
+  .btn.primary:hover:not(:disabled) { background: #fff; color: #18181a; }
   .btn.ghost:hover:not(:disabled) { background: rgba(255, 255, 255, .05); color: var(--fg); }
 }
 

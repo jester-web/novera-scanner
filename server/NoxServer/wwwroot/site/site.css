@@ -44,7 +44,7 @@ button { font: inherit; color: inherit; }
 .btn.small { height: 36px; padding: 0 14px; font-size: 14px; border-radius: 10px; }
 @media (hover: hover) and (pointer: fine) {
   .btn:hover { background: rgba(255, 255, 255, .05); border-color: rgba(255, 255, 255, .24); }
-  .btn.primary:hover { background: #fff; }
+  .btn.primary:hover { background: #fff; color: #18181a; }
 }
 
 /* ---------- nav ---------- */
