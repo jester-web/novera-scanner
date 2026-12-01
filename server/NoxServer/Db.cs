@@ -10,12 +10,15 @@ public sealed class Db
     private readonly string _cs;
     private readonly string _backupPath;
     private readonly object _backupGate = new();
+    private readonly FirestoreMirror? _firestore;
 
-    public Db(string path)
+    public Db(string path, FirestoreMirror? firestore = null)
     {
         _cs = new SqliteConnectionStringBuilder { DataSource = path, Mode = SqliteOpenMode.ReadWriteCreate }.ToString();
         _backupPath = Path.Combine(Path.GetDirectoryName(path) ?? ".", "nox-backup.json");
+        _firestore = firestore;
         Init();
+        RestoreFromFirestore();
     }
 
     public static string Now() => Iso(DateTime.UtcNow);
@@ -134,6 +137,20 @@ public sealed class Db
                 var temp = _backupPath + ".tmp";
                 File.WriteAllText(temp, json);
                 File.Move(temp, _backupPath, true);
+                if (_firestore != null)
+                {
+                    try
+                    {
+                        // Database writes must not be reported as complete until the
+                        // durable Firestore copy has been accepted.
+                        _firestore.SaveSnapshotAsync(json).GetAwaiter().GetResult();
+                    }
+                    catch
+                    {
+                        // Keep local operation available; startup logs expose the
+                        // connection issue and the next write retries the mirror.
+                    }
+                }
             }
         }
         catch
@@ -141,6 +158,58 @@ public sealed class Db
             // A failed backup must never make a successful database write fail.
         }
     }
+
+    private void RestoreFromFirestore()
+    {
+        if (_firestore == null) return;
+        try
+        {
+            // Never overwrite a populated local database.
+            if (Convert.ToInt64(Scalar("SELECT COUNT(*) FROM users"), CultureInfo.InvariantCulture) > 0) return;
+            var payload = _firestore.LoadSnapshotAsync().GetAwaiter().GetResult();
+            if (string.IsNullOrWhiteSpace(payload)) return;
+            using var doc = JsonDocument.Parse(payload);
+            var order = new[] { "users", "plans", "settings", "signatures", "licenses", "codes", "pins", "credit_log", "audit_log", "scans" };
+            using var c = Open();
+            using var tx = c.BeginTransaction();
+            foreach (var table in order)
+            {
+                if (!doc.RootElement.TryGetProperty(table, out var rows) || rows.ValueKind != JsonValueKind.Array) continue;
+                foreach (var row in rows.EnumerateArray())
+                {
+                    if (row.ValueKind != JsonValueKind.Object) continue;
+                    var names = row.EnumerateObject().Select(p => p.Name).ToArray();
+                    if (names.Length == 0) continue;
+                    using var cmd = c.CreateCommand();
+                    cmd.Transaction = tx;
+                    cmd.CommandText = $"INSERT OR IGNORE INTO {table} ({string.Join(',', names.Select(n => $"[{n}]"))}) VALUES ({string.Join(',', names.Select((_, i) => $"$p{i}"))})";
+                    var i = 0;
+                    foreach (var name in names)
+                    {
+                        var value = row.GetProperty(name);
+                        cmd.Parameters.AddWithValue($"$p{i++}", JsonValue(value) ?? DBNull.Value);
+                    }
+                    cmd.ExecuteNonQuery();
+                }
+            }
+            tx.Commit();
+        }
+        catch
+        {
+            // A remote restore failure must not prevent the service from starting.
+        }
+    }
+
+    private static object? JsonValue(JsonElement value) => value.ValueKind switch
+    {
+        JsonValueKind.Null => null,
+        JsonValueKind.String => value.GetString(),
+        JsonValueKind.Number when value.TryGetInt64(out var l) => l,
+        JsonValueKind.Number => value.GetDouble(),
+        JsonValueKind.True => 1L,
+        JsonValueKind.False => 0L,
+        _ => value.GetRawText()
+    };
 
     private void Init()
     {

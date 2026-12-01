@@ -6,3 +6,7 @@
 *.suo
 
 server/NoxServer/data/
+*.env
+*.env.*
+*firebase-adminsdk*.json
+service-account*.json

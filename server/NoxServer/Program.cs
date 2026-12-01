@@ -20,7 +20,21 @@ var root = builder.Environment.ContentRootPath;
 var dataDir = Path.GetFullPath(Path.Combine(root, opts.DataDir));
 Directory.CreateDirectory(dataDir);
 
-var db = new Db(Path.Combine(dataDir, "nox.db"));
+using var startupLoggerFactory = LoggerFactory.Create(_ => { });
+var firestore = FirestoreMirror.TryCreate(builder.Configuration, startupLoggerFactory.CreateLogger<FirestoreMirror>());
+var db = new Db(Path.Combine(dataDir, "nox.db"), firestore);
+if (firestore != null)
+{
+    try
+    {
+        firestore.TestAsync().GetAwaiter().GetResult();
+        startupLoggerFactory.CreateLogger<FirestoreMirror>().LogInformation("Firestore yazma testi başarılı.");
+    }
+    catch (Exception ex)
+    {
+        startupLoggerFactory.CreateLogger<FirestoreMirror>().LogError(ex, "Firestore yazma testi başarısız.");
+    }
+}
 var template = new ClientTemplate(Path.GetFullPath(Path.Combine(root, opts.ClientExePath)));
 var http = new HttpClient(new HttpClientHandler { AllowAutoRedirect = false }) { Timeout = TimeSpan.FromSeconds(10) };
 var panelUrl = string.IsNullOrWhiteSpace(opts.PanelUrl) ? $"http://localhost:{opts.PanelPort}" : opts.PanelUrl.TrimEnd('/');
