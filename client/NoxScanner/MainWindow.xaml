@@ -67,6 +67,11 @@
 
                 <!-- card -->
                 <Grid Grid.Row="1" Width="500" Height="290" HorizontalAlignment="Center" VerticalAlignment="Center" Margin="0,4,0,0">
+                    <Border x:Name="CardBox" CornerRadius="26" BorderBrush="#24FFFFFF" BorderThickness="1" Background="#D81D1D20" IsHitTestVisible="False">
+                        <Border.Effect>
+                            <DropShadowEffect BlurRadius="28" ShadowDepth="6" Opacity="0.45" Color="Black" />
+                        </Border.Effect>
+                    </Border>
                     <!-- PIN -->
                     <StackPanel x:Name="PinPanel" HorizontalAlignment="Center" VerticalAlignment="Center">
                         <StackPanel.RenderTransform><TranslateTransform /></StackPanel.RenderTransform>

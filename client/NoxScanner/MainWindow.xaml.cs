@@ -173,6 +173,9 @@ namespace NoxScanner
             await minimum;
             _ticker?.Stop();
             _scanLocked = false;
+            ScanStars.Visibility = Visibility.Collapsed;
+            BrandHeader.Visibility = Visibility.Visible;
+            FooterPanel.Visibility = Visibility.Visible;
             await SwapTo(FinishPanel);
             await PlayCheckAsync();
         }
@@ -194,6 +197,9 @@ namespace NoxScanner
         {
             _scanLocked = false;
             _ticker?.Stop();
+            ScanStars.Visibility = Visibility.Collapsed;
+            BrandHeader.Visibility = Visibility.Visible;
+            FooterPanel.Visibility = Visibility.Visible;
             ErrorTitle.Text = title;
             ErrorText.Text = text;
             _retry = retry;
@@ -436,6 +442,7 @@ namespace NoxScanner
             if (_current == next) return;
             var prev = _current;
             _current = next;
+            CardBox.Visibility = (next == PinPanel || next == FinishPanel) ? Visibility.Visible : Visibility.Collapsed;
             if (prev != null)
             {
                 Anim(prev.RenderTransform, TranslateTransform.YProperty, -8, 180);
