@@ -13,7 +13,7 @@
   async function load() {
     const d = await api('/api/team');
     const members = d.members;
-    document.getElementById('limit').textContent = `${members.length - 1} / ${d.max} üye`;
+    document.getElementById('limit').textContent = `${members.length} / ${d.max} üye · ${d.max} kişilik paket`;
     rowsEl.innerHTML = members.map(m => {
       const owner = m.role === 'owner';
       return `<tr>

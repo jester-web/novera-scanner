@@ -27,14 +27,16 @@
   const userSearch = document.getElementById('userSearch');
 
   function formatSub(u) {
-    if (u.role === 'super' || isUnlimitedSub(u.expires_at)) {
-      return badge('ok', u.subscription_plan || 'Sınırsız', true);
+    if (u.role === 'super') return badge('ok', u.subscription_plan || 'Sınırsız', true);
+    const seatMeta = u.max_members ? `<span class="dim" style="display:block;font-size:11.5px;margin-top:2px">${esc(u.max_members)} kişilik paket</span>` : '';
+    if (isUnlimitedSub(u.expires_at)) {
+      return `${badge('ok', u.subscription_plan || 'Sınırsız', true)}${seatMeta}`;
     }
     if (!u.expires_at) return '<span class="dim">Abonelik yok</span>';
     const active = new Date(u.expires_at).getTime() > Date.now();
     const planText = u.subscription_plan ? `<b style="display:block;font-size:12.5px">${esc(u.subscription_plan)}</b>` : '';
     return active
-      ? `${planText}<span class="mono dim" style="font-size:12px">${esc(fmt(u.expires_at))}</span>`
+      ? `${planText}<span class="mono dim" style="font-size:12px">${esc(fmt(u.expires_at))}</span>${seatMeta}`
       : `${badge('expired', 'Süresi doldu')}<span class="dim mono" style="display:block;font-size:11.5px;margin-top:2px">${esc(fmt(u.expires_at))}</span>`;
   }
 
@@ -68,7 +70,7 @@
         <td>${serverCell(u)}</td>
         <td>${ownerCell(u)}</td>
         <td>${formatSub(u)}</td>
-        <td>${esc(u.member_count)} üye</td>
+        <td class="mono">${u.role === 'super' ? `${esc(u.member_count)} üye` : `${esc(u.member_count)} / ${esc(u.max_members || 15)} üye`}</td>
         <td>${esc(u.pin_count)} / ${esc(u.scan_count)}</td>
         <td>${u.disabled ? badge('expired', 'Devre dışı', true) : badge('ok', 'Aktif', true)}</td>
         <td class="actions">${u.role === 'super' ? '' : `
@@ -101,17 +103,30 @@
     discordModalTimer = setTimeout(() => updateDiscordModalPreview(discordModalInput.value), 300);
   });
 
+  const subMaxMembers = document.getElementById('subMaxMembers');
+  function syncSeatPresets(val) {
+    document.querySelectorAll('[data-seat-preset]').forEach(b => b.classList.toggle('active', String(val) === b.dataset.seatPreset));
+  }
+  document.querySelectorAll('[data-seat-preset]').forEach(btn => btn.addEventListener('click', () => {
+    subMaxMembers.value = btn.dataset.seatPreset;
+    syncSeatPresets(subMaxMembers.value);
+  }));
+  subMaxMembers.addEventListener('input', () => syncSeatPresets(subMaxMembers.value.trim()));
+
   userRows.addEventListener('click', e => {
     const t = e.target.closest('button'); if (!t) return;
     if (t.dataset.sub) {
       const u = users.find(x => String(x.id) === t.dataset.sub); if (!u) return;
       activeSubUser = u;
+      const seats = u.max_members || 5;
       document.getElementById('subModalTitle').textContent = `${u.server_name || u.username} · Abonelik`;
       document.getElementById('subModalCurrent').textContent = isUnlimitedSub(u.expires_at)
-        ? `Mevcut plan: ${u.subscription_plan || 'Sınırsız'}`
+        ? `Mevcut plan: ${u.subscription_plan || 'Sınırsız'} · ${seats} kişilik ekip`
         : u.expires_at
-          ? `Mevcut plan: ${u.subscription_plan || 'Aktif'} · Bitiş: ${fmt(u.expires_at)}`
+          ? `Mevcut plan: ${u.subscription_plan || 'Aktif'} · ${seats} kişilik ekip · Bitiş: ${fmt(u.expires_at)}`
           : 'Mevcut abonelik: Yok';
+      subMaxMembers.value = String(seats);
+      syncSeatPresets(seats);
       document.getElementById('subCustomDays').value = '30';
       document.getElementById('subRevokeBtn').hidden = !u.expires_at;
       openModal('subModal');
@@ -140,7 +155,13 @@
   async function applySubscription(body, successText) {
     if (!activeSubUser) return;
     try {
-      await api(`/api/super/users/${activeSubUser.id}/subscription`, { body });
+      const payload = { ...body };
+      if (!payload.revoke) {
+        const seats = parseInt(subMaxMembers.value, 10);
+        if (!seats || seats < 1 || seats > 500) { toast('Ekip kişi limiti 1-500 arası olmalı.', true); return; }
+        payload.maxMembers = seats;
+      }
+      await api(`/api/super/users/${activeSubUser.id}/subscription`, { body: payload });
       closeModal('subModal');
       toast(successText);
       loadUsers();

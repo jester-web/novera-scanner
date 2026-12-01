@@ -5,21 +5,24 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Ekip · NOX Panel</title>
   <link rel="icon" href="/shared/logo.svg">
-  <link rel="stylesheet" href="/panel.css?v=20261201-theme-1">
+  <link rel="stylesheet" href="/panel.css?v=20261201-discord-2">
 </head>
 <body>
   <main>
     <div class="content">
       <section class="card">
         <div class="card-head"><h2>Üye ekle</h2><p id="limit"></p></div>
-        <form class="card-pad row" id="add">
-          <label class="field grow">Discord ID<input class="input" name="discordId" inputmode="numeric" pattern="[0-9]{15,22}" placeholder="Örn. 123456789012345678" required><span class="hint">Discord geliştirici modunda kullanıcıya sağ tıklayıp ID’yi kopyala.</span></label>
+        <form class="card-pad row" id="add" style="padding-bottom:10px">
+          <label class="field grow">Discord ID<input class="input mono" name="discordId" inputmode="numeric" pattern="[0-9]{15,22}" maxlength="22" placeholder="Örn. 123456789012345678" required></label>
           <label class="field">Rol
             <select class="input" name="role" style="width:150px"><option value="staff">Yetkili</option><option value="viewer">İzleyici</option></select>
           </label>
           <button class="btn primary" type="submit">Ekle</button>
         </form>
-        <div class="card-pad" style="padding-top:0"><span class="msg" id="addMsg"></span></div>
+        <div class="card-pad" style="padding-top:0;display:grid;gap:6px">
+          <span class="dim" style="font-size:12px">Discord geliştirici modunda kullanıcıya sağ tıklayıp ID’yi kopyala.</span>
+          <span class="msg" id="addMsg"></span>
+        </div>
       </section>
 
       <section class="card">
@@ -39,7 +42,7 @@
       </section>
     </div>
   </main>
-  <script src="/panel.js"></script>
-  <script src="/team.js"></script>
+  <script src="/panel.js?v=20261201-discord-2"></script>
+  <script src="/team.js?v=20261201-discord-2"></script>
 </body>
 </html>

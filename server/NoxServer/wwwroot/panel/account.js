@@ -46,6 +46,7 @@
           <div class="card"><small>Rol</small><b>${esc(role)}</b></div>
           <div class="card"><small>Oturum hakkı</small><b>${esc(sessionLabel)}</b></div>
           <div class="card"><small>Plan</small><b>${esc(planLabel)}</b></div>
+          <div class="card"><small>Ekip paketi</small><b>${esc(me.member_count ?? 1)} / ${esc(me.max_members ?? 15)} kişi</b></div>
           <div class="card"><small>Abonelik bitişi</small><b>${esc(expiryLabel)}</b></div>
         </div>
       </div>
