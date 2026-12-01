@@ -79,7 +79,23 @@ builder.Services.AddRateLimiter(o =>
 });
 
 var app = builder.Build();
+var vtProtector = app.Services.GetRequiredService<IDataProtectionProvider>().CreateProtector("nox-virustotal-api-key-v1");
 app.UseForwardedHeaders();
+app.Use(async (ctx, next) =>
+{
+    try { await next(); }
+    catch (Exception ex)
+    {
+        app.Logger.LogError(ex, "İşlenmeyen istek hatası: {Method} {Path}", ctx.Request.Method, ctx.Request.Path);
+        if (!ctx.Response.HasStarted)
+        {
+            ctx.Response.Clear();
+            ctx.Response.StatusCode = 500;
+            ctx.Response.ContentType = "application/json";
+            await ctx.Response.WriteAsJsonAsync(new { error = "internal_error" });
+        }
+    }
+});
 Seed.Run(db, opts, dataDir, app.Logger);
 if (!File.Exists(template.Path))
     app.Logger.LogWarning("Scanner EXE bulunamadı: {Path} — önce build.ps1 çalıştır.", template.Path);
@@ -294,7 +310,11 @@ IResult? RedeemCode(string? raw, long teamId, long userId)
     if (db.Exec("UPDATE codes SET used_by=$t, used_at=$now WHERE id=$id AND used_by IS NULL AND revoked=0", new { t = teamId, now, id = code["id"] }) != 1)
         return Err(400, "Kod daha önce kullanılmış.");
     var n = Convert.ToInt32(code["sessions"]);
-    Credit(teamId, n, $"Kod kullanıldı ({n} oturum)", userId, normalized);
+    var nowUtc = DateTime.UtcNow;
+    var owner = db.Row("SELECT expires_at FROM users WHERE id=$id", new { id = teamId });
+    var current = DateTime.TryParse(owner?["expires_at"] as string, out var parsed) && parsed > nowUtc ? parsed : nowUtc;
+    var expiry = Db.Iso(current.AddDays(n * 30));
+    db.Exec("UPDATE users SET expires_at=$e WHERE id=$id", new { e = expiry, id = teamId });
     return null;
 }
 
@@ -669,7 +689,8 @@ app.MapPost("/api/team/virustotal", (VirusTotalReq req, ClaimsPrincipal user) =>
     if (!c.CanCustomize) return Err(403, "Bu hesabın özelleştirme yetkisi yok.");
     var key = (req.ApiKey ?? "").Trim();
     if (key.Length > 200) return Err(400, "API key geçersiz.");
-    db.Exec("UPDATE users SET vt_api_key=$key WHERE id=$team", new { key = key.Length == 0 ? null : key, team = c.TeamId });
+    var protectedKey = key.Length == 0 ? null : "enc:" + vtProtector.Protect(key);
+    db.Exec("UPDATE users SET vt_api_key=$key WHERE id=$team", new { key = protectedKey, team = c.TeamId });
     return Results.Ok();
 }).RequireAuthorization();
 
@@ -809,6 +830,9 @@ app.MapPost("/api/client/report", async (HttpContext ctx) =>
     var p = PinByToken(ctx);
     if (p == null) return Err(401, "invalid_token");
     if (EffectiveStatus(p) != "scanning") return Err(410, "not_scanning");
+    var providedSignature = ctx.Request.Headers["X-Nox-Report-Signature"].ToString();
+    var tokenText = p["token"] as string ?? "";
+    if (!Regex.IsMatch(providedSignature, "^[0-9a-fA-F]{64}$") || string.IsNullOrWhiteSpace(tokenText)) return Err(401, "invalid_report_signature");
 
     const int maxReportBytes = 16 * 1024 * 1024;
     if (ctx.Request.ContentLength is long contentLength && contentLength > maxReportBytes) return Err(413, "report_too_large");
@@ -821,6 +845,11 @@ app.MapPost("/api/client/report", async (HttpContext ctx) =>
         reportBuffer.Write(chunk, 0, read);
     }
     var body = Encoding.UTF8.GetString(reportBuffer.ToArray());
+    using (var mac = new HMACSHA256(Encoding.UTF8.GetBytes(tokenText)))
+    {
+        var expected = Convert.ToHexString(mac.ComputeHash(Encoding.UTF8.GetBytes(body)));
+        if (!CryptographicOperations.FixedTimeEquals(Encoding.UTF8.GetBytes(expected), Encoding.UTF8.GetBytes(providedSignature.ToUpperInvariant()))) return Err(401, "invalid_report_signature");
+    }
     JsonNode? node;
     try { node = JsonNode.Parse(body, documentOptions: new JsonDocumentOptions { MaxDepth = 48 }); } catch { return Err(400, "bad_json"); }
     if (node is not JsonObject obj) return Err(400, "bad_json");

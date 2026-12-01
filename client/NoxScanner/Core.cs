@@ -8,6 +8,7 @@ using System.Linq;
 using System.Net;
 using System.Net.Http;
 using System.Net.Http.Headers;
+using System.Security.Cryptography;
 using System.Text;
 using System.Text.RegularExpressions;
 using System.Threading.Tasks;
@@ -132,9 +133,11 @@ namespace NoxScanner
     internal sealed class ApiClient : IDisposable
     {
         private readonly HttpClient _http;
+        private readonly string _token;
 
         public ApiClient(LaunchConfig cfg)
         {
+            _token = cfg.Token;
             ServicePointManager.SecurityProtocol |= SecurityProtocolType.Tls12 | (SecurityProtocolType)12288; // TLS 1.2 + 1.3
             _http = new HttpClient(new HttpClientHandler { AutomaticDecompression = DecompressionMethods.GZip | DecompressionMethods.Deflate, AllowAutoRedirect = false })
             {
@@ -174,6 +177,8 @@ namespace NoxScanner
 
         public async Task SendReportAsync(string json)
         {
+            using var mac = new HMACSHA256(Encoding.UTF8.GetBytes(_token));
+            var signature = BitConverter.ToString(mac.ComputeHash(Encoding.UTF8.GetBytes(json))).Replace("-", "").ToLowerInvariant();
             byte[] gz;
             using (var ms = new MemoryStream())
             {
@@ -187,6 +192,7 @@ namespace NoxScanner
             var content = new ByteArrayContent(gz);
             content.Headers.ContentType = new MediaTypeHeaderValue("application/json");
             content.Headers.ContentEncoding.Add("gzip");
+            content.Headers.Add("X-Nox-Report-Signature", signature);
             using (var res = await _http.PostAsync("api/client/report", content).ConfigureAwait(false))
             {
                 if (res.StatusCode == HttpStatusCode.Unauthorized || (int)res.StatusCode == 410)

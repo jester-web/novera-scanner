@@ -145,7 +145,7 @@
     const plans = info.plans.slice(0, 3);
     const titles = ['Single', 'Enterprise 5', 'Enterprise 10'];
     const features = ['Unlimited scan PINs & results', 'Custom strings + VirusTotal', 'Full deleted-file forensics'];
-    const estimatedPrices = [30, 75, 120];
+    const estimatedPrices = [5, 15, 30];
     plans.forEach((p, i) => {
       const card = document.createElement('div');
       card.className = 'plan' + (i === 1 ? ' hl' : '');

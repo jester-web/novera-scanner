@@ -22,6 +22,7 @@
       <tr>
         <td><b>${esc(u.server_name || '—')}</b></td>
         <td>${u.discord_id ? `<code class="mono">${esc(u.discord_id)}</code>` : '<span class="dim">Discord ID bağlı değil</span>'}${u.role === 'super' ? ' ' + badge('info', 'süper') : ''}</td>
+        <td>${u.role === 'super' ? '<b>Sınırsız</b>' : (u.expires_at ? `<span class="mono">${esc(fmt(u.expires_at))}</span>` : '<span class="dim">Abonelik yok</span>')}</td>
         <td><b style="font-variant-numeric:tabular-nums">${u.role === 'super' ? '∞' : esc(u.credits)}</b></td>
         <td>${esc(u.member_count)} üye</td>
         <td>${esc(u.pin_count)} / ${esc(u.scan_count)}</td>

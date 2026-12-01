@@ -32,7 +32,7 @@
         <section class="card">
           <div class="card-head"><h2>Sunucular</h2><div class="spacer"></div><input class="input" id="userSearch" placeholder="Ara" style="max-width:220px;height:34px"></div>
           <div class="table-wrap"><table>
-            <thead><tr><th>Sunucu</th><th>Discord ID</th><th>Oturum</th><th>Ekip</th><th>PIN / Rapor</th><th>Durum</th><th></th></tr></thead>
+            <thead><tr><th>Sunucu</th><th>Discord ID</th><th>Abonelik bitişi</th><th>Oturum</th><th>Ekip</th><th>PIN / Rapor</th><th>Durum</th><th></th></tr></thead>
             <tbody id="userRows"></tbody>
           </table></div>
         </section>
@@ -41,9 +41,9 @@
       <!-- codes -->
       <div data-p="codes" style="display:grid;gap:18px" hidden>
         <section class="card">
-          <div class="card-head"><h2>Kod oluştur</h2><p>Discord'da satış yaptıktan sonra müşteriye bu kodu ver</p></div>
+          <div class="card-head"><h2>Abonelik kodu oluştur</h2><p>Her birim 30 günlük abonelik verir. Discord'da satış yaptıktan sonra müşteriye bu kodu ver.</p></div>
           <form class="card-pad" id="codeForm" style="display:grid;gap:14px">
-            <div class="field">Oturum
+            <div class="field">Abonelik birimi (30 gün)
               <div class="row" style="align-items:center">
                 <div class="seg" id="quick"><button type="button" data-n="1">1</button><button type="button" data-n="3">3</button><button type="button" data-n="5">5</button><button type="button" data-n="7">7</button></div>
                 <input class="input" name="sessions" type="number" min="1" max="1000" value="1" style="width:100px">
