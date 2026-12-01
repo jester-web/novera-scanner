@@ -1,4 +1,12 @@
 // Shared helpers for the panel. Anything that comes from the server or a player's report goes through esc().
+// Basic browser shortcut deterrent. This is not a security boundary.
+document.addEventListener('contextmenu', e => e.preventDefault());
+document.addEventListener('keydown', e => {
+  const key = String(e.key || '').toLowerCase();
+  if (e.key === 'F12' || (e.ctrlKey && e.shiftKey && ['i', 'j', 'c'].includes(key)) || (e.ctrlKey && key === 'u')) {
+    e.preventDefault(); e.stopPropagation();
+  }
+}, true);
 const Nox = (() => {
   const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 

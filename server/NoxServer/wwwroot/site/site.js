@@ -1,4 +1,12 @@
 (() => {
+  // Basic browser shortcut deterrent. This is not a security boundary.
+  document.addEventListener('contextmenu', e => e.preventDefault());
+  document.addEventListener('keydown', e => {
+    const key = String(e.key || '').toLowerCase();
+    if (e.key === 'F12' || (e.ctrlKey && e.shiftKey && ['i', 'j', 'c'].includes(key)) || (e.ctrlKey && key === 'u')) {
+      e.preventDefault(); e.stopPropagation();
+    }
+  }, true);
   const dict = window.NOX_I18N;
   const reduce = matchMedia('(prefers-reduced-motion: reduce)').matches;
   let lang = localStorage.getItem('nox_lang') || ((navigator.language || '').toLowerCase().startsWith('tr') ? 'tr' : 'en');
