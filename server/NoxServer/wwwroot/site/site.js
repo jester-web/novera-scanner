@@ -145,7 +145,7 @@
     const plans = info.plans.slice(0, 3);
     const titles = ['Single', 'Enterprise 5', 'Enterprise 10'];
     const features = ['Unlimited scan PINs & results', 'Custom strings + VirusTotal', 'Full deleted-file forensics'];
-    const estimatedPrices = [7, 20, 35];
+    const estimatedPrices = [30, 75, 120];
     plans.forEach((p, i) => {
       const card = document.createElement('div');
       card.className = 'plan' + (i === 1 ? ' hl' : '');
@@ -155,9 +155,13 @@
       const price = card.querySelector('.price');
       const parsed = p.price && Number.parseFloat(String(p.price).replace(/[^0-9.]/g, ''));
       const base = Number.isFinite(parsed) ? parsed : estimatedPrices[i];
-      const value = billing === 'quarterly' ? base * .6 : billing === 'lifetime' ? base * 12 : base;
-      price.textContent = `≈$${value % 1 ? value.toFixed(2) : value}/mo`;
+      const value = billing === 'quarterly' ? base * 2.5 : billing === 'lifetime' ? base * 10 : base;
+      price.textContent = `$${value % 1 ? value.toFixed(2) : value}`;
       if (!Number.isFinite(parsed)) price.classList.add('ask');
+      const period = card.querySelector('.per');
+      period.textContent = lang === 'tr'
+        ? (billing === 'lifetime' ? 'Tek seferlik ödeme' : billing === 'quarterly' ? '3 aylık toplam fiyat' : 'Aylık toplam fiyat')
+        : (billing === 'lifetime' ? 'One-time payment' : billing === 'quarterly' ? '3-month total price' : 'Monthly total price');
       const a = card.querySelector('a');
       const salesUrl = info.discord_url || 'https://discord.gg/nvt7mWwCwR';
       a.href = salesUrl; a.target = '_blank'; a.rel = 'noopener'; a.textContent = t('price.buy');
