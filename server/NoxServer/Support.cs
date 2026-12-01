@@ -194,5 +194,14 @@ public static class Seed
                 db.Exec("INSERT INTO signatures(type,value,label,severity,enabled,created_at) VALUES($type,$value,$label,$sev,1,$t)",
                     new { type, value, label, sev, t = Db.Now() });
         }
+
+        if (db.Scalar("SELECT COUNT(*) FROM notifications") is long nc && nc == 0)
+        {
+            var ruleCount = db.Scalar("SELECT COUNT(*) FROM signatures WHERE enabled=1 AND owner_id IS NULL") ?? 0;
+            db.Exec("INSERT INTO notifications(tag,title,body,created_at) VALUES($tag,$title,$body,$t)",
+                new { tag = "Sürüm", title = "Yeni tarama kuralları yayınlandı", body = $"Aktif kural sayısı: {ruleCount} kural", t = Db.Now() });
+            db.Exec("INSERT INTO notifications(tag,title,body,created_at) VALUES($tag,$title,$body,$t)",
+                new { tag = "Sürüm", title = "Scanner EXE güncellendi: v1.0.2", body = "SteamID64 iz toplama, tarama kilit koruması ve yarıda kesilme bildirimi eklendi. Güncel EXE otomatik olarak sunulur.", t = Db.Now() });
+        }
     }
 }

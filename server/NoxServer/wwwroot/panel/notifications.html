@@ -1,0 +1,54 @@
+<!doctype html>
+<html lang="tr">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Bildirimler · NOX Panel</title>
+  <link rel="icon" href="/shared/logo.svg">
+  <link rel="stylesheet" href="/panel.css?v=20261201-notif-1">
+</head>
+<body>
+  <main>
+    <div class="content">
+      <div class="notif-head">
+        <h1>Bildirimler</h1>
+        <p>Ekip duyuruları ve yeni güncellemeler burada görünür.</p>
+      </div>
+
+      <section class="card" id="notifCompose" hidden>
+        <div class="card-head"><h2>Yeni güncelleme paylaş</h2><p>Tüm panel kullanıcılarına anlık görünür</p></div>
+        <form class="card-pad" id="notifForm" style="display:grid;gap:12px">
+          <div class="row">
+            <label class="field">Etiket
+              <select class="input" name="tag" style="width:140px">
+                <option value="Sürüm">Sürüm</option>
+                <option value="Kurallar">Kurallar</option>
+                <option value="Duyuru">Duyuru</option>
+              </select>
+            </label>
+            <label class="field grow">Başlık
+              <input class="input" name="title" maxlength="140" placeholder="Örn. Scanner EXE güncellendi: v1.0.3" required>
+            </label>
+          </div>
+          <label class="field">Açıklama
+            <input class="input" name="body" maxlength="500" placeholder="Örn. Yeni bir Scanner EXE sürümü yayında. Programı tekrar indirip güncel sürümü kullanın.">
+          </label>
+          <div class="row">
+            <button class="btn primary" type="submit">Paylaş</button>
+            <span class="msg" id="notifMsg"></span>
+          </div>
+        </form>
+      </section>
+
+      <section class="card">
+        <div class="card-head"><b>Yeni güncellemeler</b></div>
+        <div class="notif-list" id="notifList">
+          <div class="empty">Yükleniyor…</div>
+        </div>
+      </section>
+    </div>
+  </main>
+  <script src="/panel.js?v=20261201-notif-1"></script>
+  <script src="/notifications.js?v=20261201-notif-1"></script>
+</body>
+</html>

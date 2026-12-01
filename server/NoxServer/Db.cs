@@ -132,7 +132,7 @@ public sealed class Db
             lock (_backupGate)
             {
                 var snapshot = new Dictionary<string, object?>();
-                foreach (var table in new[] { "users", "pins", "scans", "signatures", "licenses", "codes", "plans", "settings", "credit_log", "audit_log" })
+                foreach (var table in new[] { "users", "pins", "scans", "signatures", "licenses", "codes", "plans", "settings", "credit_log", "audit_log", "notifications" })
                     snapshot[table] = Rows($"SELECT * FROM {table}");
                 var json = JsonSerializer.Serialize(snapshot);
                 var temp = _backupPath + ".tmp";
@@ -189,7 +189,7 @@ public sealed class Db
             var payload = _firestore.LoadSnapshotAsync().GetAwaiter().GetResult();
             if (string.IsNullOrWhiteSpace(payload)) return;
             using var doc = JsonDocument.Parse(payload);
-            var order = new[] { "users", "plans", "settings", "signatures", "licenses", "codes", "pins", "credit_log", "audit_log", "scans" };
+            var order = new[] { "users", "plans", "settings", "signatures", "licenses", "codes", "pins", "credit_log", "audit_log", "scans", "notifications" };
             using var c = Open();
             using var tx = c.BeginTransaction();
             foreach (var table in order)
@@ -356,6 +356,13 @@ public sealed class Db
                 created_at TEXT NOT NULL
             );
             CREATE INDEX IF NOT EXISTS ix_audit_team ON audit_log(team_id, id DESC);
+            CREATE TABLE IF NOT EXISTS notifications (
+                id INTEGER PRIMARY KEY AUTOINCREMENT,
+                tag TEXT NOT NULL DEFAULT 'Sürüm',
+                title TEXT NOT NULL,
+                body TEXT,
+                created_at TEXT NOT NULL
+            );
             """;
         cmd.ExecuteNonQuery();
 

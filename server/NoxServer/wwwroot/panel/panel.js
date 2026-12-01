@@ -57,6 +57,7 @@ const Nox = (() => {
     scans: 'M4 6h16M4 12h16M4 18h10',
     leaderboard: 'M8 21h8M12 17v4M7 4h10v4a5 5 0 0 1-10 0V4ZM4 5h3v3a3 3 0 0 1-3-3ZM20 5h-3v3a3 3 0 0 0 3-3Z',
     lookup: 'M11 19a8 8 0 1 1 0-16 8 8 0 0 1 0 16ZM21 21l-4.35-4.35',
+    notifications: 'M18 8a6 6 0 0 0-12 0c0 7-3 9-3 9h18s-3-2-3-9M13.73 21a2 2 0 0 1-3.46 0',
     overview: 'M4 19V5M4 19h16M8 15v-3M12 15V8M16 15v-6',
     custom: 'M12 3a9 9 0 1 0 0 18c1.1 0 1.6-.8 1.6-1.6 0-.9-.7-1.4-.7-2.2 0-.9.7-1.5 1.6-1.5H17a4 4 0 0 0 4-4c0-4.7-4-8.7-9-8.7ZM7.5 11.5h.01M10.5 7.5h.01M15 8.5h.01',
     strings: 'M4 5h16M4 12h16M4 19h16',
@@ -94,6 +95,9 @@ const Nox = (() => {
           ${link('/panel/sessions.html', 'sessions', 'Oturumlar', manage)}
           ${link('/panel/account.html', 'account', 'Hesap')}
 ${me.role === 'super' ? `<div class="sep"></div>${link('/panel/super.html', 'super', 'Yönetim')}` : ''}
+        </nav>
+        <nav class="side-nav side-bottom">
+          ${link('/panel/notifications.html', 'notifications', 'Bildirimler')}
         </nav>
         <div class="side-foot">
           <div class="profile-avatar">${me.avatar_url ? `<img src="${esc(me.avatar_url)}" alt="">` : ''}</div><div><b></b><span>${esc(L.role[me.role === 'super' ? 'super' : me.team_role])}</span></div>

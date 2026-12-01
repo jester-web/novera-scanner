@@ -136,7 +136,7 @@ var legacyPanelPages = new HashSet<string>(StringComparer.OrdinalIgnoreCase)
 var panelAssetNames = new HashSet<string>(StringComparer.OrdinalIgnoreCase)
 {
     "/panel.css", "/panel.js", "/login.js", "/dashboard.js", "/customize.js",
-    "/custom-strings.js", "/overview.js", "/leaderboard.js", "/lookup.js", "/team.js", "/sessions.js", "/account.js", "/scan.js", "/super.js"
+    "/custom-strings.js", "/overview.js", "/leaderboard.js", "/lookup.js", "/notifications.js", "/team.js", "/sessions.js", "/account.js", "/scan.js", "/super.js"
 };
 var cleanPages = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase)
 {
@@ -152,6 +152,7 @@ var cleanPages = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase
     ["/panel/scans"] = "/panel/scans.html",
     ["/panel/leaderboard"] = "/panel/leaderboard.html",
     ["/panel/lookup"] = "/panel/lookup.html",
+    ["/panel/notifications"] = "/panel/notifications.html",
     ["/panel/scan"] = "/panel/scan.html",
     ["/panel/customize"] = "/panel/customize.html",
     ["/panel/custom-strings"] = "/panel/custom-strings.html",
@@ -300,6 +301,11 @@ void NotifyTeam(long teamId, string kind = "refresh")
 {
     if (!teamStreams.TryGetValue(teamId, out var subs)) return;
     foreach (var ch in subs.Values) ch.Writer.TryWrite(kind);
+}
+void NotifyAllTeams(string kind = "refresh")
+{
+    foreach (var subs in teamStreams.Values)
+        foreach (var ch in subs.Values) ch.Writer.TryWrite(kind);
 }
 
 static string? DiscordAvatarUrl(object? discordId, object? avatarHash) =>
@@ -831,6 +837,14 @@ app.MapGet("/api/lookup", (string? q, ClaimsPrincipal user) =>
         linked_discord = linkedDiscord.Take(20).ToArray(),
         linked_steam = linkedSteam.Take(20).ToArray()
     });
+}).RequireAuthorization();
+
+app.MapGet("/api/notifications", (HttpContext ctx, ClaimsPrincipal user) =>
+{
+    ctx.Response.Headers.CacheControl = "no-store";
+    var c = Ctx(user);
+    var items = db.Rows("SELECT id,tag,title,body,created_at FROM notifications ORDER BY id DESC LIMIT 50");
+    return Results.Json(new { items, can_post = c.IsSuper });
 }).RequireAuthorization();
 
 // ---------- pins ----------
@@ -1606,6 +1620,10 @@ super.MapPost("/signatures", (SignatureReq req, ClaimsPrincipal me) =>
     var id = db.Insert("INSERT INTO signatures(type,value,label,severity,enabled,created_at) VALUES($type,$value,$label,$sev,1,$t)",
         new { type, value, label = (req.Label ?? "").Trim(), sev, t = Db.Now() });
     Audit(Ctx(me), "super.signature.created", id.ToString(), type);
+    var totalRules = db.Scalar("SELECT COUNT(*) FROM signatures WHERE enabled=1 AND owner_id IS NULL") ?? 0;
+    db.Exec("INSERT INTO notifications(tag,title,body,created_at) VALUES('Sürüm','Yeni tarama kuralları yayınlandı',$body,$t)",
+        new { body = $"Güncel aktif kural sayısı: {totalRules} kural", t = Db.Now() });
+    NotifyAllTeams();
     return Results.Json(new { id });
 });
 
@@ -1620,6 +1638,30 @@ super.MapDelete("/signatures/{id:long}", (long id, ClaimsPrincipal me) =>
 {
     var changed = db.Exec("DELETE FROM signatures WHERE id=$id", new { id });
     if (changed > 0) Audit(Ctx(me), "super.signature.deleted", id.ToString());
+    return changed > 0 ? Results.Ok() : Err(404, "Bulunamadı.");
+});
+
+super.MapPost("/notifications", (NotificationReq req, ClaimsPrincipal me) =>
+{
+    var title = Clean(req.Title, 140);
+    if (string.IsNullOrWhiteSpace(title)) return Err(400, "Başlık gerekli.");
+    var tag = Clean(req.Tag, 24) ?? "Sürüm";
+    var body = Clean(req.Body, 500) ?? "";
+    var id = db.Insert("INSERT INTO notifications(tag,title,body,created_at) VALUES($tag,$title,$body,$t)",
+        new { tag, title, body, t = Db.Now() });
+    Audit(Ctx(me), "super.notification.created", id.ToString(), title);
+    NotifyAllTeams();
+    return Results.Json(new { id });
+});
+
+super.MapDelete("/notifications/{id:long}", (long id, ClaimsPrincipal me) =>
+{
+    var changed = db.Exec("DELETE FROM notifications WHERE id=$id", new { id });
+    if (changed > 0)
+    {
+        Audit(Ctx(me), "super.notification.deleted", id.ToString());
+        NotifyAllTeams();
+    }
     return changed > 0 ? Results.Ok() : Err(404, "Bulunamadı.");
 });
 
@@ -1664,3 +1706,4 @@ record SignatureReq(string? Type, string? Value, string? Label, string? Severity
 record CustomStringsReq(string? Type, string? Value, string? Label, string? Severity);
 record BulkStringsReq(string? Lines);
 record VirusTotalReq(string? ApiKey);
+record NotificationReq(string? Tag, string? Title, string? Body);
