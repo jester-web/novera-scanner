@@ -1,0 +1,67 @@
+<!doctype html>
+<html lang="tr">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Sıralama · Novera Panel</title>
+  <link rel="icon" href="/shared/logo.svg">
+  <link rel="stylesheet" href="/panel.css?v=20261201-novera-1">
+</head>
+<body>
+  <main>
+    <div class="content">
+      <div class="lb-head">
+        <h1>Sıralama</h1>
+        <p>Tüm Novera Scanner kullanıcılarının yarıştığı genel sıralama. Ekip sekmesinde kendi organizasyonunun haftalık tarama tablosu var.</p>
+      </div>
+
+      <div class="lb-controls">
+        <div class="lb-pills" id="scopePills">
+          <button type="button" data-scope="global" class="active">Genel sıralama</button>
+          <button type="button" data-scope="team">Ekibim</button>
+        </div>
+        <div class="lb-row">
+          <div class="lb-pills" id="rangePills">
+            <button type="button" data-range="week" class="active">Bu hafta</button>
+            <button type="button" data-range="month">Son 30 gün</button>
+          </div>
+          <span class="lb-dates" id="periodDates"></span>
+        </div>
+      </div>
+
+      <section class="card lb-summary">
+        <div><small>Senin sıran</small><strong id="myRank">—</strong></div>
+        <div><small>Tespit edilen hile</small><strong id="myDetected">0</strong></div>
+        <div><small>Tamamlanan tarama</small><strong id="myScans">0</strong></div>
+        <div><small>Yarışan</small><strong id="totalCompetitors">0</strong></div>
+      </section>
+
+      <section class="lb-podium" id="podium"></section>
+
+      <section class="card lb-table">
+        <div class="card-head"><h2>Tüm kullanıcılar</h2></div>
+        <div class="table-wrap">
+          <table>
+            <thead>
+              <tr>
+                <th style="width:70px">Sıra</th>
+                <th>Kullanıcı</th>
+                <th class="num">Tespit edilen hile</th>
+                <th class="num">Tamamlanan tarama</th>
+                <th class="num" style="width:110px">Hile oranı</th>
+              </tr>
+            </thead>
+            <tbody id="lbRows">
+              <tr><td colspan="5" class="empty">Yükleniyor…</td></tr>
+            </tbody>
+          </table>
+        </div>
+      </section>
+
+      <p class="lb-note">Tüm Novera Scanner kullanıcıları yarışır. Sıra önce tespit edilen hile, eşitlikte tamamlanan tarama sayısına göre, yine eşitse o sayıya önce ulaşana göre belirlenir; yalnızca tamamlanan taramalar sayılır. Yalnızca Discord adı ve sayılar görünür.</p>
+    </div>
+  </main>
+  <script src="/panel.js?v=20261201-novera-1"></script>
+  <script src="/leaderboard.js?v=20261201-novera-1"></script>
+</body>
+</html>

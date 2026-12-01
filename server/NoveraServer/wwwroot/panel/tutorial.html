@@ -1,0 +1,84 @@
+<!doctype html>
+<html lang="tr">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Tutorial · Novera Panel</title>
+  <link rel="icon" href="/shared/logo.svg">
+  <link rel="stylesheet" href="/panel.css?v=20261201-novera-1">
+</head>
+<body>
+  <main>
+    <div class="content">
+      <div class="tut-head">
+        <h1>Tutorial</h1>
+        <p>Novera Scanner için PIN oluşturma, sonuçları okuma, özel imza ayarlama ve sorun giderme rehberi.</p>
+      </div>
+
+      <div class="tut-grid">
+        <section class="card tut-card">
+          <span class="tut-step">01 · BAŞLARKEN</span>
+          <h2>PIN oluştur ve paylaş</h2>
+          <p><b>Taramalar</b> sekmesine git, kontrol edeceğin oyuncu için bir ad/not yaz ve <b>PIN oluştur</b> butonuna bas. 6 haneli bir PIN ve hazır indirme bağlantısı oluşturulur.</p>
+          <p>Bağlantıyı (<code>/d/PIN</code>) oyuncuya gönder: PIN programın içine otomatik gömülür, bu yüzden oyuncu sadece indirip çalıştırır. PIN 24 saat geçerlidir ve tek kullanımlıktır.</p>
+        </section>
+
+        <section class="card tut-card">
+          <span class="tut-step">02 · TARAMA SÜRECİ</span>
+          <h2>Oyuncu tarafında ne olur?</h2>
+          <p>Tarayıcı Yönetici olarak çalışır ve tarama devam ederken pencere kapatma kilidi devrededir.</p>
+          <p>Oyun ve Discord dışındaki gereksiz programları kapatmak taramayı hızlandırır. İlerleme %100 olup onay işareti göründüğünde rapor otomatik olarak paneline yüklenir; oyuncu süreci görev yöneticisinden kapatırsa panelde ve webhook'ta <b>Yarıda kesildi</b> uyarısı görünür.</p>
+        </section>
+      </div>
+
+      <div class="tut-grid">
+        <section class="card tut-card">
+          <span class="tut-step">03 · SONUÇLARI OKUMA</span>
+          <h2>Raporu anlama</h2>
+          <p>Tamamlanan bir taramayı <b>Taramalar</b> veya <b>Overview</b> tablosundan açarak risk skorunu, otomatik değerlendirmeyi (<b>Temiz</b>, <b>Şüpheli</b>, <b>Eşleşme var</b>) ve önem seviyesine göre sıralı bulguları görebilirsin.</p>
+          <p>Bulgular <b>Bulgular</b>, <b>Modüller</b> ve <b>Kayıtlar</b> (işlemler, sürücüler, bellek bölgeleri, Prefetch, BAM, Amcache, FiveM izleri) sekmelerine ayrılır; arama kutusuyla kayıtlar içinde hızlıca arama yapabilirsin.</p>
+        </section>
+
+        <section class="card tut-card">
+          <span class="tut-step">NOT</span>
+          <h2>Bu bir teşhistir, otomatik ban değildir</h2>
+          <p>Sonuç, bilgisayarda bir hile aracı veya adli iz silme yöntemi tespit edilip edilmediğinin teknik riskini gösterir — kimseyi otomatik olarak banlamaz. Nihai karar her zaman yetkili ekibe aittir.</p>
+        </section>
+      </div>
+
+      <section class="card tut-card">
+        <span class="tut-step">04 · TESPİT AYARLARI</span>
+        <h2>Custom Strings &amp; VirusTotal</h2>
+        <p><b>Custom Strings</b> sayfasından tarayıcının oyuncu bilgisayarında arayacağı kendi imzalarını ekleyebilirsin (ekip sahibine özeldir):</p>
+        <ul>
+          <li><b>Tekli imza ekle:</b> <code>keyword</code> (yol/dosya adı), <code>filename</code> (tam dosya adı), <code>sha256</code> / <code>sha1</code> (dosya özeti) veya <code>memstring</code> (FiveM bellek izi) türünde kural tanımla.</li>
+          <li><b>Toplu ekleme:</b> Birden fazla kuralı tek seferde her satır <code>Açıklama:AranacakMetin</code> formatında olacak şekilde yapıştır.</li>
+          <li><b>VirusTotal entegrasyonu:</b> Aynı sayfaya VirusTotal API anahtarını girerek şüpheli dosyaların hash değerlerini otomatik kontrol ettirebilirsin. Anahtarın sunucumuzda şifreli saklanır, tarayıcı EXE'ye gönderilmez.</li>
+        </ul>
+      </section>
+
+      <section class="card tut-card">
+        <span class="tut-step">05 · ANALİZ &amp; TAKİP</span>
+        <h2>Lookup &amp; Sıralama</h2>
+        <p><b>Lookup</b> sayfası bir oyuncuyu tüm ağda hızlıca sorgulamanı sağlar. SteamID64, Steam profil bağlantısı (<code>steamcommunity.com/profiles/...</code>) veya Discord ID yapıştırarak şunları görebilirsin:</p>
+        <ul>
+          <li><b>Kuruluş geçmişi:</b> Kendi sunucunun son 30 gündeki tarama sonuçları ve risk durumu.</li>
+          <li><b>Paylaşılan kayıtlar:</b> Diğer ekiplerde eşleşen taramaların anonim özeti (ekip adı ve kanıt gösterilmez).</li>
+          <li><b>Bağlantılı hesaplar:</b> Aynı donanım (HWID) üzerinden taranmış diğer Steam ve Discord hesapları (tek tıkla sorgulanabilir).</li>
+          <li><b>Sıralama:</b> Ekibinin ve genel kullanıcıların haftalık / aylık tespit ve tarama istatistikleri.</li>
+        </ul>
+      </section>
+
+      <section class="card tut-card">
+        <span class="tut-step">06 · SORUN GİDERME</span>
+        <h2>Sık karşılaşılan durumlar</h2>
+        <div class="tut-warn">⚠ <b>Bağlantı / DNS sorunu:</b> Tarayıcı sunucuya bağlanamazsa oyuncunun VPN/DNS ayarlarını kontrol etmesini ve güncel bağlantıyla aracı tekrar indirmesini iste.</div>
+        <div class="tut-warn">⚠ <b>Eksik Windows bileşeni veya Defender engeli:</b> Araç açılmazsa antivirüs karantinasını kontrol et ve Windows üzerinde .NET Framework 4.8 / Visual C++ çalışma zamanı paketlerinin güncel olduğundan emin ol.</div>
+        <div class="tut-warn">⚠ <b>Yarıda kesilen tarama:</b> Oyuncu tarama sürerken Görev Yöneticisi üzerinden süreci sonlandırırsa aynı PIN bir daha kullanılamaz; panelde <b>Yarıda kesildi</b> olarak görünür ve yeni PIN oluşturman gerekir.</div>
+      </section>
+    </div>
+  </main>
+  <script src="/panel.js?v=20261201-novera-1"></script>
+  <script src="/tutorial.js?v=20261201-novera-1"></script>
+</body>
+</html>

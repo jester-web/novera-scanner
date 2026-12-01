@@ -1,0 +1,48 @@
+<!doctype html>
+<html lang="tr">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Ekip · Novera Panel</title>
+  <link rel="icon" href="/shared/logo.svg">
+  <link rel="stylesheet" href="/panel.css?v=20261201-novera-1">
+</head>
+<body>
+  <main>
+    <div class="content">
+      <section class="card">
+        <div class="card-head"><h2>Üye ekle</h2><p id="limit"></p></div>
+        <form class="card-pad row" id="add" style="padding-bottom:10px">
+          <label class="field grow">Discord ID<input class="input mono" name="discordId" inputmode="numeric" pattern="[0-9]{15,22}" maxlength="22" placeholder="Örn. 123456789012345678" required></label>
+          <label class="field">Rol
+            <select class="input" name="role" style="width:150px"><option value="staff">Yetkili</option><option value="viewer">İzleyici</option></select>
+          </label>
+          <button class="btn primary" type="submit">Ekle</button>
+        </form>
+        <div class="card-pad" style="padding-top:0;display:grid;gap:6px">
+          <span class="dim" style="font-size:12px">Discord geliştirici modunda kullanıcıya sağ tıklayıp ID’yi kopyala.</span>
+          <span class="msg" id="addMsg"></span>
+        </div>
+      </section>
+
+      <section class="card">
+        <div class="card-head"><h2>Üyeler</h2></div>
+        <div class="table-wrap">
+          <table>
+            <thead><tr><th>Kullanıcı</th><th>Rol</th><th>Oluşturduğu PIN</th><th>Durum</th><th>Eklendi</th><th></th></tr></thead>
+            <tbody id="rows"></tbody>
+          </table>
+        </div>
+      </section>
+
+      <section class="card card-pad" style="display:grid;grid-template-columns:repeat(3,1fr);gap:18px">
+        <div><b>Sahip</b><p class="muted" style="margin:4px 0 0">Her şey: PIN, karar, ekip, özelleştirme, abonelik kodu.</p></div>
+        <div><b>Yetkili</b><p class="muted" style="margin:4px 0 0">PIN oluşturur ve siler, raporları görür, karar verir.</p></div>
+        <div><b>İzleyici</b><p class="muted" style="margin:4px 0 0">Sadece raporları görür. PIN oluşturamaz, karar veremez.</p></div>
+      </section>
+    </div>
+  </main>
+  <script src="/panel.js?v=20261201-novera-1"></script>
+  <script src="/team.js?v=20261201-novera-1"></script>
+</body>
+</html>

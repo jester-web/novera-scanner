@@ -1,5 +1,5 @@
-# Generates client/NoxScanner/Assets/nox.ico (the NOX shield) with System.Drawing. Run once; the .ico is checked in.
-param([string]$Out = (Join-Path $PSScriptRoot '..\client\NoxScanner\Assets\nox.ico'))
+# Generates client/NoveraScanner/Assets/novera.ico (the Novera shield) with System.Drawing. Run once; the .ico is checked in.
+param([string]$Out = (Join-Path $PSScriptRoot '..\client\NoveraScanner\Assets\novera.ico'))
 Add-Type -AssemblyName System.Drawing
 
 function New-ShieldPng([int]$size) {

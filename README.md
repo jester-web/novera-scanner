@@ -1,13 +1,13 @@
-# NOX Scanner
+# Novera Scanner
 
 A FiveM-focused screenshare / cheat-check tool. An admin creates a PIN; the player enters the PIN on the website, downloads the EXE and runs it. The EXE fills in the PIN with an animation, scans, and sends the results **only to the admin panel**. The player only sees "Scan complete".
 
 ```
-server/NoxServer             ASP.NET Core 10 + SQLite: two websites + API on one server
+server/NoveraServer          ASP.NET Core 10 + SQLite: two websites + API on one server
   wwwroot/site               Main site (TR/EN): sales, how it works, privacy, player PIN page
   wwwroot/panel              Admin panel: scans, reports, customization, team, sessions, management
   wwwroot/shared             Shared logo
-client/NoxScanner            WPF (.NET Framework 4.8, preinstalled on Windows 10/11): the ~150 KB scanner EXE
+client/NoveraScanner         WPF (.NET Framework 4.8, preinstalled on Windows 10/11): the ~150 KB scanner EXE
 build.ps1                    Builds the EXE, copies it into client-bin, and builds the server
 ```
 
@@ -19,12 +19,12 @@ build.ps1                    Builds the EXE, copies it into client-bin, and buil
 
 - Main site: http://localhost:5080 (player PIN page: `/pin.html`)
 - Admin panel: http://localhost:5081
-- Panel sign-in uses Discord OAuth only. Configure `Nox__DiscordClientId`, `Nox__DiscordClientSecret`, `Nox__DiscordRedirectUri`, and `Nox__DiscordSuperAdminIds` in the host. The initial super-admin Discord ID is `485731561598353418` by default; add other trusted IDs as a comma-separated list.
+- Panel sign-in uses Discord OAuth only. Configure `Novera__DiscordClientId`, `Novera__DiscordClientSecret`, `Novera__DiscordRedirectUri`, and `Novera__DiscordSuperAdminIds` in the host. The initial super-admin Discord ID is `485731561598353418` by default; add other trusted IDs as a comma-separated list.
 - Unknown Discord IDs are denied. A super admin can grant a server account access by Discord ID in Management, and an owner can invite staff by Discord ID on the Team page.
 
 `.\build.ps1 -DevExe` builds an EXE that runs **without** admin rights, for local testing only. Use the default build (Release, which asks for admin) for real players.
 
-Locally the two sites are split by port: 5080 is the site, 5081 is the panel. In production they are split by domain. Add the panel domain to `Nox:PanelHosts` in `appsettings.json` (e.g. `panel.noxscanner.com`) and set `Nox:PanelUrl`, which is used for the report links in Discord messages.
+Locally the two sites are split by port: 5080 is the site, 5081 is the panel. In production they are split by domain. Add the panel domain to `Novera:PanelHosts` in `appsettings.json` (e.g. `panel.noverascanner.com`) and set `Novera:PanelUrl`, which is used for the report links in Discord messages.
 
 ## Sessions
 
@@ -54,11 +54,11 @@ The server owner adds members on the Team page:
 
 ## Flow
 
-1. **Player** → `noxscanner.com/pin.html`: enters the PIN and downloads `NoxScanner_<PIN>.exe`. When the server sends the file, it appends the PIN, server address, a one-time token and the server's branding to the end of the EXE.
+1. **Player** → `noverascanner.com/pin.html`: enters the PIN and downloads `NoveraScanner_<PIN>.exe`. When the server sends the file, it appends the PIN, server address, a one-time token and the server's branding to the end of the EXE.
 2. **EXE**: fills the 6 boxes in about 2 seconds with an animation, presses "Start Scan" itself, scans, reports progress to the panel every 2 seconds, sends the report gzip-compressed, and shows "Scan complete".
 3. **Admin**: the report appears on the Scans page (refreshes every 2.5 s while a scan is in progress).
 
-PIN lifetime: 60 minutes to download; after download, 120 minutes to run (`appsettings.json` → `Nox`). A PIN cannot be used again once its scan is complete.
+PIN lifetime: 60 minutes to download; after download, 120 minutes to run (`appsettings.json` → `Novera`). A PIN cannot be used again once its scan is complete.
 
 ## What it checks
 
@@ -83,7 +83,7 @@ Browser history, passwords, tokens and file contents are **not** collected. Only
 - No finding is proof of cheating on its own; make the call after looking at the whole report.
 
 ## Going live
-- Deploy with the .NET 10 Docker image and run the server behind HTTPS. Set `Nox__PublicUrl` to the public API address the EXE will connect to and set `Nox__PanelUrl` to the panel address used in Discord report links.
+- Deploy with the .NET 10 Docker image and run the server behind HTTPS. Set `Novera__PublicUrl` to the public API address the EXE will connect to and set `Novera__PanelUrl` to the panel address used in Discord report links.
 - Back up `data/` (database + session keys).
 - If the EXE is not code-signed, Windows SmartScreen/Defender may warn. Getting a code-signing certificate is recommended.
-"# noxscanner" 
+"# noverascanner" 

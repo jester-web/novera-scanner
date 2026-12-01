@@ -5,7 +5,7 @@
 *.user
 *.suo
 
-server/NoxServer/data/
+server/NoveraServer/data/
 *.env
 *.env.*
 *firebase-adminsdk*.json
