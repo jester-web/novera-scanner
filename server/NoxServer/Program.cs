@@ -1190,7 +1190,7 @@ var super = app.MapGroup("/api/super").RequireAuthorization("super");
 
 super.MapGet("/users", () => Results.Json(db.Rows("""
     SELECT u.id,u.username,u.discord_id,u.role,u.server_name,u.credits,u.expires_at,u.subscription_plan,u.disabled,u.created_at,
-           (SELECT COUNT(*) FROM users m WHERE m.parent_id=u.id) AS member_count,
+           1 + (SELECT COUNT(*) FROM users m WHERE m.parent_id=u.id) AS member_count,
            (SELECT COUNT(*) FROM pins p WHERE p.owner_id=u.id) AS pin_count,
            (SELECT COUNT(*) FROM pins p JOIN scans s ON s.pin_id=p.id WHERE p.owner_id=u.id) AS scan_count
     FROM users u WHERE u.parent_id IS NULL ORDER BY u.id

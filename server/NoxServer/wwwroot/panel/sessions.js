@@ -56,30 +56,6 @@
       </tr>`).join('') : '<tr><td colspan="4" class="empty">Henüz işlem kaydı yok.</td></tr>';
   }
 
-  const tiers = [
-    { name: '1 Aylık', duration: '30 gün', desc: 'Sınırsız oturum · Ekip ve özelleştirme', badge: '' },
-    { name: '3 Aylık', duration: '90 gün', desc: 'Sınırsız oturum · Ekip ve özelleştirme', badge: 'Popüler' },
-    { name: 'Sınırsız', duration: 'Ömür boyu', desc: 'Sınırsız oturum · Süresiz tam erişim', badge: 'VIP' }
-  ];
-  document.getElementById('plans').innerHTML = tiers.map(t => `
-    <div class="plan ${t.badge === 'Popüler' ? 'hl' : ''}">
-      <small>${t.badge ? esc(t.badge) : '&nbsp;'}</small>
-      <strong>${esc(t.name)}</strong>
-      <span class="muted">${esc(t.duration)}</span>
-      <span class="dim" style="font-size:12.5px;margin-top:6px">${esc(t.desc)}</span>
-    </div>`).join('');
-
-  fetch('/api/public/info', { cache: 'no-store' })
-    .then(r => r.json())
-    .then(info => {
-      if (info && info.discord_url) {
-        const a = document.getElementById('buy');
-        a.href = info.discord_url;
-        a.hidden = false;
-      }
-    })
-    .catch(() => {});
-
   const form = document.getElementById('redeem');
   form.addEventListener('submit', async e => {
     e.preventDefault();
