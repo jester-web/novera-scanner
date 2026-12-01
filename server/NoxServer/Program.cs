@@ -136,7 +136,7 @@ var legacyPanelPages = new HashSet<string>(StringComparer.OrdinalIgnoreCase)
 var panelAssetNames = new HashSet<string>(StringComparer.OrdinalIgnoreCase)
 {
     "/panel.css", "/panel.js", "/login.js", "/dashboard.js", "/customize.js",
-    "/custom-strings.js", "/overview.js", "/team.js", "/sessions.js", "/account.js", "/scan.js", "/super.js"
+    "/custom-strings.js", "/overview.js", "/leaderboard.js", "/team.js", "/sessions.js", "/account.js", "/scan.js", "/super.js"
 };
 var cleanPages = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase)
 {
@@ -150,6 +150,7 @@ var cleanPages = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase
     ["/security"] = "/security.html",
     ["/panel/login"] = "/panel/login.html",
     ["/panel/scans"] = "/panel/scans.html",
+    ["/panel/leaderboard"] = "/panel/leaderboard.html",
     ["/panel/scan"] = "/panel/scan.html",
     ["/panel/customize"] = "/panel/customize.html",
     ["/panel/custom-strings"] = "/panel/custom-strings.html",
@@ -580,6 +581,112 @@ app.MapPost("/api/account/settings", (AccountSettingsReq req, ClaimsPrincipal us
     db.Exec("UPDATE users SET webhook_url=$h WHERE id=$id", new { h = hook, id = c.TeamId });
     NotifyTeam(c.TeamId);
     return Results.Ok();
+}).RequireAuthorization();
+
+app.MapGet("/api/leaderboard", (string? scope, string? range, ClaimsPrincipal user) =>
+{
+    var c = Ctx(user);
+    var isTeam = string.Equals(scope, "team", StringComparison.OrdinalIgnoreCase);
+    var isMonth = string.Equals(range, "month", StringComparison.OrdinalIgnoreCase);
+
+    var nowUtc = DateTime.UtcNow;
+    DateTime startUtc;
+    if (isMonth)
+    {
+        startUtc = nowUtc.Date.AddDays(-29);
+    }
+    else
+    {
+        var diff = ((int)nowUtc.DayOfWeek - (int)DayOfWeek.Monday + 7) % 7;
+        startUtc = nowUtc.Date.AddDays(-diff);
+    }
+    var sinceIso = Db.Iso(startUtc);
+
+    var sql = isTeam
+        ? """
+          SELECT u.id,
+                 COALESCE(NULLIF(u.discord_username,''), u.username) AS display_name,
+                 u.discord_id,
+                 u.discord_avatar,
+                 COALESCE(owner.server_name, u.server_name, 'NOX') AS team_name,
+                 COUNT(s.id) AS scan_count,
+                 COALESCE(SUM(CASE WHEN (s.decision='cheat' OR ((s.decision IS NULL OR s.decision<>'clean') AND s.verdict='detected')) THEN 1 ELSE 0 END), 0) AS detected_count,
+                 MAX(s.received_at) AS last_scan_at
+          FROM users u
+          LEFT JOIN users owner ON owner.id=COALESCE(u.parent_id, u.id)
+          LEFT JOIN pins p ON p.created_by=u.id
+          LEFT JOIN scans s ON s.pin_id=p.id AND s.received_at >= $since
+          WHERE (u.id=$team OR u.parent_id=$team) AND u.disabled=0
+          GROUP BY u.id
+          HAVING scan_count > 0 OR u.id = $me
+          ORDER BY detected_count DESC, scan_count DESC, COALESCE(last_scan_at, '9999') ASC, u.id ASC
+          """
+        : """
+          SELECT u.id,
+                 COALESCE(NULLIF(u.discord_username,''), u.username) AS display_name,
+                 u.discord_id,
+                 u.discord_avatar,
+                 COALESCE(owner.server_name, u.server_name, 'NOX') AS team_name,
+                 COUNT(s.id) AS scan_count,
+                 COALESCE(SUM(CASE WHEN (s.decision='cheat' OR ((s.decision IS NULL OR s.decision<>'clean') AND s.verdict='detected')) THEN 1 ELSE 0 END), 0) AS detected_count,
+                 MAX(s.received_at) AS last_scan_at
+          FROM users u
+          LEFT JOIN users owner ON owner.id=COALESCE(u.parent_id, u.id)
+          JOIN pins p ON p.created_by=u.id
+          JOIN scans s ON s.pin_id=p.id AND s.received_at >= $since
+          WHERE u.disabled=0 AND COALESCE(owner.disabled, 0)=0
+          GROUP BY u.id
+          HAVING scan_count > 0
+          ORDER BY detected_count DESC, scan_count DESC, COALESCE(last_scan_at, '9999') ASC, u.id ASC
+          """;
+
+    var rawRows = db.Rows(sql, new { since = sinceIso, team = c.TeamId, me = c.Id });
+    var list = new List<object>(rawRows.Count);
+    int? myRank = null;
+    long myDetected = 0;
+    long myScans = 0;
+
+    for (int i = 0; i < rawRows.Count; i++)
+    {
+        var r = rawRows[i];
+        var uid = Convert.ToInt64(r["id"]);
+        var scansCount = Convert.ToInt64(r["scan_count"]);
+        var detCount = Convert.ToInt64(r["detected_count"]);
+        var rate = scansCount > 0 ? (int)Math.Round(detCount * 100.0 / scansCount) : 0;
+        var rank = i + 1;
+        var isMe = uid == c.Id;
+        if (isMe)
+        {
+            myRank = rank;
+            myDetected = detCount;
+            myScans = scansCount;
+        }
+        list.Add(new
+        {
+            rank,
+            id = uid,
+            display_name = (string?)r["display_name"] ?? "Kullanıcı",
+            avatar_url = DiscordAvatarUrl(r["discord_id"], r["discord_avatar"]),
+            team_name = (string?)r["team_name"] ?? "NOX",
+            detected = detCount,
+            scans = scansCount,
+            rate,
+            is_me = isMe
+        });
+    }
+
+    return Results.Json(new
+    {
+        scope = isTeam ? "team" : "global",
+        range = isMonth ? "month" : "week",
+        period_start = Db.Iso(startUtc),
+        period_end = Db.Iso(nowUtc),
+        my_rank = myRank,
+        my_detected = myDetected,
+        my_scans = myScans,
+        total_competitors = list.Count,
+        rows = list
+    });
 }).RequireAuthorization();
 
 // ---------- pins ----------
