@@ -5,7 +5,7 @@ window.NOX_I18N = {
     "nav.pin": "PIN'im var", "nav.login": "Giriş yap",
 
     "hero.kicker_html": "<b>NOX</b> · FiveM sunucuları için screenshare aracı",
-    "hero.title": "AnyDesk'te yarım saatlik screenshare'e gerek yok.",
+    "hero.title": "Tek PIN. Hızlı tarama. Ekibine net rapor.",
     "hero.lead_html": "Oyuncuya 6 haneli bir PIN ver. NOX bilgisayarını <b>yaklaşık bir dakika içinde</b> tarar ve raporu <b>yalnızca ekibine</b> gönderir. Oyuncu sonucu görmez; raporu panelde ve Discord'da görürsün.",
     "hero.cta1": "Paketleri gör", "hero.cta2": "Nasıl çalışıyor?",
     "fact.1": "≈155 KB indirme", "fact.2": "Kurulum yok", "fact.3": "Windows 10 / 11", "fact.4": "30–90 sn tarama",
@@ -96,7 +96,7 @@ window.NOX_I18N = {
     "nav.pin": "I have a PIN", "nav.login": "Log in",
 
     "hero.kicker_html": "<b>NOX</b> · screenshare tool for FiveM servers",
-    "hero.title": "Skip the thirty-minute AnyDesk screenshare.",
+    "hero.title": "One PIN. A fast scan. A clear team report.",
     "hero.lead_html": "Give the player a 6-digit PIN. NOX scans their PC in <b>about a minute</b> and sends the report <b>only to your staff</b>. The player never sees the result; you get it in the panel and Discord.",
     "hero.cta1": "See packages", "hero.cta2": "How does it work?",
     "fact.1": "≈155 KB download", "fact.2": "No install", "fact.3": "Windows 10 / 11", "fact.4": "30–90 s scan",

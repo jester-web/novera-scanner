@@ -7,6 +7,22 @@
     tr: { 'foot.tagline':'Bulunamayanı bulmak için.','foot.product':'Ürün','foot.legal':'Yasal','foot.support':'Destek','foot.features':'Özellikler','foot.how':'Nasıl çalışır','foot.prices':'Fiyatlar','foot.faq':'SSS','foot.tools':'Araçlar','foot.terms':'Şartlar','foot.refund':'İade','foot.dmca':'DMCA','foot.partner':'Partner','foot.security':'Güvenlik','foot.contact':'İletişim','foot.discord':'Discord','foot.privacy':'Gizlilik','foot.pin':'Oyuncu: PIN gir','foot.only':"Bu aracı yalnızca noxscanner.com'dan indir." },
     en: { 'foot.tagline':'Find what others miss.','foot.product':'Product','foot.legal':'Legal','foot.support':'Support','foot.features':'Features','foot.how':'How it works','foot.prices':'Pricing','foot.faq':'FAQ','foot.tools':'Tools','foot.terms':'Terms','foot.refund':'Refunds','foot.dmca':'DMCA','foot.partner':'Partners','foot.security':'Security','foot.contact':'Contact','foot.discord':'Discord','foot.privacy':'Privacy','foot.pin':'Players: enter PIN','foot.only':'Only download this tool from noxscanner.com.' }
   };
+  function animateHeroTitle() {
+    const title = document.querySelector('[data-hero-title]');
+    if (!title) return;
+    const words = title.textContent.trim().split(/\s+/);
+    const label = words.join(' ');
+    title.replaceChildren();
+    title.setAttribute('aria-label', label);
+    words.forEach((word, index) => {
+      const span = document.createElement('span');
+      span.className = 'hero-title-word';
+      span.setAttribute('aria-hidden', 'true');
+      span.textContent = word + (index === words.length - 1 ? '' : '\u00a0');
+      span.style.animationDelay = `${index * 75}ms`;
+      title.append(span);
+    });
+  }
 
   // ---------- i18n ----------
   function applyLang() {
@@ -20,6 +36,7 @@
     document.querySelectorAll('.lang-menu summary').forEach(s => { s.title = lang.toUpperCase(); });
     document.querySelectorAll('[data-current-lang]').forEach(el => { el.textContent = lang.toUpperCase(); });
     document.querySelectorAll('[data-only]').forEach(el => { el.hidden = el.dataset.only !== lang; });
+    animateHeroTitle();
     const title = document.querySelector('meta[name="nox-title"]');
     if (title) document.title = title.dataset[lang] || document.title;
     const sale = (lang === 'en')

@@ -96,6 +96,8 @@ button { font: inherit; color: inherit; }
 .kicker { font-family: var(--mono); font-size: 13px; color: var(--muted); margin: 0 0 22px; }
 .kicker b { color: var(--fg); font-weight: 500; }
 h1 { font-size: clamp(40px, 5.4vw, 66px); line-height: 1.02; letter-spacing: -.04em; font-weight: 650; margin: 0; text-wrap: balance; }
+.hero-title-word { display:inline-block; animation:heroWordIn 620ms var(--ease-out) both; }
+@keyframes heroWordIn { from { opacity:0; transform:translateY(.32em); filter:blur(8px); } to { opacity:1; transform:translateY(0); filter:blur(0); } }
 .lead { font-size: 18px; color: var(--muted); margin: 22px 0 32px; max-width: 520px; text-wrap: pretty; }
 .lead b { color: var(--fg); font-weight: 500; }
 .cta { display: flex; gap: 12px; flex-wrap: wrap; }
@@ -361,6 +363,7 @@ footer a:hover { color: var(--fg); }
 }
 @media (prefers-reduced-motion: reduce) {
   html { scroll-behavior: auto; }
+  .hero-title-word { animation:none; opacity:1; transform:none; filter:none; }
   .reveal { transform: none; transition: opacity 300ms ease; }
   .stage, .digits i b, .check, .check path, .abtn { transition-duration: 0ms !important; }
 }
