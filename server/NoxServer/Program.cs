@@ -903,6 +903,9 @@ app.MapPost("/api/client/report", async (HttpContext ctx) =>
 {
     var p = PinByToken(ctx);
     if (p == null) return Err(401, "invalid_token");
+    // A response can be lost after the report is committed. A retry for an
+    // already completed PIN is idempotent and must not be shown as expired.
+    if (EffectiveStatus(p) == "completed") return Results.Ok(new { already_received = true });
     if (EffectiveStatus(p) != "scanning") return Err(410, "not_scanning");
     var providedSignature = ctx.Request.Headers["X-Nox-Report-Signature"].ToString();
     var tokenText = p["token"] as string ?? "";
