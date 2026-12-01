@@ -119,11 +119,24 @@ app.Use(async (ctx, next) =>
     await next();
 });
 app.UseRequestDecompression();
+// Protect panel documents before static files can stream their HTML. This
+// prevents the unauthenticated panel shell from briefly flashing before the
+// client-side /api/auth/me check redirects to Discord login.
+app.UseAuthentication();
 app.Use(async (ctx, next) =>
 {
     if (legacyPanelPages.Contains(ctx.Request.Path.Value ?? ""))
     {
         ctx.Response.Redirect($"/panel{ctx.Request.Path}{ctx.Request.QueryString}");
+        return;
+    }
+    var panelDocument = ctx.Request.Path.StartsWithSegments("/panel") &&
+        (ctx.Request.Path == "/panel" || ctx.Request.Path == "/panel/" ||
+         ctx.Request.Path.EndsWith(".html", StringComparison.OrdinalIgnoreCase));
+    var loginDocument = ctx.Request.Path.Equals("/panel/login.html", StringComparison.OrdinalIgnoreCase);
+    if (panelDocument && !loginDocument && !(ctx.User.Identity?.IsAuthenticated ?? false))
+    {
+        ctx.Response.Redirect("/panel/login.html");
         return;
     }
     await next();
@@ -152,7 +165,6 @@ app.UseWhen(ctx => !IsPanel(ctx), b =>
     b.UseStaticFiles(new StaticFileOptions { FileProvider = siteFiles });
 });
 app.UseRateLimiter();
-app.UseAuthentication();
 app.UseAuthorization();
 
 // ---------- helpers ----------
