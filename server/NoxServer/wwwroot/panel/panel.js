@@ -63,6 +63,7 @@ const Nox = (() => {
     strings: 'M4 5h16M4 12h16M4 19h16',
     team: 'M16 19v-1a4 4 0 0 0-4-4H7a4 4 0 0 0-4 4v1M9.5 10a3 3 0 1 0 0-6 3 3 0 0 0 0 6ZM21 19v-1a4 4 0 0 0-3-3.9M15 4.1a3 3 0 0 1 0 5.8',
     sessions: 'M4 7a2 2 0 0 1 2-2h12a2 2 0 0 1 2 2v2a2 2 0 0 0 0 6v2a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2v-2a2 2 0 0 0 0-6ZM14 5v14',
+    tutorial: 'M4 19.5v-15A2.5 2.5 0 0 1 6.5 2H20v20H6.5a2.5 2.5 0 0 1 0-5H20',
     account: 'M12 12a4 4 0 1 0 0-8 4 4 0 0 0 0 8ZM4 20a8 8 0 0 1 16 0',
     super: 'M12 3l7 3v6c0 4.5-3 7.5-7 9-4-1.5-7-4.5-7-9V6Z',
     out: 'M15 4h3a2 2 0 0 1 2 2v12a2 2 0 0 1-2 2h-3M10 16l-4-4 4-4M6 12h10',
@@ -93,6 +94,7 @@ const Nox = (() => {
           ${link('/panel/custom-strings.html', 'strings', 'Custom Strings', customize)}
           ${link('/panel/team.html', 'team', 'Ekip', manage)}
           ${link('/panel/sessions.html', 'sessions', 'Oturumlar', manage)}
+          ${link('/panel/tutorial.html', 'tutorial', 'Tutorial')}
           ${link('/panel/account.html', 'account', 'Hesap')}
 ${me.role === 'super' ? `<div class="sep"></div>${link('/panel/super.html', 'super', 'Yönetim')}` : ''}
         </nav>

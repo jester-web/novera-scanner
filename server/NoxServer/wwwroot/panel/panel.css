@@ -3474,3 +3474,21 @@ aside .side-foot { margin-top: 8px; }
 .notif-tag::before { content: ""; width: 6px; height: 6px; border-radius: 50%; background: currentColor; }
 .notif-meta { display: flex; align-items: center; gap: 10px; color: var(--dim); font-size: 12px; font-variant-numeric: tabular-nums; }
 .notif-item p { margin: 0; color: var(--muted); font-size: 13px; line-height: 1.55; }
+
+/* ---------- tutorial ---------- */
+.tut-head { display: grid; gap: 6px; }
+.tut-head h1 { margin: 0; font-size: 28px; letter-spacing: -.03em; line-height: 1.15; }
+.tut-head p { margin: 0; color: var(--muted); }
+.tut-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 16px; }
+.tut-card { padding: 20px 22px; display: grid; gap: 10px; align-content: start; }
+.tut-step { color: var(--dim); font: 600 11px var(--mono); letter-spacing: .06em; text-transform: uppercase; }
+.tut-card h2 { margin: 0; font-size: 16px; font-weight: 650; color: var(--fg); }
+.tut-card p { margin: 0; color: var(--muted); font-size: 13.5px; line-height: 1.6; }
+.tut-card ul { margin: 2px 0; padding-left: 18px; display: grid; gap: 6px; color: var(--muted); font-size: 13.5px; line-height: 1.55; }
+.tut-card li b { color: var(--fg); }
+.tut-card code { background: rgba(255, 255, 255, .06); border: 1px solid var(--line); border-radius: 6px; padding: 1px 6px; font-size: 12px; color: var(--fg); }
+.tut-warn { padding: 12px 15px; border-radius: 10px; border: 1px solid rgba(255, 181, 71, .32); background: rgba(255, 181, 71, .07); color: #f6c453; font-size: 13px; line-height: 1.5; }
+.tut-warn b { color: #fde68a; }
+@media (max-width: 900px) {
+  .tut-grid { grid-template-columns: 1fr; }
+}

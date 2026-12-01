@@ -136,7 +136,7 @@ var legacyPanelPages = new HashSet<string>(StringComparer.OrdinalIgnoreCase)
 var panelAssetNames = new HashSet<string>(StringComparer.OrdinalIgnoreCase)
 {
     "/panel.css", "/panel.js", "/login.js", "/dashboard.js", "/customize.js",
-    "/custom-strings.js", "/overview.js", "/leaderboard.js", "/lookup.js", "/notifications.js", "/team.js", "/sessions.js", "/account.js", "/scan.js", "/super.js"
+    "/custom-strings.js", "/overview.js", "/leaderboard.js", "/lookup.js", "/notifications.js", "/tutorial.js", "/team.js", "/sessions.js", "/account.js", "/scan.js", "/super.js"
 };
 var cleanPages = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase)
 {
@@ -153,6 +153,7 @@ var cleanPages = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase
     ["/panel/leaderboard"] = "/panel/leaderboard.html",
     ["/panel/lookup"] = "/panel/lookup.html",
     ["/panel/notifications"] = "/panel/notifications.html",
+    ["/panel/tutorial"] = "/panel/tutorial.html",
     ["/panel/scan"] = "/panel/scan.html",
     ["/panel/customize"] = "/panel/customize.html",
     ["/panel/custom-strings"] = "/panel/custom-strings.html",
