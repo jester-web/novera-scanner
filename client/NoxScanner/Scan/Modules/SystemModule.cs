@@ -38,6 +38,13 @@ namespace NoxScanner.Scan.Modules
                 if (int.TryParse(build, out var b) && b >= 22000 && product != null) product = product.Replace("Windows 10", "Windows 11");
                 sys["os"] = (product + " " + (cv?.GetValue("DisplayVersion") as string ?? cv?.GetValue("ReleaseId") as string)).Trim();
                 sys["build"] = build + "." + cv?.GetValue("UBR");
+                try
+                {
+                    var rawInstall = cv?.GetValue("InstallDate");
+                    if (rawInstall != null && long.TryParse(rawInstall.ToString(), out var installSec) && installSec > 0)
+                        sys["installDate"] = Json.Iso(DateTimeOffset.FromUnixTimeSeconds(installSec).UtcDateTime);
+                }
+                catch { }
             }
 
             var uptime = TimeSpan.FromMilliseconds(Win32.GetTickCount64());

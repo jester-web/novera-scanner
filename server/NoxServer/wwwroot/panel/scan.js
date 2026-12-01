@@ -6,9 +6,9 @@
 
   const sysLabels = {
     machineName: 'Bilgisayar adı', userName: 'Windows kullanıcısı', os: 'İşletim sistemi', build: 'Build', elevated: 'Yönetici izniyle çalıştı',
-    bootTime: 'Son açılış', uptimeMinutes: 'Açık kalma (dk)', hwid: 'HWID özeti', secureBoot: 'Secure Boot', testSigning: 'Test-signing',
+    bootTime: 'Son açılış', installDate: 'Format Tarihi', uptimeMinutes: 'Açık kalma (dk)', hwid: 'HWID özeti', secureBoot: 'Secure Boot', testSigning: 'Test-signing',
     integrityChecks: 'Sürücü imza denetimi', manufacturer: 'Üretici', model: 'Model', biosVersion: 'BIOS', prefetch: 'Prefetch', usbStorageDevices: 'USB depolama aygıtları', pciDevices: 'PCI aygıtları', hvciEnabled: 'HVCI',
-    hypervisor: 'Sanal makine', fivemRunning: 'FiveM açıktı', fivemPath: 'FiveM klasörü', timeZone: 'Saat dilimi', scannerVersion: 'Tarayıcı sürümü'
+    hypervisor: 'Sanal makine', fivemRunning: 'FiveM açıktı', fivemPath: 'FiveM klasörü', steamIds: 'Steam hesapları', timeZone: 'Saat dilimi', scannerVersion: 'Tarayıcı sürümü'
   };
   const artLabels = {
     processes: 'İşlemler', drivers: 'Sürücüler', fivemModules: 'FiveM modülleri', hooks: 'Hook kontrolü', memoryRegions: 'Bellek bölgeleri',
@@ -83,7 +83,6 @@
         <div>
           <div class="report-category-tabs" id="reportCategoryTabs" role="tablist" aria-label="Rapor kategorileri">
             <button class="active" data-category="findings" role="tab" aria-selected="true">Bulgular<span>${findings.length}</span></button>
-            <button data-category="modules" role="tab" aria-selected="false">Modüller<span>${(report.modules || []).length}</span></button>
             <button data-category="records" role="tab" aria-selected="false">Kayıtlar<span>${Object.values(report.artifacts || {}).filter(Array.isArray).reduce((n, rows) => n + rows.length, 0)}</span></button>
           </div>
 
@@ -97,14 +96,6 @@
               </div>
             </div>
             <div id="findings"></div>
-          </section>
-
-          <section class="card report-category-panel" data-report-category="modules" hidden>
-            <div class="card-head"><h2>Modüller</h2><p>Her modülün ne kadar sürdüğü ve varsa notu</p></div>
-            <div class="modules">${(report.modules || []).map(m => `
-              <div class="${m.status === 'error' ? 'err' : ''}"><b>${esc(m.name)}</b>
-                <span>${esc(m.status === 'ok' ? 'Tamamlandı' : m.status === 'error' ? 'Hata' : 'Atlandı')} · ${esc(m.items ?? 0)} öğe · ${esc(((m.durationMs || 0) / 1000).toFixed(1))} sn</span>
-                ${m.note ? `<span>${esc(m.note)}</span>` : ''}</div>`).join('')}</div>
           </section>
 
           <section class="card report-category-panel" data-report-category="records" hidden>

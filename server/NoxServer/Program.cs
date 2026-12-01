@@ -1,5 +1,6 @@
 using System.Collections.Concurrent;
 using System.Globalization;
+using System.Net;
 using System.Net.Http.Json;
 using System.Security.Claims;
 using System.Security.Cryptography;
@@ -51,8 +52,8 @@ builder.Services.AddRequestDecompression();
 // scanner's API origin.
 builder.Services.Configure<ForwardedHeadersOptions>(o =>
 {
-    o.ForwardedHeaders = ForwardedHeaders.XForwardedProto;
-    o.ForwardLimit = 1;
+    o.ForwardedHeaders = ForwardedHeaders.XForwardedFor | ForwardedHeaders.XForwardedProto;
+    o.ForwardLimit = null;
     o.KnownProxies.Clear();
 });
 builder.WebHost.ConfigureKestrel(k => k.Limits.MaxRequestBodySize = 20 * 1024 * 1024);
@@ -83,11 +84,35 @@ builder.Services.AddAuthentication(CookieAuthenticationDefaults.AuthenticationSc
 });
 builder.Services.AddAuthorization(o => o.AddPolicy("super", p => p.RequireRole("super")));
 
+static string ClientIp(HttpContext ctx)
+{
+    foreach (var header in new[] { "CF-Connecting-IP", "True-Client-IP", "X-Real-IP", "X-Forwarded-For" })
+    {
+        var raw = ctx.Request.Headers[header].ToString();
+        if (string.IsNullOrWhiteSpace(raw)) continue;
+        foreach (var part in raw.Split(',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries))
+        {
+            if (IPAddress.TryParse(part, out var parsed))
+            {
+                if (parsed.IsIPv4MappedToIPv6) parsed = parsed.MapToIPv4();
+                if (!IPAddress.IsLoopback(parsed)) return parsed.ToString();
+            }
+        }
+    }
+    var remote = ctx.Connection.RemoteIpAddress;
+    if (remote != null)
+    {
+        if (remote.IsIPv4MappedToIPv6) remote = remote.MapToIPv4();
+        return remote.ToString();
+    }
+    return "?";
+}
+
 builder.Services.AddRateLimiter(o =>
 {
     o.RejectionStatusCode = 429;
     static RateLimitPartition<string> PerIp(HttpContext ctx, int limit) =>
-        RateLimitPartition.GetFixedWindowLimiter(ctx.Connection.RemoteIpAddress?.ToString() ?? "?",
+        RateLimitPartition.GetFixedWindowLimiter(ClientIp(ctx),
             _ => new FixedWindowRateLimiterOptions { PermitLimit = limit, Window = TimeSpan.FromMinutes(1) });
     o.AddPolicy("pin", ctx => PerIp(ctx, 10));
     o.AddPolicy("login", ctx => PerIp(ctx, 10));
@@ -1305,7 +1330,7 @@ app.MapPost("/api/download", (DownloadReq req, HttpContext ctx) =>
     if (bytes == null) return Err(503, "exe_missing");
     var now = Db.Now();
     var updated = db.Exec("UPDATE pins SET status='downloaded', token=COALESCE(token,$token), downloaded_at=COALESCE(downloaded_at,$t), download_ip=$ip, expires_at=$e WHERE id=$id AND status IN ('waiting','downloaded') AND expires_at>$now",
-        new { token, t = now, now, ip = ctx.Connection.RemoteIpAddress?.ToString(), e = Db.Iso(DateTime.UtcNow.AddMinutes(opts.RunWindowMinutes)), id = p["id"] });
+        new { token, t = now, now, ip = ClientIp(ctx), e = Db.Iso(DateTime.UtcNow.AddMinutes(opts.RunWindowMinutes)), id = p["id"] });
     if (updated != 1) return Err(410, "pin_expired");
     var issuedToken = db.Scalar("SELECT token FROM pins WHERE id=$id", new { id = p["id"] }) as string;
     if (issuedToken != token)
@@ -1332,7 +1357,7 @@ app.MapPost("/api/client/hello", (HttpContext ctx) =>
     if (st != "downloaded") return Err(410, st == "completed" ? "already_completed" : st == "scanning" ? "already_started" : "expired");
     var now = Db.Now();
     if (db.Exec("UPDATE pins SET status='scanning', started_at=$t, last_heartbeat=$t, aborted_notified=0, client_ip=$ip, progress=0, stage=NULL WHERE id=$id AND status='downloaded' AND expires_at>$now",
-        new { t = now, now, ip = ctx.Connection.RemoteIpAddress?.ToString(), id = p["id"] }) != 1) return Err(410, "already_started");
+        new { t = now, now, ip = ClientIp(ctx), id = p["id"] }) != 1) return Err(410, "already_started");
     var sigs = db.Rows("SELECT id,type,value,label,severity FROM signatures WHERE enabled=1 AND (owner_id IS NULL OR owner_id=$team)", new { team = p["owner_id"] });
     return Results.Json(new { pin = p["pin"], signatures = sigs });
 }).RequireRateLimiting("client");
