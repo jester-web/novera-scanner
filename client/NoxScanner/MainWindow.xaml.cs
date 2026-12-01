@@ -1,5 +1,6 @@
 ﻿using System;
 using System.Collections.Generic;
+using System.ComponentModel;
 using System.Linq;
 using System.Threading;
 using System.Threading.Tasks;
@@ -34,6 +35,7 @@ namespace NoxScanner
         private Color _accent = White;
         private string _stage;
         private bool _scanDone;
+        private bool _scanLocked;
 
         public MainWindow()
         {
@@ -75,6 +77,7 @@ namespace NoxScanner
 
         private async Task ScanAsync()
         {
+            _scanLocked = true;
             _shown = _target = 0;
             UpdateArc(0);
             BrandHeader.Visibility = Visibility.Collapsed;
@@ -169,6 +172,7 @@ namespace NoxScanner
             }
             await minimum;
             _ticker?.Stop();
+            _scanLocked = false;
             await SwapTo(FinishPanel);
             await PlayCheckAsync();
         }
@@ -188,6 +192,7 @@ namespace NoxScanner
 
         private async Task ShowError(string title, string text, Func<Task> retry)
         {
+            _scanLocked = false;
             _ticker?.Stop();
             ErrorTitle.Text = title;
             ErrorText.Text = text;
@@ -457,6 +462,16 @@ namespace NoxScanner
         private void OnDrag(object sender, MouseButtonEventArgs e)
         {
             if (e.ButtonState == MouseButtonState.Pressed) { try { DragMove(); } catch { } }
+        }
+
+        protected override void OnClosing(CancelEventArgs e)
+        {
+            if (_scanLocked)
+            {
+                e.Cancel = true;
+                return;
+            }
+            base.OnClosing(e);
         }
 
         protected override void OnClosed(EventArgs e)

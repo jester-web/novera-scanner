@@ -159,10 +159,12 @@ td.actions { text-align: right; white-space: nowrap; }
 .b-clean, .b-completed, .b-ok { color: var(--ok); background: rgba(79, 209, 139, .11); }
 .b-info, .b-expired { color: var(--dim); background: rgba(255, 255, 255, .04); }
 .b-scanning { color: var(--medium); background: rgba(255, 181, 71, .1); }
+.b-aborted { color: var(--high); background: rgba(255, 93, 93, .14); }
 .counts { display: flex; gap: 6px; flex-wrap: wrap; }
 
 .progress { height: 5px; width: 120px; background: rgba(255, 255, 255, .08); border-radius: 99px; overflow: hidden; }
 .progress i { display: block; height: 100%; background: var(--medium); border-radius: 99px; transition: width 600ms var(--ease-out); }
+.progress.aborted i { background: var(--high); }
 
 .msg { min-height: 18px; font-size: 13px; color: var(--muted); }
 .msg.err { color: var(--high); }

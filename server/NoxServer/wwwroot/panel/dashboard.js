@@ -17,6 +17,10 @@
       const p = r.progress || 0;
       return `<div style="display:grid;gap:5px">${badge('scanning', `Taranıyor %${p}`, true)}<div class="progress"><i style="width:${Math.max(4, p)}%"></i></div></div>`;
     }
+    if (r.status === 'aborted') {
+      const p = r.progress || 0;
+      return `<div style="display:grid;gap:5px">${badge('aborted', `Yarıda kesildi %${p}`, true)}<div class="progress aborted"><i style="width:${Math.max(4, p)}%"></i></div><span class="dim" style="font-size:12px">Görev sonlandırılmış olabilir</span></div>`;
+    }
     if (r.status === 'expired' && r.refunded) return `${badge('expired', L.status.expired)}<span class="dim" style="font-size:12px;display:block;margin-top:3px">oturum iade edildi</span>`;
     return badge(r.status, L.status[r.status] || r.status, true);
   }
@@ -59,7 +63,7 @@
         <td>${esc(r.created_by_name || '—')}</td>
         <td title="${esc(fmt(r.created_at))}" class="muted">${esc(ago(r.created_at))}</td>
         <td class="actions">
-          ${r.verdict || r.status === 'scanning' ? `<a class="btn sm" href="/panel/scan.html?id=${encodeURIComponent(r.id)}">${r.verdict ? 'Rapor' : 'İzle'}</a>` : ''}
+          ${r.verdict || r.status === 'scanning' || r.status === 'aborted' ? `<a class="btn sm" href="/panel/scan.html?id=${encodeURIComponent(r.id)}">${r.verdict ? 'Rapor' : r.status === 'aborted' ? 'İncele' : 'İzle'}</a>` : ''}
           ${canOperate ? `<button class="btn sm ghost" data-del="${esc(r.id)}" title="Sil">Sil</button>` : ''}
         </td>
       </tr>`).join('');

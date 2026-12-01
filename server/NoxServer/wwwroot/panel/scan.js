@@ -27,7 +27,7 @@
     let d;
     try { d = await api(`/api/scans/${encodeURIComponent(id)}`); }
     catch (err) { page.innerHTML = `<div class="card empty">${esc(err.message)}</div>`; return; }
-    if (!d.report) { renderWaiting(d.pin); timer = setTimeout(load, 2000); return; }
+    if (!d.report) { renderWaiting(d.pin); timer = setTimeout(load, d.pin.status === 'aborted' ? 4000 : 2000); return; }
     render(d);
   }
 
@@ -40,6 +40,10 @@
           <div style="display:flex;align-items:baseline;gap:10px"><strong style="font-size:40px;letter-spacing:-.03em;font-variant-numeric:tabular-nums">%${esc(p100)}</strong><span class="muted">${esc(p.stage || 'Başlıyor…')}</span></div>
           <div class="progress" style="width:100%;height:6px"><i style="width:${Math.max(3, p100)}%"></i></div>
           <p class="dim" style="margin:0">Oyuncu taramayı başlattı. Sayfa kendini yeniliyor; rapor gelince burada açılacak.</p>`
+        : p.status === 'aborted' ? `
+          <div style="display:flex;align-items:baseline;gap:10px"><strong style="font-size:40px;letter-spacing:-.03em;font-variant-numeric:tabular-nums;color:var(--high)">%${esc(p100)}</strong><span class="muted">${esc(p.stage || 'Aşama bilinmiyor')}</span></div>
+          <div class="progress aborted" style="width:100%;height:6px"><i style="width:${Math.max(3, p100)}%"></i></div>
+          <p style="margin:0;color:var(--high)">Tarama tamamlanmadan durdu. Oyuncu Görev Yöneticisi üzerinden veya bağlantıyı keserek süreci sonlandırmış olabilir.${p.last_heartbeat ? ` Son sinyal: ${esc(fmt(p.last_heartbeat))}` : ''}</p>`
         : `<p class="muted" style="margin:0">Rapor henüz yok. ${p.status === 'downloaded' ? 'Oyuncu dosyayı indirdi, henüz çalıştırmadı.' : p.status === 'waiting' ? 'Oyuncu PIN\'i henüz girmedi.' : ''}</p>`}
       </div>`;
   }

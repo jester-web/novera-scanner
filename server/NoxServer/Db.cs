@@ -389,6 +389,8 @@ public sealed class Db
         EnsureColumn(c, "pins", "stage", "TEXT");
         EnsureColumn(c, "pins", "charged", "INTEGER NOT NULL DEFAULT 0");
         EnsureColumn(c, "pins", "refunded", "INTEGER NOT NULL DEFAULT 0");
+        EnsureColumn(c, "pins", "last_heartbeat", "TEXT");
+        EnsureColumn(c, "pins", "aborted_notified", "INTEGER NOT NULL DEFAULT 0");
         EnsureColumn(c, "scans", "hwid", "TEXT");
         EnsureColumn(c, "scans", "decision", "TEXT");
         EnsureColumn(c, "scans", "decision_note", "TEXT");

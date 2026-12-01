@@ -1,3 +1,4 @@
+using System.Globalization;
 using System.Net.Http.Json;
 using System.Security.Claims;
 using System.Security.Cryptography;
@@ -327,6 +328,43 @@ string EffectiveStatus(Dictionary<string, object?> p)
     return s;
 }
 
+bool IsAbortedScan(Dictionary<string, object?> p)
+{
+    if (EffectiveStatus(p) != "scanning") return false;
+    var hb = (p.TryGetValue("last_heartbeat", out var lhv) ? lhv as string : null)
+          ?? (p.TryGetValue("started_at", out var sav) ? sav as string : null);
+    if (string.IsNullOrWhiteSpace(hb)) return false;
+    return DateTime.TryParse(hb, CultureInfo.InvariantCulture, DateTimeStyles.AdjustToUniversal | DateTimeStyles.AssumeUniversal, out var hbUtc)
+        && (DateTime.UtcNow - hbUtc).TotalSeconds > 25;
+}
+
+void CheckAbortedScans()
+{
+    var active = db.Rows("""
+        SELECT p.id,p.pin,p.owner_id,p.label,p.status,p.expires_at,p.started_at,p.last_heartbeat,p.progress,p.stage,u.webhook_url
+        FROM pins p JOIN users u ON u.id=p.owner_id
+        WHERE p.status='scanning' AND p.aborted_notified=0 AND p.expires_at>$now
+        """, new { now = Db.Now() });
+    foreach (var p in active)
+    {
+        if (!IsAbortedScan(p)) continue;
+        if (db.Exec("UPDATE pins SET aborted_notified=1 WHERE id=$id AND status='scanning' AND aborted_notified=0", new { id = p["id"] }) != 1) continue;
+        if (p["webhook_url"] is string hook && ValidWebhook(hook))
+        {
+            var pct = p["progress"] is long pr ? pr : 0;
+            var stage = string.IsNullOrWhiteSpace(p["stage"] as string) ? "Başlangıç" : (string)p["stage"]!;
+            var fields = new List<object>
+            {
+                new { name = "PIN", value = (string)p["pin"]!, inline = true },
+                new { name = "Son ilerleme", value = $"%{pct} ({stage})", inline = true },
+            };
+            if (!string.IsNullOrEmpty(p["label"] as string))
+                fields.Add(new { name = "Oyuncu / Not", value = (string)p["label"]!, inline = false });
+            _ = Webhook(hook, Embed("Tarama yarıda kesildi: Oyuncu süreci kapattı", "Oyuncu tarama tamamlanmadan uygulamayı sonlandırmış olabilir.", 0xFF5D5D, fields, $"{panelUrl}/scan.html?id={p["id"]}"));
+        }
+    }
+}
+
 void Credit(long teamId, int delta, string reason, long? userId, string? pin)
 {
     db.Exec("UPDATE users SET credits=credits+$d WHERE id=$t", new { d = delta, t = teamId });
@@ -478,8 +516,9 @@ app.MapGet("/api/pins", (ClaimsPrincipal user) =>
 {
     var c = Ctx(user);
     RefundExpired(c.IsSuper ? null : c.TeamId);
+    CheckAbortedScans();
     var sql = """
-        SELECT p.id,p.pin,p.label,p.status,p.created_at,p.expires_at,p.progress,p.stage,p.refunded,
+        SELECT p.id,p.pin,p.label,p.status,p.created_at,p.expires_at,p.started_at,p.last_heartbeat,p.progress,p.stage,p.refunded,
                u.server_name AS team, COALESCE(NULLIF(cb.discord_username,''),cb.username) AS created_by_name,
                s.verdict,s.high,s.medium,s.low,s.info,s.machine,s.win_user,s.decision,
                (SELECT COUNT(*) FROM scans s2 JOIN pins p2 ON p2.id=s2.pin_id
@@ -487,7 +526,7 @@ app.MapGet("/api/pins", (ClaimsPrincipal user) =>
         FROM pins p JOIN users u ON u.id=p.owner_id LEFT JOIN users cb ON cb.id=p.created_by LEFT JOIN scans s ON s.pin_id=p.id
         """ + (c.IsSuper ? "" : " WHERE p.owner_id=$team") + " ORDER BY p.id DESC LIMIT 500";
     var rows = db.Rows(sql, new { team = c.TeamId });
-    foreach (var r in rows) r["status"] = EffectiveStatus(r);
+    foreach (var r in rows) r["status"] = IsAbortedScan(r) ? "aborted" : EffectiveStatus(r);
     return Results.Json(rows);
 }).RequireAuthorization();
 
@@ -535,13 +574,14 @@ app.MapDelete("/api/pins/{id:long}", (long id, ClaimsPrincipal user) =>
 app.MapGet("/api/scans/{pinId:long}", (long pinId, ClaimsPrincipal user) =>
 {
     var c = Ctx(user);
+    CheckAbortedScans();
     var p = db.Row("""
-        SELECT p.id,p.pin,p.label,p.status,p.created_at,p.expires_at,p.downloaded_at,p.started_at,p.completed_at,p.progress,p.stage,
+        SELECT p.id,p.pin,p.label,p.status,p.created_at,p.expires_at,p.downloaded_at,p.started_at,p.last_heartbeat,p.completed_at,p.progress,p.stage,
                p.owner_id,p.download_ip,p.client_ip,u.username AS owner,u.server_name,COALESCE(NULLIF(cb.discord_username,''),cb.username) AS created_by_name
         FROM pins p JOIN users u ON u.id=p.owner_id LEFT JOIN users cb ON cb.id=p.created_by WHERE p.id=$id
         """, new { id = pinId });
     if (p == null || (!c.IsSuper && (long)p["owner_id"]! != c.TeamId)) return Err(404, "Kayıt bulunamadı.");
-    p["status"] = EffectiveStatus(p);
+    p["status"] = IsAbortedScan(p) ? "aborted" : EffectiveStatus(p);
     var s = db.Row("SELECT verdict,high,medium,low,info,received_at,hwid,machine,win_user,decision,decision_note,decided_by,decided_at,report FROM scans WHERE pin_id=$id", new { id = pinId });
     var report = s?["report"] as string;
     s?.Remove("report");
@@ -881,7 +921,7 @@ app.MapPost("/api/client/hello", (HttpContext ctx) =>
     var st = EffectiveStatus(p);
     if (st != "downloaded") return Err(410, st == "completed" ? "already_completed" : st == "scanning" ? "already_started" : "expired");
     var now = Db.Now();
-    if (db.Exec("UPDATE pins SET status='scanning', started_at=$t, client_ip=$ip, progress=0, stage=NULL WHERE id=$id AND status='downloaded' AND expires_at>$now",
+    if (db.Exec("UPDATE pins SET status='scanning', started_at=$t, last_heartbeat=$t, aborted_notified=0, client_ip=$ip, progress=0, stage=NULL WHERE id=$id AND status='downloaded' AND expires_at>$now",
         new { t = now, now, ip = ctx.Connection.RemoteIpAddress?.ToString(), id = p["id"] }) != 1) return Err(410, "already_started");
     var sigs = db.Rows("SELECT id,type,value,label,severity FROM signatures WHERE enabled=1 AND (owner_id IS NULL OR owner_id=$team)", new { team = p["owner_id"] });
     return Results.Json(new { pin = p["pin"], signatures = sigs });
@@ -894,7 +934,7 @@ app.MapPost("/api/client/progress", (ProgressReq req, HttpContext ctx) =>
     if (EffectiveStatus(p) != "scanning") return Err(410, "not_scanning");
     var stage = (req.Stage ?? "").Trim();
     if (stage.Length > 60) stage = stage[..60];
-    if (db.Exec("UPDATE pins SET progress=$p, stage=$s WHERE id=$id AND status='scanning' AND expires_at>$now",
+    if (db.Exec("UPDATE pins SET progress=$p, stage=$s, last_heartbeat=$now, aborted_notified=0 WHERE id=$id AND status='scanning' AND expires_at>$now",
         new { p = Math.Clamp(req.Percent, 0, 100), s = stage, now = Db.Now(), id = p["id"] }, mirrorToFirestore: false) != 1) return Err(410, "not_scanning");
     return Results.Ok();
 }).RequireRateLimiting("client");
@@ -1168,6 +1208,20 @@ static string? Clean(string? s, int max)
     var t = (s ?? "").Trim();
     return t.Length == 0 ? null : t.Length > max ? t[..max] : t;
 }
+
+_ = Task.Run(async () =>
+{
+    using var monitorTimer = new PeriodicTimer(TimeSpan.FromSeconds(15));
+    try
+    {
+        while (await monitorTimer.WaitForNextTickAsync(app.Lifetime.ApplicationStopping))
+        {
+            try { CheckAbortedScans(); }
+            catch (Exception ex) { app.Logger.LogWarning(ex, "Yarıda kesilen tarama kontrolü başarısız."); }
+        }
+    }
+    catch (OperationCanceledException) { }
+});
 
 app.Run();
 

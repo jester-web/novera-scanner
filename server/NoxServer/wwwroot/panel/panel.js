@@ -44,7 +44,7 @@ const Nox = (() => {
   };
 
   const L = {
-    status: { waiting: 'İndirilmedi', downloaded: 'İndirildi', scanning: 'Taranıyor', completed: 'Tamamlandı', expired: 'Süresi doldu' },
+    status: { waiting: 'İndirilmedi', downloaded: 'İndirildi', scanning: 'Taranıyor', aborted: 'Yarıda kesildi', completed: 'Tamamlandı', expired: 'Süresi doldu' },
     verdict: { detected: 'Eşleşme var', suspicious: 'Şüpheli', clean: 'Temiz' },
     decision: { clean: 'Temiz', suspicious: 'Şüpheli', cheat: 'Hileli' },
     sev: { high: 'Yüksek', medium: 'Orta', low: 'Düşük', info: 'Bilgi' },
