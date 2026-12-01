@@ -962,7 +962,14 @@ app.MapPost("/api/client/report", async (HttpContext ctx) =>
         new { pid = p["id"], t = receivedAt, verdict, high, medium, low, info, machine = Str("machineName"), user = Str("userName"), hwid = Str("hwid"), dur, report = obj.ToJsonString() });
         return true;
     });
-    if (!saved) return Err(410, "report_already_received");
+    // The client may retry when the response was lost after the transaction
+    // committed. Treat that case as success instead of showing a false expiry.
+    if (!saved)
+    {
+        var alreadyCompleted = db.Scalar("SELECT COUNT(*) FROM scans WHERE pin_id=$id", new { id = p["id"] });
+        if (alreadyCompleted is long count && count > 0) return Results.Ok(new { already_received = true });
+        return Err(410, "report_already_received");
+    }
 
     var team = db.Row("SELECT webhook_url FROM users WHERE id=$t", new { t = p["owner_id"] });
     if (team?["webhook_url"] is string hook && ValidWebhook(hook))

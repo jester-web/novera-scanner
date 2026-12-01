@@ -144,9 +144,15 @@ namespace NoxScanner
             {
                 await WithRetry(() => _api.SendReportAsync(_reportJson), 4);
             }
-            catch (ApiRejectedException)
+            catch (ApiRejectedException ex)
             {
-                await ShowError(Strings.T("Session expired"), Strings.T("This scan session is no longer valid. Ask your server administrator for a new PIN."), null);
+                var title = ex.Reason == "report_already_received" ? "Scan already completed" : "Session expired";
+                var message = ex.Reason == "report_already_received"
+                    ? "The scan report was already received. Open the panel to view the result."
+                    : ex.Reason == "invalid_report_signature"
+                        ? "The report could not be verified. Download a fresh scanner and try again."
+                        : "This scan session is no longer valid. Ask your server administrator for a new PIN.";
+                await ShowError(Strings.T(title), Strings.T(message), null);
                 return;
             }
             catch
