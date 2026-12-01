@@ -153,6 +153,9 @@ public static class Seed
         }
         // Accounts created before the team model become team owners.
         db.Exec("UPDATE users SET team_role='owner' WHERE team_role IS NULL AND parent_id IS NULL");
+        // Clean up legacy Nox branding stored in existing DB/Firestore rows.
+        db.Exec("UPDATE users SET brand_name='Novera Scanner' WHERE LOWER(TRIM(COALESCE(brand_name,''))) IN ('nox','nox scanner')");
+        db.Exec("UPDATE users SET server_name='Novera' WHERE LOWER(TRIM(COALESCE(server_name,'')))='nox'");
 
         if (db.Scalar("SELECT COUNT(*) FROM signatures") is long s && s == 0)
         {

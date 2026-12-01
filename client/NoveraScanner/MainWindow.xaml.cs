@@ -234,8 +234,12 @@ namespace NoveraScanner
             PinSub.Text = Strings.T("6 digits, from your server administrator");
             StartButton.Content = Strings.T("Start Scan");
             ScanTitle.Text = "Scanning your system";
-            var scanBrand = string.IsNullOrWhiteSpace(_cfg.BrandName) ? "Novera Scanner" : _cfg.BrandName.Trim();
-            if (!string.IsNullOrWhiteSpace(_cfg.BrandName) && !string.IsNullOrWhiteSpace(_cfg.BrandTag)) scanBrand += " " + _cfg.BrandTag.Trim();
+            var brandName = (_cfg.BrandName ?? "").Trim();
+            if (brandName.Equals("Nox", StringComparison.OrdinalIgnoreCase) ||
+                brandName.Equals("Nox Scanner", StringComparison.OrdinalIgnoreCase))
+                brandName = "Novera Scanner";
+            var scanBrand = string.IsNullOrWhiteSpace(brandName) ? "Novera Scanner" : brandName;
+            if (!string.IsNullOrWhiteSpace(_cfg.BrandTag)) scanBrand += " " + _cfg.BrandTag.Trim();
             ScanBrandText.Text = scanBrand;
             DoneTitle.Text = Strings.T("Scan complete");
             DoneText.Text = Strings.T("You may now close this window.");
@@ -249,9 +253,9 @@ namespace NoveraScanner
             if (!string.IsNullOrWhiteSpace(_cfg.DoneDesc)) DoneText.Text = _cfg.DoneDesc;
             if (!string.IsNullOrWhiteSpace(_cfg.Warning)) FooterText.Text = _cfg.Warning;
 
-            if (!string.IsNullOrWhiteSpace(_cfg.BrandName))
+            if (!string.IsNullOrWhiteSpace(brandName))
             {
-                BrandNameText.Text = _cfg.BrandName;
+                BrandNameText.Text = brandName;
                 BrandNameText.Visibility = Visibility.Visible;
             }
 

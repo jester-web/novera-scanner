@@ -1398,9 +1398,13 @@ app.MapPost("/api/download", (DownloadReq req, HttpContext ctx) =>
 
     var token = p["token"] as string ?? Keys.Token();
     var logo = p["brand_logo"] as string;
+    var brandName = (p["brand_name"] as string) ?? "";
+    if (brandName.Trim().Equals("Nox", StringComparison.OrdinalIgnoreCase) ||
+        brandName.Trim().Equals("Nox Scanner", StringComparison.OrdinalIgnoreCase))
+        brandName = "Novera Scanner";
     var brand = new
     {
-        name = (p["brand_name"] as string) ?? "",
+        name = brandName,
         tag = (p["brand_tag"] as string) ?? "",
         warning = (p["warning_text"] as string) ?? "",
         pinTitle = (p["pin_title"] as string) ?? "",
