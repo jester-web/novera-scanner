@@ -1,0 +1,33 @@
+<!doctype html>
+<html lang="tr">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Lookup · NOX Panel</title>
+  <link rel="icon" href="/shared/logo.svg">
+  <link rel="stylesheet" href="/panel.css?v=20261201-lookup-1">
+</head>
+<body>
+  <main>
+    <div class="content">
+      <div class="lookup-head">
+        <h1>Lookup</h1>
+        <p>Bir Steam ya da Discord hesabının hile geçmişini, tehlike seviyesini ve kaç kez tarandığını gör.</p>
+      </div>
+
+      <section class="card lookup-search">
+        <label for="lookupInput">SteamID64, Steam profil bağlantısı ya da Discord kimliği</label>
+        <form class="lookup-form" id="lookupForm">
+          <input class="input mono" id="lookupInput" name="q" placeholder="Örn. 76561198000000000, https://steamcommunity.com/profiles/... veya Discord ID" required>
+          <button class="btn primary" type="submit" id="lookupBtn">Sorgula</button>
+        </form>
+        <span class="msg" id="lookupMsg"></span>
+      </section>
+
+      <div id="lookupResults" style="display:grid;gap:18px"></div>
+    </div>
+  </main>
+  <script src="/panel.js?v=20261201-lookup-1"></script>
+  <script src="/lookup.js?v=20261201-lookup-1"></script>
+</body>
+</html>

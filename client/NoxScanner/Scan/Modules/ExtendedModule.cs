@@ -1,8 +1,10 @@
 using Microsoft.Win32;
 using System;
+using System.Collections.Generic;
 using System.Diagnostics.Eventing.Reader;
 using System.IO;
 using System.Linq;
+using System.Text.RegularExpressions;
 
 namespace NoxScanner.Scan.Modules
 {
@@ -57,15 +59,70 @@ namespace NoxScanner.Scan.Modules
         private static void Accounts(ScanContext ctx)
         {
             var profile = Environment.GetFolderPath(Environment.SpecialFolder.UserProfile);
-            var steam = Path.Combine(profile, @"AppData\Local\Steam\userdata");
+            var steamPath = GetSteamPath();
+            var steamUserData = !string.IsNullOrEmpty(steamPath)
+                ? Path.Combine(steamPath, "userdata")
+                : Path.Combine(profile, @"AppData\Local\Steam\userdata");
             var rockstar = Path.Combine(profile, @"Documents\Rockstar Games");
             var fivem = Path.Combine(profile, @"AppData\Local\FiveM\FiveM.app");
-            var rows = new[] { ("Steam", steam), ("Rockstar", rockstar), ("FiveM", fivem) };
+            var rows = new[] { ("Steam", steamUserData), ("Rockstar", rockstar), ("FiveM", fivem) };
             foreach (var (name, path) in rows)
             {
                 var exists = Directory.Exists(path);
-                ctx.AddRow("accountTraces", new System.Collections.Generic.Dictionary<string, object> { ["service"] = name, ["path"] = path, ["present"] = exists }, 20);
+                ctx.AddRow("accountTraces", new Dictionary<string, object> { ["service"] = name, ["path"] = path, ["present"] = exists }, 20);
             }
+
+            var steamIds = new HashSet<string>(StringComparer.Ordinal);
+            try
+            {
+                if (Directory.Exists(steamUserData))
+                {
+                    foreach (var dir in Directory.GetDirectories(steamUserData))
+                    {
+                        var folder = Path.GetFileName(dir);
+                        if (long.TryParse(folder, out var id3) && id3 > 0 && id3 < 10_000_000_000L)
+                            steamIds.Add((76561197960265728L + id3).ToString());
+                    }
+                }
+            }
+            catch { }
+            try
+            {
+                if (!string.IsNullOrEmpty(steamPath))
+                {
+                    var loginUsers = Path.Combine(steamPath, "config", "loginusers.vdf");
+                    if (File.Exists(loginUsers))
+                    {
+                        var text = File.ReadAllText(loginUsers);
+                        foreach (Match m in Regex.Matches(text, "\"(7656119\\d{10})\""))
+                            steamIds.Add(m.Groups[1].Value);
+                    }
+                }
+            }
+            catch { }
+
+            if (steamIds.Count > 0)
+            {
+                var list = steamIds.Take(25).ToList();
+                ctx.System["steamIds"] = list;
+                foreach (var sid in list)
+                    ctx.AddRow("accountTraces", new Dictionary<string, object> { ["service"] = "SteamID64", ["path"] = sid, ["present"] = true }, 40);
+            }
+        }
+
+        private static string GetSteamPath()
+        {
+            try
+            {
+                using (var k = Registry.CurrentUser.OpenSubKey(@"Software\Valve\Steam"))
+                {
+                    var p = k?.GetValue("SteamPath") as string;
+                    if (!string.IsNullOrWhiteSpace(p) && Directory.Exists(p)) return p.Replace('/', '\\');
+                }
+            }
+            catch { }
+            var def = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ProgramFilesX86), "Steam");
+            return Directory.Exists(def) ? def : null;
         }
 
         private static void HVCI(ScanContext ctx)

@@ -136,7 +136,7 @@ var legacyPanelPages = new HashSet<string>(StringComparer.OrdinalIgnoreCase)
 var panelAssetNames = new HashSet<string>(StringComparer.OrdinalIgnoreCase)
 {
     "/panel.css", "/panel.js", "/login.js", "/dashboard.js", "/customize.js",
-    "/custom-strings.js", "/overview.js", "/leaderboard.js", "/team.js", "/sessions.js", "/account.js", "/scan.js", "/super.js"
+    "/custom-strings.js", "/overview.js", "/leaderboard.js", "/lookup.js", "/team.js", "/sessions.js", "/account.js", "/scan.js", "/super.js"
 };
 var cleanPages = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase)
 {
@@ -151,6 +151,7 @@ var cleanPages = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase
     ["/panel/login"] = "/panel/login.html",
     ["/panel/scans"] = "/panel/scans.html",
     ["/panel/leaderboard"] = "/panel/leaderboard.html",
+    ["/panel/lookup"] = "/panel/lookup.html",
     ["/panel/scan"] = "/panel/scan.html",
     ["/panel/customize"] = "/panel/customize.html",
     ["/panel/custom-strings"] = "/panel/custom-strings.html",
@@ -686,6 +687,149 @@ app.MapGet("/api/leaderboard", (string? scope, string? range, ClaimsPrincipal us
         my_scans = myScans,
         total_competitors = list.Count,
         rows = list
+    });
+}).RequireAuthorization();
+
+app.MapGet("/api/lookup", (string? q, ClaimsPrincipal user) =>
+{
+    var c = Ctx(user);
+    var raw = (q ?? "").Trim();
+    if (raw.Length < 2 || raw.Length > 200) return Err(400, "Geçerli bir SteamID64, Steam profil bağlantısı veya Discord kimliği gir.");
+
+    var steamUrlMatch = Regex.Match(raw, @"steamcommunity\.com/profiles/(7656119\d{10})", RegexOptions.IgnoreCase);
+    var kind = "query";
+    var target = raw;
+    if (steamUrlMatch.Success)
+    {
+        kind = "steam";
+        target = steamUrlMatch.Groups[1].Value;
+    }
+    else if (Regex.IsMatch(raw, @"^7656119\d{10}$"))
+    {
+        kind = "steam";
+        target = raw;
+    }
+    else if (Regex.IsMatch(raw, @"^\d{15,22}$"))
+    {
+        kind = "discord";
+        target = raw;
+    }
+
+    var nowUtc = DateTime.UtcNow;
+    var since30 = Db.Iso(nowUtc.AddDays(-30));
+    var since365 = Db.Iso(nowUtc.AddDays(-365));
+
+    string? knownName = null;
+    if (kind == "discord")
+        knownName = db.Scalar("SELECT NULLIF(discord_username,'') FROM users WHERE discord_id=$d LIMIT 1", new { d = target }) as string;
+
+    var allRecent = db.Rows("""
+        SELECT p.id,p.pin,p.owner_id,p.label,s.verdict,s.high,s.medium,s.low,s.machine,s.win_user,s.hwid,s.decision,s.received_at,s.report
+        FROM pins p JOIN scans s ON s.pin_id=p.id
+        WHERE s.received_at >= $since365
+        ORDER BY s.received_at DESC
+        """, new { since365 });
+
+    bool MatchesTarget(Dictionary<string, object?> row)
+    {
+        var label = (row["label"] as string) ?? "";
+        var machine = (row["machine"] as string) ?? "";
+        var winUser = (row["win_user"] as string) ?? "";
+        if (label.Contains(target, StringComparison.OrdinalIgnoreCase)) return true;
+        if (kind == "query" && (machine.Equals(target, StringComparison.OrdinalIgnoreCase) || winUser.Equals(target, StringComparison.OrdinalIgnoreCase))) return true;
+        if (target.Length >= 15 && row["report"] is string rep && rep.Contains(target, StringComparison.OrdinalIgnoreCase)) return true;
+        return false;
+    }
+
+    var ownScans = new List<object>();
+    var matchedHwids = new HashSet<string>(StringComparer.Ordinal);
+    var ownHasDetected = false;
+    var ownHasSuspicious = false;
+
+    foreach (var r in allRecent)
+    {
+        if (!MatchesTarget(r)) continue;
+        if (r["hwid"] is string hw && !string.IsNullOrWhiteSpace(hw)) matchedHwids.Add(hw);
+        var ownerId = Convert.ToInt64(r["owner_id"]);
+        if (ownerId != c.TeamId) continue;
+        var receivedAt = (r["received_at"] as string) ?? "";
+        if (string.CompareOrdinal(receivedAt, since30) < 0) continue;
+
+        var verdict = (r["verdict"] as string) ?? "clean";
+        var decision = r["decision"] as string;
+        if (decision == "cheat" || (decision != "clean" && verdict == "detected")) ownHasDetected = true;
+        else if (verdict == "suspicious") ownHasSuspicious = true;
+
+        ownScans.Add(new
+        {
+            id = r["id"],
+            pin = r["pin"],
+            label = r["label"],
+            verdict,
+            decision,
+            high = r["high"],
+            medium = r["medium"],
+            low = r["low"],
+            machine = r["machine"],
+            win_user = r["win_user"],
+            received_at = receivedAt
+        });
+    }
+
+    int sharedTotal = 0, sharedDetected = 0, sharedSuspicious = 0, sharedClean = 0;
+    string? sharedLastSeen = null;
+    foreach (var r in allRecent)
+    {
+        var ownerId = Convert.ToInt64(r["owner_id"]);
+        if (ownerId == c.TeamId) continue;
+        var hwidMatch = r["hwid"] is string hw && !string.IsNullOrWhiteSpace(hw) && matchedHwids.Contains(hw);
+        if (!MatchesTarget(r) && !hwidMatch) continue;
+
+        sharedTotal++;
+        sharedLastSeen ??= r["received_at"] as string;
+        var verdict = (r["verdict"] as string) ?? "clean";
+        var decision = r["decision"] as string;
+        if (decision == "cheat" || (decision != "clean" && verdict == "detected")) sharedDetected++;
+        else if (verdict == "suspicious") sharedSuspicious++;
+        else sharedClean++;
+    }
+
+    var linkedDiscord = new HashSet<string>(StringComparer.Ordinal);
+    var linkedSteam = new HashSet<string>(StringComparer.Ordinal);
+    if (matchedHwids.Count > 0)
+    {
+        foreach (var r in allRecent)
+        {
+            if (r["hwid"] is not string hw || !matchedHwids.Contains(hw)) continue;
+            var label = (r["label"] as string) ?? "";
+            var report = (r["report"] as string) ?? "";
+            foreach (Match m in Regex.Matches(report, @"7656119\d{10}"))
+                if (!string.Equals(m.Value, target, StringComparison.Ordinal)) linkedSteam.Add(m.Value);
+            foreach (Match m in Regex.Matches(label, @"\b\d{15,22}\b"))
+            {
+                if (string.Equals(m.Value, target, StringComparison.Ordinal)) continue;
+                if (m.Value.StartsWith("7656119", StringComparison.Ordinal) && m.Value.Length == 17) linkedSteam.Add(m.Value);
+                else linkedDiscord.Add(m.Value);
+            }
+        }
+    }
+
+    var threat = (ownScans.Count == 0 && sharedTotal == 0) ? "none"
+        : (ownHasDetected || sharedDetected > 0) ? "high"
+        : (ownHasSuspicious || sharedSuspicious > 0) ? "suspicious"
+        : "clean";
+
+    return Results.Json(new
+    {
+        query = raw,
+        kind,
+        target,
+        display_name = knownName,
+        threat,
+        own_scans = ownScans,
+        shared = new { total = sharedTotal, detected = sharedDetected, suspicious = sharedSuspicious, clean = sharedClean, last_seen = sharedLastSeen },
+        linked_discord = linkedDiscord.Take(20).ToArray(),
+        linked_steam = linkedSteam.Take(20).ToArray()
     });
 }).RequireAuthorization();
 
