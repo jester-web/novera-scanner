@@ -895,7 +895,7 @@ app.MapPost("/api/client/progress", (ProgressReq req, HttpContext ctx) =>
     var stage = (req.Stage ?? "").Trim();
     if (stage.Length > 60) stage = stage[..60];
     if (db.Exec("UPDATE pins SET progress=$p, stage=$s WHERE id=$id AND status='scanning' AND expires_at>$now",
-        new { p = Math.Clamp(req.Percent, 0, 100), s = stage, now = Db.Now(), id = p["id"] }) != 1) return Err(410, "not_scanning");
+        new { p = Math.Clamp(req.Percent, 0, 100), s = stage, now = Db.Now(), id = p["id"] }, mirrorToFirestore: false) != 1) return Err(410, "not_scanning");
     return Results.Ok();
 }).RequireRateLimiting("client");
 
@@ -905,8 +905,10 @@ app.MapPost("/api/client/report", async (HttpContext ctx) =>
     if (p == null) return Err(401, "invalid_token");
     // A response can be lost after the report is committed. A retry for an
     // already completed PIN is idempotent and must not be shown as expired.
-    if (EffectiveStatus(p) == "completed") return Results.Ok(new { already_received = true });
-    if (EffectiveStatus(p) != "scanning") return Err(410, "not_scanning");
+    var status = EffectiveStatus(p);
+    if (status == "completed") return Results.Ok(new { already_received = true });
+    if (status == "expired") return Err(410, "expired");
+    if (status is not ("scanning" or "downloaded")) return Err(410, "not_scanning");
     var providedSignature = ctx.Request.Headers["X-Nox-Report-Signature"].ToString();
     var tokenText = p["token"] as string ?? "";
     if (!Regex.IsMatch(providedSignature, "^[0-9a-fA-F]{64}$") || string.IsNullOrWhiteSpace(tokenText)) return Err(401, "invalid_report_signature");
@@ -956,7 +958,7 @@ app.MapPost("/api/client/report", async (HttpContext ctx) =>
     var saved = db.Transaction((connection, transaction) =>
     {
         if (db.Exec(connection, transaction,
-            "UPDATE pins SET status='completed', completed_at=$t, progress=100 WHERE id=$id AND status='scanning' AND expires_at>$now",
+            "UPDATE pins SET status='completed', started_at=COALESCE(started_at,$t), completed_at=$t, progress=100 WHERE id=$id AND status IN ('scanning','downloaded') AND expires_at>$now",
             new { t = finishedAt, now = finishedAt, id = p["id"] }) != 1) return false;
         db.Exec(connection, transaction, """
         INSERT INTO scans(pin_id,received_at,verdict,high,medium,low,info,machine,win_user,hwid,duration_ms,report)

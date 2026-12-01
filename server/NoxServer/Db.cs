@@ -11,6 +11,7 @@ public sealed class Db
     private readonly string _backupPath;
     private readonly object _backupGate = new();
     private readonly FirestoreMirror? _firestore;
+    private readonly HashSet<long> _mirroredReportPinIds = new();
 
     public Db(string path, FirestoreMirror? firestore = null)
     {
@@ -41,14 +42,14 @@ public sealed class Db
             cmd.Parameters.AddWithValue("$" + p.Name, p.GetValue(args) ?? DBNull.Value);
     }
 
-    public int Exec(string sql, object? args = null)
+    public int Exec(string sql, object? args = null, bool mirrorToFirestore = true)
     {
         using var c = Open();
         using var cmd = c.CreateCommand();
         cmd.CommandText = sql;
         Bind(cmd, args);
         var affected = cmd.ExecuteNonQuery();
-        WriteJsonBackup();
+        WriteJsonBackup(mirrorToFirestore);
         return affected;
     }
 
@@ -124,7 +125,7 @@ public sealed class Db
 
     public Dictionary<string, object?>? Row(string sql, object? args = null) => Rows(sql, args).FirstOrDefault();
 
-    private void WriteJsonBackup()
+    private void WriteJsonBackup(bool mirrorToFirestore = true)
     {
         try
         {
@@ -133,22 +134,41 @@ public sealed class Db
                 var snapshot = new Dictionary<string, object?>();
                 foreach (var table in new[] { "users", "pins", "scans", "signatures", "licenses", "codes", "plans", "settings", "credit_log", "audit_log" })
                     snapshot[table] = Rows($"SELECT * FROM {table}");
-                var json = JsonSerializer.Serialize(snapshot, new JsonSerializerOptions { WriteIndented = true });
+                var json = JsonSerializer.Serialize(snapshot);
                 var temp = _backupPath + ".tmp";
                 File.WriteAllText(temp, json);
                 File.Move(temp, _backupPath, true);
-                if (_firestore != null)
+                if (_firestore != null && mirrorToFirestore)
                 {
                     try
                     {
+                        if (snapshot["scans"] is List<Dictionary<string, object?>> scans)
+                        {
+                            foreach (var scan in scans)
+                            {
+                                if (scan.TryGetValue("pin_id", out var pidObj) && pidObj != null &&
+                                    scan.TryGetValue("report", out var reportObj) && reportObj is string report &&
+                                    !string.IsNullOrEmpty(report))
+                                {
+                                    var pinId = Convert.ToInt64(pidObj, CultureInfo.InvariantCulture);
+                                    if (!_mirroredReportPinIds.Contains(pinId))
+                                    {
+                                        _firestore.SaveScanReportAsync(pinId, report).GetAwaiter().GetResult();
+                                        _mirroredReportPinIds.Add(pinId);
+                                    }
+                                    // Keep the main system/database snapshot compact; full reports live in scan_reports/{pinId}.
+                                    scan["report"] = "";
+                                }
+                            }
+                        }
+                        var mirrorJson = JsonSerializer.Serialize(snapshot);
                         // Database writes must not be reported as complete until the
                         // durable Firestore copy has been accepted.
-                        _firestore.SaveSnapshotAsync(json).GetAwaiter().GetResult();
+                        _firestore.SaveSnapshotAsync(mirrorJson).GetAwaiter().GetResult();
                     }
-                    catch
+                    catch (Exception ex)
                     {
-                        // Keep local operation available; startup logs expose the
-                        // connection issue and the next write retries the mirror.
+                        _firestore.Logger.LogError(ex, "Firestore yedeği kaydedilemedi.");
                     }
                 }
             }
@@ -180,23 +200,42 @@ public sealed class Db
                     if (row.ValueKind != JsonValueKind.Object) continue;
                     var names = row.EnumerateObject().Select(p => p.Name).ToArray();
                     if (names.Length == 0) continue;
+
+                    string? restoredReport = null;
+                    if (table == "scans" &&
+                        row.TryGetProperty("pin_id", out var pinIdProp) &&
+                        pinIdProp.ValueKind == JsonValueKind.Number &&
+                        pinIdProp.TryGetInt64(out var pinId))
+                    {
+                        var inlineReport = row.TryGetProperty("report", out var rp) && rp.ValueKind == JsonValueKind.String
+                            ? rp.GetString()
+                            : null;
+                        if (string.IsNullOrEmpty(inlineReport))
+                        {
+                            restoredReport = _firestore.LoadScanReportAsync(pinId).GetAwaiter().GetResult() ?? "{}";
+                            _mirroredReportPinIds.Add(pinId);
+                        }
+                    }
+
                     using var cmd = c.CreateCommand();
                     cmd.Transaction = tx;
                     cmd.CommandText = $"INSERT OR IGNORE INTO {table} ({string.Join(',', names.Select(n => $"[{n}]"))}) VALUES ({string.Join(',', names.Select((_, i) => $"$p{i}"))})";
                     var i = 0;
                     foreach (var name in names)
                     {
-                        var value = row.GetProperty(name);
-                        cmd.Parameters.AddWithValue($"$p{i++}", JsonValue(value) ?? DBNull.Value);
+                        var val = (table == "scans" && name == "report" && restoredReport != null)
+                            ? restoredReport
+                            : JsonValue(row.GetProperty(name));
+                        cmd.Parameters.AddWithValue($"$p{i++}", val ?? DBNull.Value);
                     }
                     cmd.ExecuteNonQuery();
                 }
             }
             tx.Commit();
         }
-        catch
+        catch (Exception ex)
         {
-            // A remote restore failure must not prevent the service from starting.
+            _firestore.Logger.LogError(ex, "Firestore yedeğinden geri yükleme başarısız.");
         }
     }
 
