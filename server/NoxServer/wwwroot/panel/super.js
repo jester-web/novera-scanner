@@ -76,7 +76,8 @@
         <td class="actions">${u.role === 'super' ? '' : `
           <button class="btn sm ghost" data-discord="${esc(u.id)}">Discord ID</button>
           <button class="btn sm" data-sub="${esc(u.id)}">Abonelik</button>
-          <button class="btn sm ghost" data-toggle="${esc(u.id)}">${u.disabled ? 'Etkinleştir' : 'Durdur'}</button>`}</td>
+          <button class="btn sm ghost" data-toggle="${esc(u.id)}">${u.disabled ? 'Etkinleştir' : 'Durdur'}</button>
+          <button class="btn sm ghost danger" data-del-user="${esc(u.id)}">Sil</button>`}</td>
       </tr>`).join('');
   }
   async function loadUsers() { users = await api('/api/super/users'); drawUsers(); }
@@ -141,13 +142,26 @@
     }
     if (t.dataset.toggle) {
       const u = users.find(x => String(x.id) === t.dataset.toggle); if (!u) return;
-      activeToggleUser = u;
+      activeToggleUser = { user: u, mode: 'toggle' };
       const disabling = !u.disabled;
       document.getElementById('toggleModalTitle').textContent = disabling ? 'Sunucuyu durdur' : 'Sunucuyu etkinleştir';
       document.getElementById('toggleModalText').textContent = disabling
         ? `${u.server_name || u.username} ve tüm ekip üyeleri giriş yapamayacak, oyuncular PIN indiremeyecek. Devam edilsin mi?`
         : `${u.server_name || u.username} tekrar etkinleştirilsin mi?`;
-      document.getElementById('toggleModalConfirm').textContent = disabling ? 'Durdur' : 'Etkinleştir';
+      const btn = document.getElementById('toggleModalConfirm');
+      btn.className = 'btn primary';
+      btn.textContent = disabling ? 'Durdur' : 'Etkinleştir';
+      openModal('toggleModal');
+    }
+    if (t.dataset.delUser) {
+      const u = users.find(x => String(x.id) === t.dataset.delUser); if (!u) return;
+      activeToggleUser = { user: u, mode: 'delete' };
+      document.getElementById('toggleModalTitle').textContent = 'Sunucuyu sil';
+      document.getElementById('toggleModalText').textContent =
+        `${u.server_name || u.username} sunucusu, tüm ekip üyeleri, PIN'ler ve tarama raporları kalıcı olarak silinecek. Bu işlem geri alınamaz. Devam edilsin mi?`;
+      const btn = document.getElementById('toggleModalConfirm');
+      btn.className = 'btn danger';
+      btn.textContent = 'Sil';
       openModal('toggleModal');
     }
   });
@@ -196,11 +210,18 @@
 
   document.getElementById('toggleModalConfirm').addEventListener('click', async () => {
     if (!activeToggleUser) return;
+    const { user: u, mode } = activeToggleUser;
     try {
-      const dis = !activeToggleUser.disabled;
-      await api(`/api/super/users/${activeToggleUser.id}`, { body: { disabled: dis } });
-      closeModal('toggleModal');
-      toast(dis ? 'Sunucu durduruldu.' : 'Sunucu etkinleştirildi.');
+      if (mode === 'delete') {
+        await api(`/api/super/users/${u.id}`, { method: 'DELETE' });
+        closeModal('toggleModal');
+        toast('Sunucu silindi.');
+      } else {
+        const dis = !u.disabled;
+        await api(`/api/super/users/${u.id}`, { body: { disabled: dis } });
+        closeModal('toggleModal');
+        toast(dis ? 'Sunucu durduruldu.' : 'Sunucu etkinleştirildi.');
+      }
       loadUsers();
     } catch (err) { toast(err.message, true); }
   });

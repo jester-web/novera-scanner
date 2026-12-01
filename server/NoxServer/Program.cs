@@ -1651,6 +1651,18 @@ super.MapPost("/users/{id:long}", async (long id, UpdateUserReq req, ClaimsPrinc
     return Results.Ok();
 });
 
+super.MapDelete("/users/{id:long}", (long id, ClaimsPrincipal me) =>
+{
+    var u = db.Row("SELECT id,role,server_name,username FROM users WHERE id=$id AND parent_id IS NULL", new { id });
+    if (u == null) return Err(404, "Sunucu bulunamadı.");
+    if (id == me.Id() || (string?)u["role"] == "super") return Err(400, "Süper yönetici hesabı silinemez.");
+    db.Exec("DELETE FROM users WHERE parent_id=$id", new { id });
+    db.Exec("DELETE FROM users WHERE id=$id", new { id });
+    Audit(Ctx(me), "super.user.deleted", id.ToString(), (u["server_name"] as string) ?? (u["username"] as string));
+    NotifyTeam(id);
+    return Results.Ok();
+});
+
 super.MapPost("/users/{id:long}/subscription", (long id, SubscriptionReq req, ClaimsPrincipal me) =>
 {
     var u = db.Row("SELECT id,expires_at,max_members FROM users WHERE id=$id AND parent_id IS NULL", new { id });
