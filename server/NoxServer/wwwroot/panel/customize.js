@@ -66,9 +66,12 @@
         : `<div class="lg"><img alt="">${state.name ? '<span></span>' : ''}</div><div class="cd">${card}</div><div class="ft">${esc(t.foot)}</div>`}`;
     const previewBg = pv.querySelector('.preview-background');
     if (previewBg) { previewBg.style.opacity = state.bgOpacity; previewBg.style.filter = `blur(${state.bgBlur}px)`; }
-    pv.querySelector('.lg img').src = state.logo || '/shared/logo.svg';
-    if (state.name) pv.querySelector('.lg span').textContent = state.name;
-    document.getElementById('logoThumb').querySelector('img').src = state.logo || '/shared/logo.svg';
+    const logoImage = pv.querySelector('.lg img');
+    if (logoImage) logoImage.src = state.logo || '/shared/logo.svg';
+    const logoName = pv.querySelector('.lg span');
+    if (logoName && state.name) logoName.textContent = state.name;
+    const logoThumb = document.getElementById('logoThumb')?.querySelector('img');
+    if (logoThumb) logoThumb.src = state.logo || '/shared/logo.svg';
     document.querySelectorAll('#colors button').forEach(x => x.setAttribute('aria-pressed', String(x.dataset.c.toLowerCase() === state.color.toLowerCase())));
     pick.value = state.color;
     document.getElementById('colorHex').textContent = state.color.toUpperCase();
