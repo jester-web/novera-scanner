@@ -12,6 +12,7 @@
       if (k.endsWith('_html')) el.innerHTML = t(k); else el.textContent = t(k);
     });
     document.querySelectorAll('[data-lang]').forEach(b => b.setAttribute('aria-pressed', String(b.dataset.lang === lang)));
+    document.querySelectorAll('.lang-menu summary').forEach(s => { s.textContent = lang.toUpperCase(); });
     document.querySelectorAll('[data-only]').forEach(el => { el.hidden = el.dataset.only !== lang; });
     const title = document.querySelector('meta[name="nox-title"]');
     if (title) document.title = title.dataset[lang] || document.title;
