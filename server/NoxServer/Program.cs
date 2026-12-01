@@ -41,6 +41,7 @@ if (firestore != null)
 }
 var template = new ClientTemplate(Path.GetFullPath(Path.Combine(root, opts.ClientExePath)));
 var http = new HttpClient(new HttpClientHandler { AllowAutoRedirect = false }) { Timeout = TimeSpan.FromSeconds(10) };
+var discordUserCache = new ConcurrentDictionary<string, (DateTime ExpiresAt, DiscordUserInfo User)>(StringComparer.Ordinal);
 var panelUrl = string.IsNullOrWhiteSpace(opts.PanelUrl) ? $"http://localhost:{opts.PanelPort}" : opts.PanelUrl.TrimEnd('/');
 
 builder.Services.AddSingleton(opts);
@@ -1111,7 +1112,7 @@ app.MapPost("/api/team/members", async (MemberReq req, ClaimsPrincipal user) =>
     var (du, _) = await ResolveDiscordUserAsync(discordId);
     var username = "discord_" + discordId;
     var id = db.Insert("INSERT INTO users(username,pass_hash,role,parent_id,team_role,discord_id,discord_username,discord_avatar,created_at) VALUES($u,$h,'admin',$t,$r,$d,$dn,$da,$now)",
-        new { u = username, h = Passwords.Hash(Keys.Password()), t = c.TeamId, r = req.Role, d = discordId, dn = du?.DisplayName, da = du != null ? (du.AvatarHash ?? du.AvatarUrl) : null, now = Db.Now() });
+        new { u = username, h = Passwords.Hash(Keys.Password()), t = c.TeamId, r = req.Role, d = discordId, dn = du?.DisplayName, da = du?.AvatarHash ?? du?.AvatarUrl, now = Db.Now() });
     Audit(c, "team.member.created", discordId, req.Role);
     NotifyTeam(c.TeamId);
     return Results.Json(new { id });
@@ -1827,8 +1828,6 @@ static string? FormatPinPlayer(string? name, string? discordId)
     if (hasId) return $"`{discordId}`";
     return null;
 }
-
-var discordUserCache = new ConcurrentDictionary<string, (DateTime ExpiresAt, DiscordUserInfo User)>(StringComparer.Ordinal);
 
 async Task<(DiscordUserInfo? user, string? error)> ResolveDiscordUserAsync(string? raw)
 {
