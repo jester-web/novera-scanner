@@ -285,6 +285,7 @@ td.actions { text-align: right; white-space: nowrap; }
 .app .wb i { width: 6.4cqw; height: 6.4cqw; border-radius: 50%; border: 1px solid #36363a; background: #1b1b1d; }
 .app .lg { position: absolute; top: 7.6cqw; left: 0; right: 0; display: grid; justify-items: center; gap: .9cqw; }
 .app .lg img { width: 9cqw; height: 9cqw; object-fit: contain; }
+.app .lg strong { font-size: 2.7cqw; font-weight: 650; white-space: nowrap; }
 .app .lg span { font-size: 2.2cqw; color: #a0a0a6; white-space: nowrap; }
 .app.named .lg { top: 4.4cqw; }
 .app.named .cd { top: 55%; }
@@ -311,6 +312,7 @@ td.actions { text-align: right; white-space: nowrap; }
 .app .scan-preview { position:absolute; inset:0; z-index:1; }
 .app .scan-brand { position:absolute; top:3.2cqw; left:5.4cqw; display:flex; align-items:center; gap:1.4cqw; color:var(--fg); font-size:2.35cqw; font-weight:600; }
 .app .scan-brand i { display:block; width:1.1cqw; height:1.1cqw; min-width:5px; min-height:5px; border-radius:50%; background:#e6e6eb; }
+.app .scan-brand span { color:#a0a0a6; font-size:1.8cqw; font-weight:500; }
 .app .scan-progress { position:absolute; left:5.4cqw; right:5.4cqw; bottom:5.4cqw; }
 .app .scan-progress .scan-head { width:auto; margin:0 0 1.4cqw; font-size:2.35cqw; }
 .app .scan-progress .scan-head b { font-size:1.9cqw; }
