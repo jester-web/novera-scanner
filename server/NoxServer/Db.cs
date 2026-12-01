@@ -1,4 +1,5 @@
 using System.Globalization;
+using System.Text.Json;
 using Microsoft.Data.Sqlite;
 
 namespace NoxServer;
@@ -7,10 +8,13 @@ namespace NoxServer;
 public sealed class Db
 {
     private readonly string _cs;
+    private readonly string _backupPath;
+    private readonly object _backupGate = new();
 
     public Db(string path)
     {
         _cs = new SqliteConnectionStringBuilder { DataSource = path, Mode = SqliteOpenMode.ReadWriteCreate }.ToString();
+        _backupPath = Path.Combine(Path.GetDirectoryName(path) ?? ".", "nox-backup.json");
         Init();
     }
 
@@ -40,7 +44,9 @@ public sealed class Db
         using var cmd = c.CreateCommand();
         cmd.CommandText = sql;
         Bind(cmd, args);
-        return cmd.ExecuteNonQuery();
+        var affected = cmd.ExecuteNonQuery();
+        WriteJsonBackup();
+        return affected;
     }
 
     public int Exec(SqliteConnection connection, SqliteTransaction transaction, string sql, object? args = null)
@@ -59,7 +65,11 @@ public sealed class Db
         try
         {
             var commit = action(connection, transaction);
-            if (commit) transaction.Commit();
+            if (commit)
+            {
+                transaction.Commit();
+                WriteJsonBackup();
+            }
             else transaction.Rollback();
             return commit;
         }
@@ -76,7 +86,9 @@ public sealed class Db
         using var cmd = c.CreateCommand();
         cmd.CommandText = sql + "; SELECT last_insert_rowid();";
         Bind(cmd, args);
-        return Convert.ToInt64(cmd.ExecuteScalar(), CultureInfo.InvariantCulture);
+        var id = Convert.ToInt64(cmd.ExecuteScalar(), CultureInfo.InvariantCulture);
+        WriteJsonBackup();
+        return id;
     }
 
     public object? Scalar(string sql, object? args = null)
@@ -108,6 +120,27 @@ public sealed class Db
     }
 
     public Dictionary<string, object?>? Row(string sql, object? args = null) => Rows(sql, args).FirstOrDefault();
+
+    private void WriteJsonBackup()
+    {
+        try
+        {
+            lock (_backupGate)
+            {
+                var snapshot = new Dictionary<string, object?>();
+                foreach (var table in new[] { "users", "pins", "scans", "signatures", "licenses", "codes", "plans", "settings", "credit_log", "audit_log" })
+                    snapshot[table] = Rows($"SELECT * FROM {table}");
+                var json = JsonSerializer.Serialize(snapshot, new JsonSerializerOptions { WriteIndented = true });
+                var temp = _backupPath + ".tmp";
+                File.WriteAllText(temp, json);
+                File.Move(temp, _backupPath, true);
+            }
+        }
+        catch
+        {
+            // A failed backup must never make a successful database write fail.
+        }
+    }
 
     private void Init()
     {
