@@ -1,5 +1,6 @@
 using System.Net.Http.Json;
 using System.Security.Claims;
+using System.Security.Cryptography;
 using System.Text;
 using System.Text.Json;
 using System.Text.Json.Nodes;
@@ -33,10 +34,8 @@ builder.Services.AddRequestDecompression();
 // scanner's API origin.
 builder.Services.Configure<ForwardedHeadersOptions>(o =>
 {
-    o.ForwardedHeaders = ForwardedHeaders.XForwardedFor |
-                         ForwardedHeaders.XForwardedProto;
+    o.ForwardedHeaders = ForwardedHeaders.XForwardedProto;
     o.ForwardLimit = 1;
-    o.KnownIPNetworks.Clear();
     o.KnownProxies.Clear();
 });
 builder.WebHost.ConfigureKestrel(k => k.Limits.MaxRequestBodySize = 20 * 1024 * 1024);
@@ -167,6 +166,19 @@ app.UseWhen(ctx => !IsPanel(ctx), b =>
 app.UseRateLimiter();
 app.UseAuthorization();
 
+app.MapGet("/health", () =>
+{
+    try
+    {
+        _ = db.Scalar("SELECT 1");
+        return Results.Json(new { status = "ok", database = "ok", time = DateTime.UtcNow });
+    }
+    catch
+    {
+        return Results.Json(new { status = "degraded", database = "error", time = DateTime.UtcNow }, statusCode: 503);
+    }
+});
+
 // ---------- helpers ----------
 var usernameRx = new Regex("^[a-zA-Z0-9_.-]{3,32}$");
 var webhookPathRx = new Regex(@"^/api/webhooks/\d+/[\w-]+$");
@@ -201,15 +213,24 @@ string[] decisions = ["clean", "cheat", "suspicious"];
 
 static IResult Err(int code, string message) => Results.Json(new { error = message }, statusCode: code);
 
+void Audit(UserCtx c, string action, string? target = null, string? details = null) =>
+    db.Exec("INSERT INTO audit_log(user_id,team_id,action,target,details,created_at) VALUES($u,$t,$a,$g,$d,$now)",
+        new { u = c.Id, t = c.TeamId, a = action, g = target, d = details, now = Db.Now() });
+
 UserCtx Ctx(ClaimsPrincipal p) => CtxById(p.Id());
 
 UserCtx CtxById(long userId)
 {
-    var u = db.Row("SELECT id,username,role,parent_id,team_role FROM users WHERE id=$id", new { id = userId })!;
+    var u = db.Row("""
+        SELECT u.id,u.username,u.role,u.parent_id,u.team_role,
+               COALESCE(owner.expires_at,u.expires_at) AS subscription_expires_at
+        FROM users u LEFT JOIN users owner ON owner.id=COALESCE(u.parent_id,u.id)
+        WHERE u.id=$id
+        """, new { id = userId })!;
     bool super = (string?)u["role"] == "super";
     long? parent = u["parent_id"] as long?;
     var teamRole = super || parent == null ? "owner" : (string?)u["team_role"] ?? "viewer";
-    return new UserCtx((long)u["id"]!, (string)u["username"]!, parent ?? (long)u["id"]!, teamRole, super);
+    return new UserCtx((long)u["id"]!, (string)u["username"]!, parent ?? (long)u["id"]!, teamRole, super, u["subscription_expires_at"] as string);
 }
 
 object Me(UserCtx c)
@@ -221,7 +242,8 @@ object Me(UserCtx c)
     return new
     {
         id = c.Id, username = c.Username, display_name = displayName, discord_id = avatar?["discord_id"], avatar_url = avatarUrl, role = c.IsSuper ? "super" : "admin", team_role = c.TeamRole, team_id = c.TeamId,
-        team_name = team["server_name"], credits = team["credits"], unlimited = c.Unlimited
+        team_name = team["server_name"], credits = team["credits"], unlimited = c.Unlimited,
+        subscription_active = c.HasSubscription, subscription_expires_at = c.SubscriptionExpiresAt
     };
 }
 
@@ -311,7 +333,8 @@ app.MapGet("/api/auth/discord/callback", async (HttpContext ctx) =>
 {
     var state = ctx.Request.Query["state"].ToString(); var saved = ctx.Request.Cookies["nox_discord_state"]; var code = ctx.Request.Query["code"].ToString();
     ctx.Response.Cookies.Delete("nox_discord_state", new CookieOptions { HttpOnly = true, Secure = !builder.Environment.IsDevelopment() || ctx.Request.IsHttps, SameSite = SameSiteMode.Lax, Path = "/api/auth/discord" });
-    if (string.IsNullOrWhiteSpace(code) || string.IsNullOrWhiteSpace(state) || saved != state) return Results.Redirect("/panel/login.html?discord=cancelled");
+    if (string.IsNullOrWhiteSpace(code) || string.IsNullOrWhiteSpace(state) || string.IsNullOrWhiteSpace(saved) ||
+        !CryptographicOperations.FixedTimeEquals(Encoding.UTF8.GetBytes(saved), Encoding.UTF8.GetBytes(state))) return Results.Redirect("/panel/login.html?discord=cancelled");
     var origin = PublicOrigin(ctx);
     if (string.IsNullOrWhiteSpace(opts.DiscordClientId) || string.IsNullOrWhiteSpace(opts.DiscordClientSecret) || (string.IsNullOrWhiteSpace(opts.DiscordRedirectUri) && string.IsNullOrWhiteSpace(origin))) return Results.Redirect("/panel/login.html?discord=unconfigured");
     var redirect = string.IsNullOrWhiteSpace(opts.DiscordRedirectUri) ? $"{origin}/api/auth/discord/callback" : opts.DiscordRedirectUri;
@@ -415,6 +438,7 @@ app.MapPost("/api/pins", (PinReq req, ClaimsPrincipal user) =>
     if (!c.Unlimited)
         db.Exec("INSERT INTO credit_log(team_id,delta,reason,user_id,pin,created_at) VALUES($t,-1,'PIN oluşturuldu',$u,$p,$now)",
             new { t = c.TeamId, u = c.Id, p = pin, now = Db.Now() });
+    Audit(c, "pin.created", pin, label);
     return Results.Json(new { id, pin, expires_at = db.Scalar("SELECT expires_at FROM pins WHERE id=$id", new { id }) });
 }).RequireAuthorization();
 
@@ -427,6 +451,7 @@ app.MapDelete("/api/pins/{id:long}", (long id, ClaimsPrincipal user) =>
     bool refund = Convert.ToInt64(p["charged"]) == 1 && Convert.ToInt64(p["refunded"]) == 0 && (string)p["status"]! == "waiting";
     db.Exec("DELETE FROM pins WHERE id=$id", new { id });
     if (refund) Credit((long)p["owner_id"]!, 1, "Kullanılmamış PIN silindi (iade)", c.Id, (string)p["pin"]!);
+    Audit(c, "pin.deleted", (string)p["pin"]!, refund ? "refunded" : null);
     return Results.Json(new { refunded = refund });
 }).RequireAuthorization();
 
@@ -865,7 +890,7 @@ app.MapPost("/api/client/report", async (HttpContext ctx) =>
 var super = app.MapGroup("/api/super").RequireAuthorization("super");
 
 super.MapGet("/users", () => Results.Json(db.Rows("""
-    SELECT u.id,u.username,u.discord_id,u.role,u.server_name,u.credits,u.disabled,u.created_at,
+    SELECT u.id,u.username,u.discord_id,u.role,u.server_name,u.credits,u.expires_at,u.disabled,u.created_at,
            (SELECT COUNT(*) FROM users m WHERE m.parent_id=u.id) AS member_count,
            (SELECT COUNT(*) FROM pins p WHERE p.owner_id=u.id) AS pin_count,
            (SELECT COUNT(*) FROM pins p JOIN scans s ON s.pin_id=p.id WHERE p.owner_id=u.id) AS scan_count
@@ -911,6 +936,20 @@ super.MapPost("/users/{id:long}", (long id, UpdateUserReq req, ClaimsPrincipal m
     }
     return Results.Ok();
 });
+
+super.MapPost("/users/{id:long}/subscription", (long id, SubscriptionReq req) =>
+{
+    if (req.Days is < 1 or > 3650) return Err(400, "Abonelik süresi 1-3650 gün olmalı.");
+    var u = db.Row("SELECT id,expires_at FROM users WHERE id=$id AND parent_id IS NULL", new { id });
+    if (u == null) return Err(404, "Hesap bulunamadı.");
+    var now = DateTime.UtcNow;
+    var current = DateTime.TryParse(u["expires_at"] as string, out var parsed) && parsed > now ? parsed : now;
+    var expiry = Db.Iso(current.AddDays(req.Days));
+    db.Exec("UPDATE users SET expires_at=$e WHERE id=$id", new { e = expiry, id });
+    return Results.Json(new { id, subscription_expires_at = expiry });
+});
+
+super.MapGet("/audit", () => Results.Json(db.Rows("SELECT * FROM audit_log ORDER BY id DESC LIMIT 500")));
 
 super.MapGet("/codes", () => Results.Json(db.Rows("""
     SELECT c.id,c.code,c.sessions,c.note,c.created_at,c.used_at,c.revoked,u.server_name AS used_by_name
@@ -1007,6 +1046,7 @@ record CodeReq(string? Code);
 record ProgressReq(int Percent, string? Stage);
 record CreateUserReq(string? DiscordId, string? ServerName, int Credits);
 record UpdateUserReq(bool? Disabled, int? AddCredits, string? DiscordId);
+record SubscriptionReq(int Days);
 record CodeCreateReq(int Sessions, int Count, string? Note);
 record PlanReq(int Sessions, string? Price, string? Badge, int Sort, bool Active);
 record SettingsReq(string? DiscordUrl);

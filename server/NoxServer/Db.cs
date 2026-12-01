@@ -205,6 +205,16 @@ public sealed class Db
                 pin TEXT,
                 created_at TEXT NOT NULL
             );
+            CREATE TABLE IF NOT EXISTS audit_log (
+                id INTEGER PRIMARY KEY AUTOINCREMENT,
+                user_id INTEGER,
+                team_id INTEGER,
+                action TEXT NOT NULL,
+                target TEXT,
+                details TEXT,
+                created_at TEXT NOT NULL
+            );
+            CREATE INDEX IF NOT EXISTS ix_audit_team ON audit_log(team_id, id DESC);
             """;
         cmd.ExecuteNonQuery();
 

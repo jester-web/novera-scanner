@@ -24,12 +24,13 @@ public sealed class NoxOptions
     public int MaxTeamMembers { get; set; } = 15;
 }
 
-public sealed record UserCtx(long Id, string Username, long TeamId, string TeamRole, bool IsSuper)
+public sealed record UserCtx(long Id, string Username, long TeamId, string TeamRole, bool IsSuper, string? SubscriptionExpiresAt)
 {
-    public bool CanOperate => IsSuper || TeamRole is "owner" or "staff";
+    public bool HasSubscription => IsSuper || (!string.IsNullOrWhiteSpace(SubscriptionExpiresAt) && string.CompareOrdinal(SubscriptionExpiresAt, Db.Now()) > 0);
+    public bool CanOperate => HasSubscription && (IsSuper || TeamRole is "owner" or "staff");
     public bool CanManage => IsSuper || TeamRole == "owner";
-    public bool Unlimited => IsSuper || TeamRole is "owner" or "staff";
-    public bool CanCustomize => IsSuper || TeamRole is "owner" or "staff";
+    public bool Unlimited => HasSubscription && (IsSuper || TeamRole is "owner" or "staff");
+    public bool CanCustomize => HasSubscription && (IsSuper || TeamRole is "owner" or "staff");
 }
 
 public static class Passwords

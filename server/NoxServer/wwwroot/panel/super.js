@@ -29,6 +29,7 @@
         <td class="actions">${u.role === 'super' ? '' : `
           <button class="btn sm ghost" data-discord="${esc(u.id)}" data-discord-id="${esc(u.discord_id || '')}" data-name="${esc(u.server_name || 'Sunucu')}">Discord ID</button>
           <button class="btn sm" data-credit="${esc(u.id)}" data-name="${esc(u.server_name || u.username)}">Oturum ±</button>
+          <button class="btn sm" data-sub="${esc(u.id)}" data-name="${esc(u.server_name || u.username)}">Abonelik +gün</button>
           <button class="btn sm ghost" data-toggle="${esc(u.id)}" data-dis="${u.disabled ? 0 : 1}">${u.disabled ? 'Etkinleştir' : 'Durdur'}</button>`}</td>
       </tr>`).join('');
   }
@@ -43,6 +44,13 @@
         if (!n) return;
         await api(`/api/super/users/${t.dataset.credit}`, { body: { addCredits: n } });
         toast(n > 0 ? `${n} oturum eklendi.` : `${-n} oturum düşüldü.`);
+      }
+      if (t.dataset.sub) {
+        const v = prompt(`${t.dataset.name} için kaç gün abonelik verilsin?`, '30');
+        const n = parseInt(v, 10);
+        if (!n) return;
+        await api(`/api/super/users/${t.dataset.sub}/subscription`, { body: { days: n } });
+        toast(`${n} günlük abonelik verildi.`);
       }
       if (t.dataset.discord) {
         const value = prompt(`${t.dataset.name} için Discord kullanıcı ID'si (15-22 rakam):`, t.dataset.discordId || '');
