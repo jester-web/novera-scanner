@@ -20,7 +20,7 @@ var root = builder.Environment.ContentRootPath;
 var dataDir = Path.GetFullPath(Path.Combine(root, opts.DataDir));
 Directory.CreateDirectory(dataDir);
 
-using var startupLoggerFactory = LoggerFactory.Create(_ => { });
+using var startupLoggerFactory = LoggerFactory.Create(logging => logging.AddConsole());
 var firestore = FirestoreMirror.TryCreate(builder.Configuration, startupLoggerFactory.CreateLogger<FirestoreMirror>());
 var db = new Db(Path.Combine(dataDir, "nox.db"), firestore);
 if (firestore != null)
