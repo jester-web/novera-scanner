@@ -938,10 +938,45 @@ app.MapPost("/api/team/redeem", (CodeReq req, ClaimsPrincipal user) =>
 }).RequireAuthorization().RequireRateLimiting("login");
 
 // ---------- public ----------
-app.MapGet("/d/{pin}", (string pin) =>
+app.MapGet("/d/{pin}", (string pin, HttpContext ctx) =>
 {
     if (!Regex.IsMatch(pin ?? "", "^[0-9]{6}$")) return Results.NotFound();
-    return Results.Redirect($"/pin.html?pin={pin}");
+    var ua = ctx.Request.Headers.UserAgent.ToString();
+    var isPreviewBot = Regex.IsMatch(ua, "Discordbot|Twitterbot|Slackbot|WhatsApp|TelegramBot|facebookexternalhit|LinkedInBot|Embedly|crawler|bot|preview", RegexOptions.IgnoreCase);
+    if (!isPreviewBot) return Results.Redirect($"/pin?pin={pin}");
+
+    var origin = PublicOrigin(ctx);
+    if (string.IsNullOrEmpty(origin)) origin = $"{ctx.Request.Scheme}://{ctx.Request.Host}";
+    var img = $"{origin}/shared/og-banner.png";
+    var url = $"{origin}/d/{pin}";
+    const string title = "Nox Scanner - FiveM Ban Appeal Evidence Scanner";
+    const string desc = "Evidence-based Windows scanning for FiveM ban appeals. Get a ranked evidence list and a detailed report; the final decision always stays with you.";
+    var html = $"""
+        <!doctype html>
+        <html lang="en">
+        <head>
+          <meta charset="utf-8">
+          <title>{title}</title>
+          <meta name="description" content="{desc}">
+          <meta name="theme-color" content="#0d0e12">
+          <meta property="og:type" content="website">
+          <meta property="og:site_name" content="Nox Scanner">
+          <meta property="og:title" content="{title}">
+          <meta property="og:description" content="{desc}">
+          <meta property="og:url" content="{url}">
+          <meta property="og:image" content="{img}">
+          <meta property="og:image:width" content="960">
+          <meta property="og:image:height" content="640">
+          <meta name="twitter:card" content="summary_large_image">
+          <meta name="twitter:title" content="{title}">
+          <meta name="twitter:description" content="{desc}">
+          <meta name="twitter:image" content="{img}">
+          <meta http-equiv="refresh" content="0;url=/pin?pin={pin}">
+        </head>
+        <body></body>
+        </html>
+        """;
+    return Results.Content(html, "text/html; charset=utf-8");
 });
 
 app.MapGet("/api/public/info", (HttpContext ctx) =>
