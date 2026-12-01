@@ -36,7 +36,7 @@ builder.Services.Configure<ForwardedHeadersOptions>(o =>
     o.ForwardedHeaders = ForwardedHeaders.XForwardedFor |
                          ForwardedHeaders.XForwardedProto;
     o.ForwardLimit = 1;
-    o.KnownNetworks.Clear();
+    o.KnownIPNetworks.Clear();
     o.KnownProxies.Clear();
 });
 builder.WebHost.ConfigureKestrel(k => k.Limits.MaxRequestBodySize = 20 * 1024 * 1024);
@@ -132,7 +132,7 @@ app.Use(async (ctx, next) =>
     }
     var panelDocument = ctx.Request.Path.StartsWithSegments("/panel") &&
         (ctx.Request.Path == "/panel" || ctx.Request.Path == "/panel/" ||
-         ctx.Request.Path.EndsWith(".html", StringComparison.OrdinalIgnoreCase));
+         (ctx.Request.Path.Value?.EndsWith(".html", StringComparison.OrdinalIgnoreCase) ?? false));
     var loginDocument = ctx.Request.Path.Equals("/panel/login.html", StringComparison.OrdinalIgnoreCase);
     if (panelDocument && !loginDocument && !(ctx.User.Identity?.IsAuthenticated ?? false))
     {
