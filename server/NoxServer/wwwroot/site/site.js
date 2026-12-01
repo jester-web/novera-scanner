@@ -217,7 +217,7 @@
     fetch('/api/public/info').then(r => r.json()).then(d => {
       info = d;
       renderPlans();
-      document.querySelectorAll('[data-panel-link]').forEach(a => { a.href = '/api/auth/discord'; });
+      document.querySelectorAll('[data-panel-link]').forEach(a => { a.href = '/panel/login.html'; });
     }).catch(() => { });
   }
 
