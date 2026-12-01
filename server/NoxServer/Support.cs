@@ -26,7 +26,7 @@ public sealed class NoxOptions
     public int MaxTeamMembers { get; set; } = 15;
 }
 
-public sealed record UserCtx(long Id, string Username, long TeamId, string TeamRole, bool IsSuper, bool OwnerIsSuper, string? SubscriptionExpiresAt)
+public sealed record UserCtx(long Id, string Username, long TeamId, string TeamRole, bool IsSuper, bool OwnerIsSuper, string? SubscriptionExpiresAt, string? SubscriptionPlan)
 {
     public bool HasSubscription => IsSuper || OwnerIsSuper || (!string.IsNullOrWhiteSpace(SubscriptionExpiresAt) && string.CompareOrdinal(SubscriptionExpiresAt, Db.Now()) > 0);
     public bool IsUnlimitedSubscription => IsSuper || OwnerIsSuper || (!string.IsNullOrWhiteSpace(SubscriptionExpiresAt) && SubscriptionExpiresAt.StartsWith("9999-", StringComparison.Ordinal));

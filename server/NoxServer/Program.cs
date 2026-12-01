@@ -300,6 +300,11 @@ void NotifyTeam(long teamId, string kind = "refresh")
     foreach (var ch in subs.Values) ch.Writer.TryWrite(kind);
 }
 
+static string? DiscordAvatarUrl(object? discordId, object? avatarHash) =>
+    discordId is string did && avatarHash is string ah && !string.IsNullOrWhiteSpace(did) && !string.IsNullOrWhiteSpace(ah)
+        ? $"https://cdn.discordapp.com/avatars/{did}/{ah}.png?size=64"
+        : null;
+
 UserCtx Ctx(ClaimsPrincipal p) => CtxById(p.Id());
 
 UserCtx CtxById(long userId)
@@ -307,6 +312,7 @@ UserCtx CtxById(long userId)
     var u = db.Row("""
         SELECT u.id,u.username,u.role,u.parent_id,u.team_role,
                COALESCE(owner.expires_at,u.expires_at) AS subscription_expires_at,
+               COALESCE(owner.subscription_plan,u.subscription_plan) AS subscription_plan,
                COALESCE(owner.role,u.role) AS owner_role
         FROM users u LEFT JOIN users owner ON owner.id=COALESCE(u.parent_id,u.id)
         WHERE u.id=$id
@@ -315,7 +321,7 @@ UserCtx CtxById(long userId)
     bool ownerSuper = (string?)u["owner_role"] == "super";
     long? parent = u["parent_id"] as long?;
     var teamRole = super || parent == null ? "owner" : (string?)u["team_role"] ?? "viewer";
-    return new UserCtx((long)u["id"]!, (string)u["username"]!, parent ?? (long)u["id"]!, teamRole, super, ownerSuper, u["subscription_expires_at"] as string);
+    return new UserCtx((long)u["id"]!, (string)u["username"]!, parent ?? (long)u["id"]!, teamRole, super, ownerSuper, u["subscription_expires_at"] as string, u["subscription_plan"] as string);
 }
 
 object Me(UserCtx c)
@@ -323,14 +329,16 @@ object Me(UserCtx c)
     var team = db.Row("SELECT server_name,credits,brand_name FROM users WHERE id=$id", new { id = c.TeamId })!;
     var displayName = db.Scalar("SELECT COALESCE(NULLIF(discord_username,''),username) FROM users WHERE id=$id", new { id = c.Id }) as string ?? c.Username;
     var avatar = db.Row("SELECT discord_id,discord_avatar FROM users WHERE id=$id", new { id = c.Id });
-    var avatarUrl = avatar?["discord_id"] is string did && avatar["discord_avatar"] is string ah && !string.IsNullOrWhiteSpace(ah) ? $"https://cdn.discordapp.com/avatars/{did}/{ah}.png?size=64" : null;
+    var avatarUrl = DiscordAvatarUrl(avatar?["discord_id"], avatar?["discord_avatar"]);
+    var plan = !c.HasSubscription ? null : !string.IsNullOrWhiteSpace(c.SubscriptionPlan) ? c.SubscriptionPlan : c.IsUnlimitedSubscription ? "Sınırsız" : "Aktif Abonelik";
     return new
     {
         id = c.Id, username = c.Username, display_name = displayName, discord_id = avatar?["discord_id"], avatar_url = avatarUrl,
         role = c.IsSuper ? "super" : "admin", team_role = c.TeamRole, team_id = c.TeamId,
         team_name = team["server_name"], credits = team["credits"], unlimited = c.Unlimited,
         subscription_active = c.HasSubscription, subscription_unlimited = c.IsUnlimitedSubscription,
-        subscription_expires_at = c.SubscriptionExpiresAt, can_manage = c.CanManage, can_operate = c.CanOperate
+        subscription_plan = plan, subscription_expires_at = c.SubscriptionExpiresAt,
+        can_manage = c.CanManage, can_operate = c.CanOperate
     };
 }
 
@@ -425,7 +433,8 @@ IResult? RedeemCode(string? raw, long teamId, long userId)
     var nowUtc = DateTime.UtcNow;
     var current = DateTime.TryParse(rawExp, CultureInfo.InvariantCulture, DateTimeStyles.AdjustToUniversal | DateTimeStyles.AssumeUniversal, out var parsed) && parsed > nowUtc ? parsed : nowUtc;
     var expiry = Db.Iso(current.AddDays(n * 30));
-    db.Exec("UPDATE users SET expires_at=$e WHERE id=$id", new { e = expiry, id = teamId });
+    var plan = n == 1 ? "1 Aylık" : n == 3 ? "3 Aylık" : $"{n} Aylık";
+    db.Exec("UPDATE users SET expires_at=$e, subscription_plan=$p WHERE id=$id", new { e = expiry, p = plan, id = teamId });
     NotifyTeam(teamId);
     return null;
 }
@@ -582,13 +591,20 @@ app.MapGet("/api/pins", (ClaimsPrincipal user) =>
     var sql = """
         SELECT p.id,p.pin,p.label,p.status,p.created_at,p.expires_at,p.started_at,p.last_heartbeat,p.progress,p.stage,p.refunded,
                u.server_name AS team, COALESCE(NULLIF(cb.discord_username,''),cb.username) AS created_by_name,
+               cb.discord_id AS created_by_discord_id, cb.discord_avatar AS created_by_avatar,
                s.verdict,s.high,s.medium,s.low,s.info,s.machine,s.win_user,s.decision,
                (SELECT COUNT(*) FROM scans s2 JOIN pins p2 ON p2.id=s2.pin_id
                  WHERE s.hwid IS NOT NULL AND s2.hwid=s.hwid AND p2.owner_id=p.owner_id AND s2.id<>s.id) AS hwid_seen
         FROM pins p JOIN users u ON u.id=p.owner_id LEFT JOIN users cb ON cb.id=p.created_by LEFT JOIN scans s ON s.pin_id=p.id
         """ + (c.IsSuper ? "" : " WHERE p.owner_id=$team") + " ORDER BY p.id DESC LIMIT 500";
     var rows = db.Rows(sql, new { team = c.TeamId });
-    foreach (var r in rows) r["status"] = IsAbortedScan(r) ? "aborted" : EffectiveStatus(r);
+    foreach (var r in rows)
+    {
+        r["status"] = IsAbortedScan(r) ? "aborted" : EffectiveStatus(r);
+        r["created_by_avatar_url"] = DiscordAvatarUrl(r["created_by_discord_id"], r["created_by_avatar"]);
+        r.Remove("created_by_discord_id");
+        r.Remove("created_by_avatar");
+    }
     return Results.Json(rows);
 }).RequireAuthorization();
 
@@ -690,11 +706,16 @@ app.MapGet("/api/team", (ClaimsPrincipal user) =>
 {
     var c = Ctx(user);
     var members = db.Rows("""
-        SELECT u.id,u.username,u.discord_id,u.discord_username,u.team_role AS role,u.disabled,u.created_at,
+        SELECT u.id,u.username,u.discord_id,u.discord_username,u.discord_avatar,u.team_role AS role,u.disabled,u.created_at,
                (SELECT COUNT(*) FROM pins p WHERE p.created_by=u.id) AS pin_count
         FROM users u WHERE u.id=$team OR u.parent_id=$team ORDER BY u.parent_id IS NOT NULL, u.id
         """, new { team = c.TeamId });
-    foreach (var m in members) if ((long)m["id"]! == c.TeamId) m["role"] = "owner";
+    foreach (var m in members)
+    {
+        if ((long)m["id"]! == c.TeamId) m["role"] = "owner";
+        m["avatar_url"] = DiscordAvatarUrl(m["discord_id"], m["discord_avatar"]);
+        m.Remove("discord_avatar");
+    }
     return Results.Json(new { can_manage = c.CanManage, max = opts.MaxTeamMembers, members });
 }).RequireAuthorization();
 
@@ -899,6 +920,7 @@ app.MapGet("/api/team/sessions", (HttpContext ctx, ClaimsPrincipal user) =>
         unlimited = c.Unlimited,
         subscription_active = c.HasSubscription,
         subscription_unlimited = c.IsUnlimitedSubscription,
+        subscription_plan = !c.HasSubscription ? null : !string.IsNullOrWhiteSpace(c.SubscriptionPlan) ? c.SubscriptionPlan : c.IsUnlimitedSubscription ? "Sınırsız" : "Aktif Abonelik",
         subscription_expires_at = c.SubscriptionExpiresAt,
         used,
         can_manage = c.CanManage,
@@ -1132,7 +1154,7 @@ app.MapPost("/api/client/report", async (HttpContext ctx) =>
 var super = app.MapGroup("/api/super").RequireAuthorization("super");
 
 super.MapGet("/users", () => Results.Json(db.Rows("""
-    SELECT u.id,u.username,u.discord_id,u.role,u.server_name,u.credits,u.expires_at,u.disabled,u.created_at,
+    SELECT u.id,u.username,u.discord_id,u.role,u.server_name,u.credits,u.expires_at,u.subscription_plan,u.disabled,u.created_at,
            (SELECT COUNT(*) FROM users m WHERE m.parent_id=u.id) AS member_count,
            (SELECT COUNT(*) FROM pins p WHERE p.owner_id=u.id) AS pin_count,
            (SELECT COUNT(*) FROM pins p JOIN scans s ON s.pin_id=p.id WHERE p.owner_id=u.id) AS scan_count
@@ -1187,16 +1209,19 @@ super.MapPost("/users/{id:long}/subscription", (long id, SubscriptionReq req, Cl
     var u = db.Row("SELECT id,expires_at FROM users WHERE id=$id AND parent_id IS NULL", new { id });
     if (u == null) return Err(404, "Hesap bulunamadı.");
     string? expiry;
+    string? plan;
     if (req.Revoke)
     {
         expiry = null;
-        db.Exec("UPDATE users SET expires_at=NULL WHERE id=$id", new { id });
+        plan = null;
+        db.Exec("UPDATE users SET expires_at=NULL, subscription_plan=NULL WHERE id=$id", new { id });
         Audit(Ctx(me), "super.subscription.revoked", id.ToString());
     }
     else if (req.Unlimited)
     {
         expiry = "9999-12-31T23:59:59.000Z";
-        db.Exec("UPDATE users SET expires_at=$e WHERE id=$id", new { e = expiry, id });
+        plan = Clean(req.Plan, 40) ?? "Sınırsız";
+        db.Exec("UPDATE users SET expires_at=$e, subscription_plan=$p WHERE id=$id", new { e = expiry, p = plan, id });
         Audit(Ctx(me), "super.subscription.granted", id.ToString(), "unlimited");
     }
     else
@@ -1208,11 +1233,12 @@ super.MapPost("/users/{id:long}/subscription", (long id, SubscriptionReq req, Cl
                       DateTime.TryParse(raw, CultureInfo.InvariantCulture, DateTimeStyles.AdjustToUniversal | DateTimeStyles.AssumeUniversal, out var parsed) && parsed > now
             ? parsed : now;
         expiry = Db.Iso(current.AddDays(req.Days));
-        db.Exec("UPDATE users SET expires_at=$e WHERE id=$id", new { e = expiry, id });
-        Audit(Ctx(me), "super.subscription.granted", id.ToString(), $"days={req.Days};expires={expiry}");
+        plan = Clean(req.Plan, 40) ?? (req.Days == 30 ? "1 Aylık" : req.Days == 90 ? "3 Aylık" : $"{req.Days} Günlük");
+        db.Exec("UPDATE users SET expires_at=$e, subscription_plan=$p WHERE id=$id", new { e = expiry, p = plan, id });
+        Audit(Ctx(me), "super.subscription.granted", id.ToString(), $"days={req.Days};plan={plan};expires={expiry}");
     }
     NotifyTeam(id);
-    return Results.Json(new { id, subscription_expires_at = expiry, unlimited = req.Unlimited });
+    return Results.Json(new { id, subscription_expires_at = expiry, subscription_plan = plan, unlimited = req.Unlimited });
 });
 
 super.MapGet("/audit", () => Results.Json(db.Rows("SELECT * FROM audit_log ORDER BY id DESC LIMIT 500")));
@@ -1343,7 +1369,7 @@ record CodeReq(string? Code);
 record ProgressReq(int Percent, string? Stage);
 record CreateUserReq(string? DiscordId, string? ServerName, int Credits);
 record UpdateUserReq(bool? Disabled, int? AddCredits, string? DiscordId);
-record SubscriptionReq(int Days = 0, bool Unlimited = false, bool Revoke = false);
+record SubscriptionReq(int Days = 0, bool Unlimited = false, bool Revoke = false, string? Plan = null);
 record CodeCreateReq(int Sessions, int Count, string? Note);
 record PlanReq(int Sessions, string? Price, string? Badge, int Sort, bool Active);
 record SettingsReq(string? DiscordUrl);

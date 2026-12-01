@@ -8,9 +8,16 @@
   const search = document.getElementById('search');
   let rows = [], filter = 'all', timer;
 
-  const live = r => ['waiting', 'downloaded', 'scanning'].includes(r.status);
+  const live = r => ['waiting', 'downloaded', 'scanning', 'aborted'].includes(r.status);
   const done = r => !!r.verdict;
-  const undecided = r => done(r) && !r.decision;
+
+  function creatorCell(r) {
+    if (!r.created_by_name) return '<span class="dim">—</span>';
+    const av = r.created_by_avatar_url
+      ? `<span class="mini-avatar sm"><img src="${esc(r.created_by_avatar_url)}" alt=""></span>`
+      : `<span class="mini-avatar sm">${esc(String(r.created_by_name).slice(0, 2).toUpperCase())}</span>`;
+    return `<div class="user-mini">${av}<span>${esc(r.created_by_name)}</span></div>`;
+  }
 
   function statusCell(r) {
     if (r.status === 'scanning') {
@@ -38,18 +45,16 @@
     setCount('nAll', rows.length);
     setCount('nLive', rows.filter(live).length);
     setCount('nDone', rows.filter(done).length);
-    setCount('nUndecided', rows.filter(undecided).length);
 
     let list = rows;
     if (filter === 'live') list = list.filter(live);
     if (filter === 'done') list = list.filter(done);
-    if (filter === 'undecided') list = list.filter(undecided);
     if (q) list = list.filter(r => [r.pin, r.label, r.machine, r.win_user, r.created_by_name, r.team].some(v => String(v || '').toLowerCase().includes(q)));
 
     if (!list.length) {
       rowsEl.innerHTML = rows.length
-        ? `<tr><td colspan="9" class="empty">Bu filtrede kayıt yok.</td></tr>`
-        : `<tr><td colspan="9" class="empty"><b>Henüz tarama yok</b>${canOperate ? 'Yukarıdan ilk PIN\'ini oluştur.' : 'Ekibin PIN oluşturduğunda burada görünür.'}</td></tr>`;
+        ? `<tr><td colspan="8" class="empty">Bu filtrede kayıt yok.</td></tr>`
+        : `<tr><td colspan="8" class="empty"><b>Henüz tarama yok</b>${canOperate ? 'Yukarıdan ilk PIN\'ini oluştur.' : 'Ekibin PIN oluşturduğunda burada görünür.'}</td></tr>`;
       return;
     }
     rowsEl.innerHTML = list.map(r => `
@@ -58,9 +63,8 @@
         <td>${esc(r.label || '—')}${r.hwid_seen ? `<span class="repeat">Bu bilgisayar ${esc(r.hwid_seen)} kez daha tarandı</span>` : ''}${me.role === 'super' ? `<span class="dim" style="display:block;font-size:12px">${esc(r.team || '')}</span>` : ''}</td>
         <td>${statusCell(r)}</td>
         <td>${resultCell(r)}</td>
-        <td>${r.decision ? badge(r.decision, L.decision[r.decision]) : (r.verdict ? '<span class="dim">Bekliyor</span>' : '<span class="dim">—</span>')}</td>
         <td>${r.machine ? `${esc(r.machine)}<span class="dim" style="display:block;font-size:12px">${esc(r.win_user || '')}</span>` : '<span class="dim">—</span>'}</td>
-        <td>${esc(r.created_by_name || '—')}</td>
+        <td>${creatorCell(r)}</td>
         <td title="${esc(fmt(r.created_at))}" class="muted">${esc(ago(r.created_at))}</td>
         <td class="actions">
           ${r.verdict || r.status === 'scanning' || r.status === 'aborted' ? `<a class="btn sm" href="/panel/scan.html?id=${encodeURIComponent(r.id)}">${r.verdict ? 'Rapor' : r.status === 'aborted' ? 'İncele' : 'İzle'}</a>` : ''}
@@ -90,7 +94,7 @@ try {
 
   rowsEl.innerHTML = `
     <tr>
-      <td colspan="9" class="empty">
+      <td colspan="8" class="empty">
         Veri yüklenemedi: ${esc(err.message || 'Bilinmeyen hata')}
       </td>
     </tr>

@@ -3,6 +3,12 @@
   const me = await Nox.shell('team', { title: 'Ekip', subtitle: 'Screenshare yetkililerine kendi hesaplarını aç.' });
   if (!(me.role === 'super' || me.team_role === 'owner')) { location.href = '/'; return; }
 
+  function avatar(m) {
+    const label = m.discord_username || m.username || '?';
+    if (m.avatar_url) return `<span class="mini-avatar"><img src="${esc(m.avatar_url)}" alt=""></span>`;
+    return `<span class="mini-avatar">${esc(label.slice(0, 2).toUpperCase())}</span>`;
+  }
+
   const rowsEl = document.getElementById('rows');
   async function load() {
     const d = await api('/api/team');
@@ -11,7 +17,7 @@
     rowsEl.innerHTML = members.map(m => {
       const owner = m.role === 'owner';
       return `<tr>
-      <td><b>${esc(m.discord_username || m.username)}</b>${m.discord_id ? `<small class="dim" style="display:block">${esc(m.discord_id)}</small>` : ''}${m.id === me.id ? ' <span class="dim">(sen)</span>' : ''}</td>
+      <td><div class="user-mini">${avatar(m)}<div><b>${esc(m.discord_username || m.username)}</b>${m.id === me.id ? ' <span class="dim">(sen)</span>' : ''}${m.discord_id ? `<small class="dim" style="display:block">${esc(m.discord_id)}</small>` : ''}</div></div></td>
         <td>${owner ? esc(L.role.owner) : `<select class="input" data-role="${esc(m.id)}" style="width:130px;height:32px">
               <option value="staff" ${m.role === 'staff' ? 'selected' : ''}>Yetkili</option>
               <option value="viewer" ${m.role === 'viewer' ? 'selected' : ''}>İzleyici</option></select>`}</td>

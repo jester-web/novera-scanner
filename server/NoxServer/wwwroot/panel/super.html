@@ -5,15 +5,13 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Yönetim · NOX Panel</title>
   <link rel="icon" href="/shared/logo.svg">
-  <link rel="stylesheet" href="/panel.css?v=20261201-live-1">
+  <link rel="stylesheet" href="/panel.css?v=20261201-live-2">
 </head>
 <body>
   <main>
     <div class="content">
       <div class="tabs" id="tabs">
         <button data-t="servers" class="active">Sunucular</button>
-        <button data-t="codes">Abonelik kodları</button>
-        <button data-t="plans">Paketler</button>
         <button data-t="sigs">İmzalar</button>
         <button data-t="settings">Ayarlar</button>
       </div>
@@ -31,49 +29,9 @@
         <section class="card">
           <div class="card-head"><h2>Sunucular</h2><div class="spacer"></div><input class="input" id="userSearch" placeholder="Ara" style="max-width:220px;height:34px"></div>
           <div class="table-wrap"><table>
-            <thead><tr><th>Sunucu</th><th>Discord ID</th><th>Abonelik</th><th>Ekip</th><th>PIN / Rapor</th><th>Durum</th><th></th></tr></thead>
+            <thead><tr><th>Sunucu</th><th>Discord ID</th><th>Plan / Abonelik</th><th>Ekip</th><th>PIN / Rapor</th><th>Durum</th><th></th></tr></thead>
             <tbody id="userRows"></tbody>
           </table></div>
-        </section>
-      </div>
-
-      <!-- codes -->
-      <div data-p="codes" style="display:grid;gap:18px" hidden>
-        <section class="card">
-          <div class="card-head"><h2>Abonelik kodu oluştur</h2><p>Her birim 30 günlük sınırsız abonelik verir. Discord'da satış yaptıktan sonra müşteriye bu kodu ver.</p></div>
-          <form class="card-pad" id="codeForm" style="display:grid;gap:14px">
-            <div class="field">Abonelik birimi (30 gün)
-              <div class="row" style="align-items:center">
-                <div class="seg" id="quick"><button type="button" data-n="1">1</button><button type="button" data-n="3">3</button><button type="button" data-n="5">5</button><button type="button" data-n="7">7</button></div>
-                <input class="input" name="sessions" type="number" min="1" max="1000" value="1" style="width:100px">
-              </div>
-            </div>
-            <div class="row">
-              <label class="field">Adet<input class="input" name="count" type="number" min="1" max="50" value="1" style="width:100px"></label>
-              <label class="field grow">Not<input class="input" name="note" maxlength="100" placeholder="Örn. Discord kullanıcı adı, ödeme bilgisi"></label>
-              <button class="btn primary" type="submit">Oluştur</button>
-            </div>
-          </form>
-          <div class="card-pad" id="newCodes" hidden style="border-top:1px solid var(--line);display:grid;gap:6px"></div>
-        </section>
-        <section class="card">
-          <div class="card-head"><h2>Kodlar</h2></div>
-          <div class="table-wrap scroll"><table>
-            <thead><tr><th>Kod</th><th>Birim (30g)</th><th>Not</th><th>Durum</th><th>Oluşturuldu</th><th></th></tr></thead>
-            <tbody id="codeRows"></tbody>
-          </table></div>
-        </section>
-      </div>
-
-      <!-- plans -->
-      <div data-p="plans" hidden>
-        <section class="card">
-          <div class="card-head"><h2>Paketler</h2><p>Ana sitedeki fiyat bölümünde görünür</p><div class="spacer"></div><button class="btn sm" id="addPlan">Paket ekle</button></div>
-          <div class="table-wrap"><table>
-            <thead><tr><th>Yetkili kapasitesi</th><th>Fiyat (metin)</th><th>Etiket</th><th>Sıra</th><th>Görünür</th><th></th></tr></thead>
-            <tbody id="planRows"></tbody>
-          </table></div>
-          <p class="dim card-pad" style="margin:0;padding-top:4px">Fiyatı boş bırakırsan sitede "Fiyat Discord'da" yazar. Etiket (ör. Popüler) paketi öne çıkarır.</p>
         </section>
       </div>
 
@@ -125,7 +83,7 @@
       <div class="modal-body">
         <p class="muted" id="subModalCurrent" style="margin:0"></p>
         <div class="field">
-          <span>Hazır süreler</span>
+          <span>Plan seç</span>
           <div class="modal-presets">
             <button type="button" data-sub-preset="30">1 Aylık</button>
             <button type="button" data-sub-preset="90">3 Aylık</button>
@@ -182,7 +140,7 @@
     </div>
   </div>
 
-  <script src="/panel.js?v=20261201-live-1"></script>
-  <script src="/super.js?v=20261201-live-1"></script>
+  <script src="/panel.js?v=20261201-live-2"></script>
+  <script src="/super.js?v=20261201-live-2"></script>
 </body>
 </html>

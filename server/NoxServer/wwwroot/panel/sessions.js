@@ -33,11 +33,12 @@
     const statusBox = document.getElementById('licenseStatusBox');
     statusBox.classList.toggle('ok', isActive);
     document.getElementById('licenseIcon').textContent = isActive ? '✓' : '⚠';
+    const planText = d.subscription_plan || (isUnlimited ? 'Sınırsız' : 'Aktif Abonelik');
     document.getElementById('licenseStatus').textContent = isActive
-      ? (isUnlimited ? 'Sınırsız abonelik aktif · Sınırsız oturum' : 'Abonelik aktif · Sınırsız oturum')
+      ? `${planText} aktif · Sınırsız oturum`
       : 'Aktif abonelik yok.';
 
-    document.getElementById('credits').textContent = isActive ? 'Sınırsız' : 'Pasif';
+    document.getElementById('credits').textContent = isActive ? planText : 'Pasif';
     document.getElementById('subExpiry').textContent = isUnlimited
       ? 'Bitiş tarihi: Sınırsız'
       : remainingText(d.subscription_expires_at);

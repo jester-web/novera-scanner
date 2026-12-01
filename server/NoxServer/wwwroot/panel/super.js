@@ -1,6 +1,6 @@
 (async () => {
   const { esc, api, fmt, L, badge, isUnlimitedSub, toast, say } = Nox;
-  const me = await Nox.shell('super', { title: 'Yönetim', subtitle: 'Sunucular, abonelik kodları, paketler ve imzalar.' });
+  const me = await Nox.shell('super', { title: 'Yönetim', subtitle: 'Sunucular, imzalar ve satış ayarları.' });
   if (me.role !== 'super') { location.href = '/'; return; }
 
   // tabs
@@ -27,11 +27,14 @@
   const userSearch = document.getElementById('userSearch');
 
   function formatSub(u) {
-    if (u.role === 'super' || isUnlimitedSub(u.expires_at)) return badge('ok', 'Sınırsız', true);
+    if (u.role === 'super' || isUnlimitedSub(u.expires_at)) {
+      return badge('ok', u.subscription_plan || 'Sınırsız', true);
+    }
     if (!u.expires_at) return '<span class="dim">Abonelik yok</span>';
     const active = new Date(u.expires_at).getTime() > Date.now();
+    const planText = u.subscription_plan ? `<b style="display:block;font-size:12.5px">${esc(u.subscription_plan)}</b>` : '';
     return active
-      ? `<span class="mono">${esc(fmt(u.expires_at))}</span>`
+      ? `${planText}<span class="mono dim" style="font-size:12px">${esc(fmt(u.expires_at))}</span>`
       : `${badge('expired', 'Süresi doldu')}<span class="dim mono" style="display:block;font-size:11.5px;margin-top:2px">${esc(fmt(u.expires_at))}</span>`;
   }
 
@@ -62,8 +65,10 @@
       activeSubUser = u;
       document.getElementById('subModalTitle').textContent = `${u.server_name || u.username} · Abonelik`;
       document.getElementById('subModalCurrent').textContent = isUnlimitedSub(u.expires_at)
-        ? 'Mevcut abonelik: Sınırsız'
-        : u.expires_at ? `Mevcut bitiş: ${fmt(u.expires_at)}` : 'Mevcut abonelik: Yok';
+        ? `Mevcut plan: ${u.subscription_plan || 'Sınırsız'}`
+        : u.expires_at
+          ? `Mevcut plan: ${u.subscription_plan || 'Aktif'} · Bitiş: ${fmt(u.expires_at)}`
+          : 'Mevcut abonelik: Yok';
       document.getElementById('subCustomDays').value = '30';
       document.getElementById('subRevokeBtn').hidden = !u.expires_at;
       openModal('subModal');
@@ -99,15 +104,16 @@
   }
   document.querySelectorAll('[data-sub-preset]').forEach(btn => btn.addEventListener('click', () => {
     const preset = btn.dataset.subPreset;
-    if (preset === 'unlimited') applySubscription({ unlimited: true }, 'Sınırsız abonelik verildi.');
-    else if (preset === '90') applySubscription({ days: 90 }, '3 aylık (90 gün) abonelik verildi.');
-    else applySubscription({ days: 30 }, '1 aylık (30 gün) abonelik verildi.');
+    if (preset === 'unlimited') applySubscription({ unlimited: true, plan: 'Sınırsız' }, 'Sınırsız abonelik verildi.');
+    else if (preset === '90') applySubscription({ days: 90, plan: '3 Aylık' }, '3 aylık (90 gün) abonelik verildi.');
+    else applySubscription({ days: 30, plan: '1 Aylık' }, '1 aylık (30 gün) abonelik verildi.');
   }));
   document.getElementById('subCustomForm').addEventListener('submit', e => {
     e.preventDefault();
     const days = parseInt(document.getElementById('subCustomDays').value, 10);
     if (!days || days < 1) return;
-    applySubscription({ days }, `${days} günlük abonelik verildi.`);
+    const plan = days === 30 ? '1 Aylık' : days === 90 ? '3 Aylık' : `${days} Günlük`;
+    applySubscription({ days, plan }, `${days} günlük abonelik verildi.`);
   });
   document.getElementById('subRevokeBtn').addEventListener('click', () => applySubscription({ revoke: true }, 'Abonelik kaldırıldı.'));
 
@@ -144,72 +150,6 @@
       toast('Sunucu hesabı oluşturuldu.');
       loadUsers();
     } catch (err) { toast(err.message, true); }
-  });
-
-  // ---------- codes ----------
-  const codeForm = document.getElementById('codeForm');
-  document.getElementById('quick').addEventListener('click', e => {
-    const b = e.target.closest('button'); if (!b) return;
-    codeForm.sessions.value = b.dataset.n;
-    document.querySelectorAll('#quick button').forEach(x => x.setAttribute('aria-pressed', String(x === b)));
-  });
-  async function loadCodes() {
-    const rows = await api('/api/super/codes');
-    document.getElementById('codeRows').innerHTML = rows.length ? rows.map(c => {
-      const st = c.revoked ? badge('expired', 'İptal') : c.used_by_name ? badge('ok', `Kullanıldı: ${c.used_by_name}`) : badge('downloaded', 'Boşta');
-      return `<tr><td class="mono">${esc(c.code)}</td><td>${esc(c.sessions)} × 30 gün</td><td>${esc(c.note || '—')}</td><td>${st}</td>
-        <td class="muted">${esc(fmt(c.created_at))}</td>
-        <td class="actions">${!c.revoked && !c.used_by_name ? `<button class="btn sm" data-copy="${esc(c.code)}">Kopyala</button> <button class="btn sm ghost" data-revoke="${esc(c.id)}">İptal</button>` : ''}</td></tr>`;
-    }).join('') : '<tr><td colspan="6" class="empty">Henüz kod yok.</td></tr>';
-  }
-  document.getElementById('codeRows').addEventListener('click', async e => {
-    const t = e.target.closest('button'); if (!t) return;
-    if (t.dataset.copy) { try { await navigator.clipboard.writeText(t.dataset.copy); toast('Kod kopyalandı.'); } catch { } }
-    if (t.dataset.revoke && confirm('Kod iptal edilsin mi?')) {
-      try { await api(`/api/super/codes/${t.dataset.revoke}`, { method: 'DELETE' }); loadCodes(); } catch (err) { toast(err.message, true); }
-    }
-  });
-  codeForm.addEventListener('submit', async e => {
-    e.preventDefault();
-    try {
-      const r = await api('/api/super/codes', { body: { sessions: +codeForm.sessions.value, count: +codeForm.count.value, note: codeForm.note.value } });
-      const box = document.getElementById('newCodes');
-      box.hidden = false;
-      box.innerHTML = `<span class="muted">${r.codes.length} kod oluşturuldu (${esc(codeForm.sessions.value)} × 30 gün):</span>` +
-        r.codes.map(c => `<code class="mono" style="background:#0e0e10;border:1px solid var(--line);border-radius:8px;padding:8px 12px">${esc(c)}</code>`).join('');
-      loadCodes();
-    } catch (err) { toast(err.message, true); }
-  });
-
-  // ---------- plans ----------
-  const planRows = document.getElementById('planRows');
-  async function loadPlans() {
-    const rows = await api('/api/super/plans');
-    planRows.innerHTML = rows.map(p => `
-      <tr data-id="${esc(p.id)}">
-        <td><input class="input" data-f="sessions" type="number" min="1" max="1000" value="${esc(p.sessions)}" style="width:90px;height:32px"></td>
-        <td><input class="input" data-f="price" value="${esc(p.price || '')}" placeholder="Örn. 149 ₺" style="height:32px"></td>
-        <td><input class="input" data-f="badge" value="${esc(p.badge || '')}" placeholder="—" style="width:130px;height:32px"></td>
-        <td><input class="input" data-f="sort" type="number" value="${esc(p.sort)}" style="width:70px;height:32px"></td>
-        <td><input type="checkbox" data-f="active" ${p.active ? 'checked' : ''}></td>
-        <td class="actions"><button class="btn sm" data-save>Kaydet</button> <button class="btn sm ghost" data-del>Sil</button></td>
-      </tr>`).join('');
-  }
-  const planBody = tr => ({
-    sessions: +tr.querySelector('[data-f=sessions]').value, price: tr.querySelector('[data-f=price]').value,
-    badge: tr.querySelector('[data-f=badge]').value, sort: +tr.querySelector('[data-f=sort]').value, active: tr.querySelector('[data-f=active]').checked
-  });
-  planRows.addEventListener('click', async e => {
-    const t = e.target.closest('button'); if (!t) return;
-    const tr = t.closest('tr');
-    try {
-      if (t.hasAttribute('data-save')) { await api(`/api/super/plans/${tr.dataset.id}`, { body: planBody(tr) }); toast('Paket kaydedildi.'); }
-      if (t.hasAttribute('data-del') && confirm('Paket silinsin mi?')) { await api(`/api/super/plans/${tr.dataset.id}`, { method: 'DELETE' }); loadPlans(); }
-    } catch (err) { toast(err.message, true); }
-  });
-  document.getElementById('addPlan').addEventListener('click', async () => {
-    try { await api('/api/super/plans', { body: { sessions: 10, price: '', badge: '', sort: 99, active: false } }); loadPlans(); }
-    catch (err) { toast(err.message, true); }
   });
 
   // ---------- signatures ----------
@@ -256,5 +196,5 @@
     catch (err) { say(document.getElementById('setMsg'), err.message, 'err'); }
   });
 
-  loadUsers(); loadCodes(); loadPlans(); loadSigs();
+  loadUsers(); loadSigs();
 })();

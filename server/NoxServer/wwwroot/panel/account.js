@@ -16,7 +16,7 @@
     const role = L.role[me.role === 'super' ? 'super' : me.team_role] || me.team_role;
     const isUnlimited = !!me.subscription_unlimited || isUnlimitedSub(me.subscription_expires_at) || me.role === 'super';
     const isActive = !!me.subscription_active;
-    const planLabel = !isActive ? 'Abonelik yok' : isUnlimited ? 'Sınırsız' : 'Aktif Abonelik';
+    const planLabel = !isActive ? 'Abonelik yok' : (me.subscription_plan || (isUnlimited ? 'Sınırsız' : 'Aktif Abonelik'));
     const statusLabel = !isActive ? 'Abonelik yok' : isUnlimited ? 'Sınırsız' : 'Aktif';
     const expiryLabel = !isActive ? '—' : isUnlimited ? 'Sınırsız' : fmt(me.subscription_expires_at);
     const sessionLabel = isActive ? 'Sınırsız oturum' : 'Pasif';
