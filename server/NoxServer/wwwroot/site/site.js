@@ -169,8 +169,10 @@
       const price = card.querySelector('.price');
       const parsed = p.price && Number.parseFloat(String(p.price).replace(/[^0-9.]/g, ''));
       const base = Number.isFinite(parsed) ? parsed : estimatedPrices[i];
-      const value = billing === 'quarterly' ? base * 2.5 : billing === 'lifetime' ? base * 10 : base;
-      price.textContent = `$${value % 1 ? value.toFixed(2) : value}`;
+      const originalValue = billing === 'quarterly' ? base * 2.5 : billing === 'lifetime' ? base * 10 : base;
+      const value = originalValue * 0.85;
+      const money = n => `$${n % 1 ? n.toFixed(2) : n}`;
+      price.innerHTML = `<del>${money(originalValue)}</del><b>${money(value)}</b>`;
       if (!Number.isFinite(parsed)) price.classList.add('ask');
       const period = card.querySelector('.per');
       period.textContent = lang === 'tr'
