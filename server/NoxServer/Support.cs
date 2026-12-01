@@ -9,8 +9,10 @@ public sealed class NoxOptions
     public string PublicUrl { get; set; } = "";
     public string ClientExePath { get; set; } = "client-bin/NoxScanner.exe";
     public string DataDir { get; set; } = "data";
-    public int PinTtlMinutes { get; set; } = 60;
-    public int RunWindowMinutes { get; set; } = 120;
+    // A PIN remains usable for one day, including the downloaded scanner run.
+    // This avoids accidental expiry during long queues or a Render restart.
+    public int PinTtlMinutes { get; set; } = 1440;
+    public int RunWindowMinutes { get; set; } = 1440;
     public string SuperAdminUser { get; set; } = "superadmin";
     public string DiscordClientId { get; set; } = "";
     public string DiscordClientSecret { get; set; } = "";
