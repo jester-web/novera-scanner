@@ -1,8 +1,11 @@
 using System.Globalization;
+using System.Security.Cryptography;
 using System.Text.Json;
 using Microsoft.Data.Sqlite;
 
 namespace NoveraServer;
+
+public sealed record Ga4EventRow(string EventName, string EventKey, string ClientId, string EventId);
 
 /// <summary>Tiny SQLite helper: rows come back as dictionaries so they serialize straight to JSON.</summary>
 public sealed class Db
@@ -133,7 +136,7 @@ public sealed class Db
             lock (_backupGate)
             {
                 var snapshot = new Dictionary<string, object?>();
-                foreach (var table in new[] { "users", "pins", "scans", "signatures", "licenses", "codes", "plans", "settings", "credit_log", "audit_log", "notifications" })
+                foreach (var table in new[] { "users", "pins", "scans", "signatures", "licenses", "codes", "plans", "settings", "credit_log", "audit_log", "notifications", "ga4_events" })
                     snapshot[table] = Rows($"SELECT * FROM {table}");
                 var json = JsonSerializer.Serialize(snapshot);
                 var temp = _backupPath + ".tmp";
@@ -190,7 +193,7 @@ public sealed class Db
             var payload = _firestore.LoadSnapshotAsync().GetAwaiter().GetResult();
             if (string.IsNullOrWhiteSpace(payload)) return;
             using var doc = JsonDocument.Parse(payload);
-            var order = new[] { "users", "plans", "settings", "signatures", "licenses", "codes", "pins", "credit_log", "audit_log", "scans", "notifications" };
+            var order = new[] { "users", "plans", "settings", "signatures", "licenses", "codes", "pins", "credit_log", "audit_log", "scans", "notifications", "ga4_events" };
             using var c = Open();
             using var tx = c.BeginTransaction();
             foreach (var table in order)
@@ -364,6 +367,19 @@ public sealed class Db
                 body TEXT,
                 created_at TEXT NOT NULL
             );
+            CREATE TABLE IF NOT EXISTS ga4_events (
+                event_name TEXT NOT NULL,
+                event_key TEXT NOT NULL,
+                client_id TEXT NOT NULL DEFAULT '',
+                status TEXT NOT NULL,
+                attempted_at TEXT NOT NULL,
+                attempts INTEGER NOT NULL DEFAULT 0,
+                next_attempt_at TEXT,
+                lease_until TEXT,
+                last_error TEXT,
+                sent_at TEXT,
+                PRIMARY KEY (event_name, event_key)
+            );
             """;
         cmd.ExecuteNonQuery();
 
@@ -406,6 +422,13 @@ public sealed class Db
         EnsureColumn(c, "pins", "refunded", "INTEGER NOT NULL DEFAULT 0");
         EnsureColumn(c, "pins", "last_heartbeat", "TEXT");
         EnsureColumn(c, "pins", "aborted_notified", "INTEGER NOT NULL DEFAULT 0");
+        EnsureColumn(c, "pins", "ga_client_id", "TEXT");
+        EnsureColumn(c, "ga4_events", "client_id", "TEXT NOT NULL DEFAULT ''");
+        EnsureColumn(c, "ga4_events", "attempts", "INTEGER NOT NULL DEFAULT 0");
+        EnsureColumn(c, "ga4_events", "next_attempt_at", "TEXT");
+        EnsureColumn(c, "ga4_events", "lease_until", "TEXT");
+        EnsureColumn(c, "ga4_events", "last_error", "TEXT");
+        EnsureColumn(c, "ga4_events", "sent_at", "TEXT");
         EnsureColumn(c, "scans", "hwid", "TEXT");
         EnsureColumn(c, "scans", "decision", "TEXT");
         EnsureColumn(c, "scans", "decision_note", "TEXT");
@@ -428,4 +451,46 @@ public sealed class Db
         alter.CommandText = $"ALTER TABLE {table} ADD COLUMN {column} {definition}";
         alter.ExecuteNonQuery();
     }
+
+    public void EnqueueGa4Event(string eventName, string eventKey, string clientId)
+    {
+        using var c = Open();
+        using var cmd = c.CreateCommand();
+        cmd.CommandText = "INSERT OR IGNORE INTO ga4_events(event_name,event_key,client_id,status,attempted_at,next_attempt_at) VALUES($n,$k,$c,'pending',$t,$t)";
+        Bind(cmd, new { n = eventName, k = eventKey, c = clientId, t = Now() });
+        if (cmd.ExecuteNonQuery() == 1) WriteJsonBackup();
+    }
+
+    public Ga4EventRow? ClaimNextGa4Event(DateTime leaseUntilUtc)
+    {
+        using var c = Open();
+        using var tx = c.BeginTransaction();
+        using var select = c.CreateCommand();
+        select.Transaction = tx;
+        select.CommandText = "SELECT event_name,event_key,client_id FROM ga4_events WHERE (status IN ('pending','failed') AND (next_attempt_at IS NULL OR next_attempt_at<=$now)) OR (status='sending' AND lease_until<=$now) LIMIT 1";
+        Bind(select, new { now = Now() });
+        using var reader = select.ExecuteReader();
+        if (!reader.Read()) { tx.Rollback(); return null; }
+        var name = reader.GetString(0); var key = reader.GetString(1); var clientId = reader.GetString(2);
+        reader.Close();
+        using var update = c.CreateCommand();
+        update.Transaction = tx;
+        update.CommandText = "UPDATE ga4_events SET status='sending',lease_until=$lease,attempted_at=$now,attempts=attempts+1 WHERE event_name=$n AND event_key=$k AND (status IN ('pending','failed') OR (status='sending' AND lease_until<=$now))";
+        Bind(update, new { lease = Iso(leaseUntilUtc), now = Now(), n = name, k = key });
+        if (update.ExecuteNonQuery() != 1) { tx.Rollback(); return null; }
+        tx.Commit();
+        return new Ga4EventRow(name, key, clientId, Convert.ToHexString(SHA256.HashData(System.Text.Encoding.UTF8.GetBytes(name + "\n" + key))).ToLowerInvariant());
+    }
+
+    public void MarkGa4EventSent(string eventName, string eventKey) =>
+        Exec("UPDATE ga4_events SET status='sent',sent_at=$t,lease_until=NULL,last_error=NULL WHERE event_name=$n AND event_key=$k", new { t = Now(), n = eventName, k = eventKey });
+
+    public void MarkGa4EventFailed(string eventName, string eventKey, string error)
+    {
+        var retryAt = DateTime.UtcNow.AddMinutes(1);
+        Exec("UPDATE ga4_events SET status='failed',next_attempt_at=$next,lease_until=NULL,last_error=$e WHERE event_name=$n AND event_key=$k", new { next = Iso(retryAt), e = error.Length > 120 ? error[..120] : error, n = eventName, k = eventKey });
+    }
+
+    public void ReleaseGa4Event(string eventName, string eventKey) =>
+        Exec("UPDATE ga4_events SET status='pending',lease_until=NULL,next_attempt_at=$t WHERE event_name=$n AND event_key=$k", new { t = Now(), n = eventName, k = eventKey });
 }
