@@ -60,6 +60,29 @@ button { font: inherit; color: inherit; }
   background: rgba(16, 16, 17, .82); backdrop-filter: saturate(140%) blur(12px);
   transition: border-color 200ms ease;
 }
+.nav::after {
+  content: "";
+  position: absolute;
+  z-index: 1;
+  left: 0;
+  right: 0;
+  bottom: -13px;
+  height: 14px;
+  pointer-events: none;
+  background-image:
+    radial-gradient(circle 10px at 28px 8px, rgba(255, 202, 113, .22), transparent 100%),
+    radial-gradient(circle 10px at 84px 8px, rgba(255, 100, 108, .2), transparent 100%),
+    radial-gradient(circle 10px at 140px 8px, rgba(89, 214, 148, .2), transparent 100%),
+    radial-gradient(circle 10px at 196px 8px, rgba(255, 202, 113, .2), transparent 100%),
+    radial-gradient(ellipse 4px 5.5px at 28px 8px, #fff1ca 0 26%, #ffd787 42% 62%, rgba(255, 215, 135, .35) 72%, transparent 100%),
+    radial-gradient(ellipse 4px 5.5px at 84px 8px, #ffe5e5 0 26%, #ff747a 42% 62%, rgba(255, 116, 122, .35) 72%, transparent 100%),
+    radial-gradient(ellipse 4px 5.5px at 140px 8px, #e0ffec 0 26%, #68d99e 42% 62%, rgba(104, 217, 158, .35) 72%, transparent 100%),
+    radial-gradient(ellipse 4px 5.5px at 196px 8px, #fff1ca 0 26%, #ffd787 42% 62%, rgba(255, 215, 135, .35) 72%, transparent 100%),
+    repeating-linear-gradient(90deg, transparent 0 27px, rgba(150, 154, 164, .58) 27px 28px, transparent 28px 56px),
+    linear-gradient(180deg, transparent 0 3px, rgba(145, 149, 158, .62) 3px 4px, transparent 4px);
+  background-size: 224px 14px;
+  background-repeat: repeat-x;
+}
 .nav.scrolled { border-bottom-color: var(--line); }
 .nav .wrap { position:relative; display: flex; align-items: center; height: 64px; gap: 14px; }
 .brand { display: flex; align-items: center; gap: 10px; font-weight: 600; letter-spacing: .04em; font-size: 15px; }
