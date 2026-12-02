@@ -98,6 +98,7 @@ namespace NoveraScanner
             }
             _consentAccepted = true;
             _consentAcceptedAt = Json.Iso(DateTime.UtcNow);
+            await SwapTo(PinPanel);
             await FillPinAsync(_cfg.Pin);
             await Task.Delay(320);
             await PressStartAsync();

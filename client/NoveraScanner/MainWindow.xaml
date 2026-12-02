@@ -11,13 +11,13 @@
 
     <Grid Margin="14">
         <!-- shadow layer (kept separate so text inside stays crisp) -->
-        <Border CornerRadius="22" Background="#0F0F10">
+        <Border CornerRadius="30" Background="#0F0F10">
             <Border.Effect>
                 <DropShadowEffect BlurRadius="20" ShadowDepth="0" Opacity="0.6" Color="Black" />
             </Border.Effect>
         </Border>
 
-        <Border x:Name="Shell" CornerRadius="22" BorderBrush="#2A2A2D" BorderThickness="1" MouseLeftButtonDown="OnDrag">
+        <Border x:Name="Shell" CornerRadius="30" BorderBrush="#2A2A2D" BorderThickness="1" MouseLeftButtonDown="OnDrag">
             <Border.Background>
                 <RadialGradientBrush GradientOrigin="0.5,0" Center="0.5,0.05" RadiusX="0.95" RadiusY="1.05">
                     <GradientStop Color="#303032" Offset="0" />
@@ -133,8 +133,8 @@
                     </Border>
                     <StackPanel Grid.Row="2" Orientation="Horizontal" HorizontalAlignment="Center" Margin="0,14,0,0">
                         <Button x:Name="ConsentDecline" Content="Decline" IsEnabled="False" Width="190" Height="48" Margin="0,0,12,0"
-                                Click="OnConsentDecline" Background="#1C1C1E" Foreground="{StaticResource TextBrush}"
-                                BorderBrush="#55555A" BorderThickness="1" FontSize="15" FontWeight="SemiBold" />
+                                Click="OnConsentDecline" Style="{StaticResource SecondaryButton}"
+                                Foreground="{StaticResource TextBrush}" FontSize="15" FontWeight="SemiBold" />
                         <Button x:Name="ConsentAccept" Content="Accept" IsEnabled="False" Width="190" Height="48"
                                 Click="OnConsentAccept" Style="{StaticResource PrimaryButton}" FontSize="15" FontWeight="SemiBold" />
                     </StackPanel>
