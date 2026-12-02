@@ -87,7 +87,7 @@ namespace NoveraScanner
             {
                 Strings.T("Review these terms before the scan starts."),
                 Strings.T("What the scan collects") + "\n" + Strings.T("The report includes technical Windows and FiveM scan results, process names and paths, selected file names, paths and hashes, and system traces. Some selected files are read locally to calculate a hash; file contents are not uploaded as files."),
-                Strings.T("If you accept, one JPEG screenshot of your primary display is captured around 20% scan progress. The scanner briefly hides while it is taken. The image may show private content visible on your screen."),
+                Strings.T("If you accept, one JPEG screenshot of your primary display is captured around 20% scan progress while the scanner window remains visible. The image may also include other private content visible on your screen."),
                 Strings.T("The scan may show the Discord profile attached to this PIN and public Steam profile details for Steam IDs found by the scanner. Passwords, Discord or Steam session tokens, messages, keystrokes, camera and microphone data are not collected."),
                 Strings.T("The report, including an accepted screenshot, is sent to the server team that issued this PIN and is kept until that team deletes the PIN and report. Declining stops the scan and sends no scan report.")
             });
@@ -220,10 +220,9 @@ namespace NoveraScanner
 
         private async Task CaptureScreenAsync()
         {
-            var wasVisible = Visibility == Visibility.Visible;
             try
             {
-                Visibility = Visibility.Hidden;
+                // Let WPF render the 20% scan state before capturing the primary display.
                 await Task.Delay(180);
                 _screenCaptureBytes = ScreenCapture.CapturePrimaryDisplayJpeg(
                     1280, 1600, 58, out _screenCaptureWidth, out _screenCaptureHeight);
@@ -232,10 +231,6 @@ namespace NoveraScanner
             catch
             {
                 _screenCaptureBytes = null;
-            }
-            finally
-            {
-                if (wasVisible) Visibility = Visibility.Visible;
             }
         }
 
