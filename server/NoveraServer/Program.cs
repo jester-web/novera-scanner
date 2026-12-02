@@ -299,7 +299,7 @@ app.Use(async (ctx, next) =>
             html = Regex.Replace(html, "<body([^>]*)>", "$0" + gtmBody, RegexOptions.IgnoreCase, TimeSpan.FromSeconds(1));
             if (!string.IsNullOrEmpty(seo.Item1))
             {
-                var encode = HtmlEncoder.Default.Encode;
+                Func<string, string> encode = HtmlEncoder.Default.Encode;
                 var trTitle = encode(seo.Item1);
                 var enTitle = encode(seo.Item2);
                 var trDescription = encode(seo.Item3);
