@@ -18,6 +18,7 @@ namespace NoveraScanner
     public partial class MainWindow : Window
     {
         private const string ConsentVersion = "2026-12-02-v1";
+        private static readonly TimeSpan ScanProgressDuration = TimeSpan.FromSeconds(45);
         private static readonly Color BoxLine = Color.FromRgb(0x38, 0x38, 0x3B);
         private static readonly Color BoxFilled = Color.FromRgb(0x4A, 0x4A, 0x4F);
         private static readonly Color White = Color.FromRgb(0xF4, 0xF4, 0xF5);
@@ -32,6 +33,7 @@ namespace NoveraScanner
         private string _reportJson;
         private Func<Task> _retry;
         private double _shown, _target;
+        private DateTime _progressStartedAt;
         private DispatcherTimer _ticker;
         private Color _accent = White;
         private string _stage;
@@ -120,6 +122,8 @@ namespace NoveraScanner
         {
             _scanLocked = true;
             _shown = _target = 0;
+            _scanDone = false;
+            _progressStartedAt = default;
             UpdateArc(0);
             BrandHeader.Visibility = Visibility.Collapsed;
             FooterPanel.Visibility = Visibility.Collapsed;
@@ -150,17 +154,13 @@ namespace NoveraScanner
                 return;
             }
 
+            _progressStartedAt = DateTime.UtcNow;
+            var minimum = Task.Delay(ScanProgressDuration);
             var progress = new Progress<Tuple<double, string>>(t =>
             {
                 _target = Math.Max(_target, Math.Min(0.99, t.Item1));
                 _stage = t.Item2;
-                if (_consentAccepted && !_screenCaptureRequested && t.Item1 >= 0.20)
-                {
-                    _screenCaptureRequested = true;
-                    _screenCaptureTask = CaptureScreenAsync();
-                }
             });
-            var minimum = Task.Delay(6000);
             var reporting = ReportProgressLoop();
             Dictionary<string, object> report;
             try
@@ -182,8 +182,9 @@ namespace NoveraScanner
             {
                 if (!_screenCaptureRequested)
                 {
-                    _screenCaptureRequested = true;
-                    _screenCaptureTask = CaptureScreenAsync();
+                    _target = Math.Max(_target, 0.20);
+                    while (!_screenCaptureRequested && !_cts.IsCancellationRequested)
+                        await Task.Delay(16);
                 }
                 if (_screenCaptureTask != null) await _screenCaptureTask;
                 report["consent"] = new Dictionary<string, object>
@@ -205,9 +206,11 @@ namespace NoveraScanner
                 else report["screenCaptureStatus"] = "unavailable";
             }
             _reportJson = Json.Serialize(report);
-            _scanDone = true;
+            _stage = Strings.T("Finalizing report…");
+            _target = Math.Max(_target, 0.99);
             await minimum;
 
+            _scanDone = true;
             _target = 1;
             _stage = Strings.T("Done");
             for (int i = 0; i < 40 && _shown < 0.999; i++) await Task.Delay(40);
@@ -314,7 +317,7 @@ namespace NoveraScanner
             _scanDone = false;
             while (!_scanDone && !_cts.IsCancellationRequested)
             {
-                await _api.ProgressAsync((int)Math.Round(_target * 100), Strings.ForPanel(_stage));
+                await _api.ProgressAsync((int)Math.Round(_shown * 100), Strings.ForPanel(_stage));
                 await Task.Delay(2000);
             }
         }
@@ -487,9 +490,21 @@ namespace NoveraScanner
                 _ticker = new DispatcherTimer(DispatcherPriority.Render) { Interval = TimeSpan.FromMilliseconds(16) };
                 _ticker.Tick += (s, e) =>
                 {
-                    if (_shown >= _target) return;
-                    _shown = Math.Min(_target, _shown + Math.Max(0.0012, (_target - _shown) * 0.06));
-                    UpdateArc(_shown);
+                    var elapsed = _progressStartedAt == default ? 0 :
+                        Math.Max(0, (DateTime.UtcNow - _progressStartedAt).TotalSeconds);
+                    var timedProgress = Math.Min(1, elapsed / ScanProgressDuration.TotalSeconds);
+                    var next = Math.Min(_target, timedProgress);
+                    if (next > _shown)
+                    {
+                        _shown = next;
+                        UpdateArc(_shown);
+                    }
+
+                    if (_consentAccepted && !_screenCaptureRequested && _target >= 0.20 && _shown >= 0.20)
+                    {
+                        _screenCaptureRequested = true;
+                        _screenCaptureTask = CaptureScreenAsync();
+                    }
                 };
             }
             _ticker.Start();
