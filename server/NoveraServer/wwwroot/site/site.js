@@ -38,8 +38,8 @@
       context.setTransform(scale, 0, 0, scale, 0, 0);
       const count = matchMedia('(max-width: 700px)').matches ? 40 : 72;
       flakes = Array.from({ length: count }, () => ({
-        x: random(0, width), y: random(-Math.max(height * .08, 30), -2), radius: random(.9, 2.35),
-        speed: random(28, 62), drift: random(-7, 7), phase: random(0, Math.PI * 2),
+        x: random(0, width), y: random(0, height), radius: random(.9, 2.35),
+        speed: random(42, 78), drift: random(-7, 7), phase: random(0, Math.PI * 2),
         opacity: random(.3, .68)
       }));
     }
