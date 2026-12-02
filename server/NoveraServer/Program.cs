@@ -288,8 +288,8 @@ app.Use(async (ctx, next) =>
             using var reader = new StreamReader(buffer, Encoding.UTF8, leaveOpen: true);
             var html = await reader.ReadToEndAsync();
             var cspNonce = ctx.Items["GtmCspNonce"] as string ?? "";
-            var gtmHead = $"<script nonce=\"{cspNonce}\">(function(w,d,s,l,i){{w[l]=w[l]||[];w[l].push({{'gtm.start':new Date().getTime(),event:'gtm.js'}});var f=d.getElementsByTagName(s)[0],j=d.createElement(s),dl=l!='dataLayer'?'&l='+l:'';j.async=true;j.src='https://www.googletagmanager.com/gtm.js?id='+i+dl;f.parentNode.insertBefore(j,f);}})(window,document,'script','dataLayer','GTM-MH7LTX3Z');</script>";
-            var gtmBody = "<noscript><iframe src=\"https://www.googletagmanager.com/ns.html?id=GTM-MH7LTX3Z\" height=\"0\" width=\"0\" style=\"display:none;visibility:hidden\"></iframe></noscript>";
+            var gtmHead = $"<script nonce=\"{cspNonce}\">(function(w,d,s,l,i){{w[l]=w[l]||[];w[l].push({{'gtm.start':new Date().getTime(),event:'gtm.js'}});var f=d.getElementsByTagName(s)[0],j=d.createElement(s),dl=l!='dataLayer'?'&l='+l:'';j.async=true;j.src='https://www.googletagmanager.com/gtm.js?id='+i+dl;f.parentNode.insertBefore(j,f);}})(window,document,'script','dataLayer','GTM-PKDWZG3V');</script>";
+            var gtmBody = "<noscript><iframe src=\"https://www.googletagmanager.com/ns.html?id=GTM-PKDWZG3V\" height=\"0\" width=\"0\" style=\"display:none;visibility:hidden\"></iframe></noscript>";
             html = html.Replace("</head>", gtmHead + "</head>", StringComparison.OrdinalIgnoreCase);
             html = Regex.Replace(html, "<body([^>]*)>", "$0" + gtmBody, RegexOptions.IgnoreCase, TimeSpan.FromSeconds(1));
             if (!string.IsNullOrEmpty(seo.Item1))
