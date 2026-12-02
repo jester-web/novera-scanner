@@ -39,20 +39,46 @@
     rpf: 'RPF sayısı', source: 'Kaynak', status: 'Durum', durationMs: 'Süre (ms)',
     order: 'Sıra', user: 'Kullanıcı'
   };
+  const iconPaths = {
+    findings: '<path d="M12 3 20 7v5c0 4.5-3.2 7.5-8 9-4.8-1.5-8-4.5-8-9V7l8-4Z"/><path d="m9 12 2 2 4-4"/>',
+    scaninfo: '<circle cx="12" cy="12" r="9"/><path d="M12 11v5M12 8h.01"/>',
+    history: '<path d="M3 12a9 9 0 1 0 3-6.7L3 8"/><path d="M3 3v5h5M12 7v5l3 2"/>',
+    operations: '<rect x="8" y="8" width="8" height="8" rx="2"/><path d="M12 2v4m0 12v4M2 12h4m12 0h4M4.9 4.9l2.9 2.9m8.4 8.4 2.9 2.9m0-14.2-2.9 2.9m-8.4 8.4-2.9 2.9"/>',
+    events: '<path d="M9 6h11M9 12h11M9 18h11"/><circle cx="4.5" cy="6" r=".8"/><circle cx="4.5" cy="12" r=".8"/><circle cx="4.5" cy="18" r=".8"/>',
+    recent: '<path d="M13 3H6a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V10Z"/><path d="M13 3v7h7M8 15h4m-4 3h8"/>',
+    powershell: '<path d="m5 5 7 7-7 7M13 19h6"/>',
+    windows: '<rect x="3" y="4" width="18" height="13" rx="2"/><path d="M8 21h8m-4-4v4m-5-9 3-3 2 2 2-2 3 3"/>',
+    accounts: '<path d="M16 20v-1.5a3.5 3.5 0 0 0-3.5-3.5h-5A3.5 3.5 0 0 0 4 18.5V20"/><circle cx="10" cy="7" r="3.5"/><path d="M17 4.5a3.5 3.5 0 0 1 0 6.8M20 20v-1.5a3.5 3.5 0 0 0-2.5-3.35"/>',
+    hardware: '<rect x="6" y="6" width="12" height="12" rx="2"/><path d="M9 9h6v6H9zM9 2v4m6-4v4m-6 12v4m6-4v4M2 9h4m-4 6h4m12-6h4m-4 6h4"/>',
+    rpf: '<path d="M3 7h18v13H3zM3 7l2-4h14l2 4M3 11h18M10 11v3h4v-3"/>',
+    system: '<path d="M12 8a4 4 0 1 0 0 8 4 4 0 0 0 0-8Z"/><path d="m19.4 15 .1.1 1.4 1.1-1.4 2.4-1.7-.7a8 8 0 0 1-1.5.9L16 20.5h-2.8l-.3-1.8a8 8 0 0 1-1.7-.5l-1.5 1-2-2 1-1.5a8 8 0 0 1-.5-1.7l-1.8-.3V11l1.8-.3a8 8 0 0 1 .5-1.7l-1-1.5 2-2 1.5 1a8 8 0 0 1 1.7-.5l.3-1.8H16l.3 1.8a8 8 0 0 1 1.7.5l1.5-1 2 2-1 1.5a8 8 0 0 1 .5 1.7l1.8.3v2.8l-1.8.3a8 8 0 0 1-.6 1.9Z"/>',
+    fivem: '<path d="M7 8h10a4 4 0 0 1 3.8 2.8l1.1 3.7a2.5 2.5 0 0 1-4.2 2.5L15.5 15h-7l-2.2 2a2.5 2.5 0 0 1-4.2-2.5l1.1-3.7A4 4 0 0 1 7 8Z"/><path d="M8 10v4m-2-2h4m6-1h.01M18 13h.01"/>',
+    search: '<circle cx="10.8" cy="10.8" r="6.8"/><path d="m16 16 5 5"/>',
+    arrowLeft: '<path d="M19 12H5m7 7-7-7 7-7"/>',
+    checkCircle: '<circle cx="12" cy="12" r="9"/><path d="m8 12 2.5 2.5L16 9"/>',
+    alertTriangle: '<path d="m10.3 4.3-8 14A2 2 0 0 0 4 21h16a2 2 0 0 0 1.7-2.7l-8-14a2 2 0 0 0-3.4 0Z"/><path d="M12 9v4m0 4h.01"/>',
+    infoCircle: '<circle cx="12" cy="12" r="9"/><path d="M12 11v5m0-8h.01"/>',
+    dot: '<circle cx="12" cy="12" r="3"/>',
+    chevronDown: '<path d="m6 9 6 6 6-6"/>',
+    file: '<path d="M13 3H6a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V10Z"/><path d="M13 3v7h7M8 15h8m-8 3h6"/>',
+    user: '<circle cx="12" cy="8" r="3.5"/><path d="M5 21a7 7 0 0 1 14 0"/>'
+  };
+  const iconSvg = name => '<svg class="report-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">' +
+    (iconPaths[name] || iconPaths.file) + '</svg>';
   const categories = [
-    { key: 'findings', icon: '◉', label: 'Bulgular', title: 'Bulgu günlüğü', description: 'Önem derecesine göre sıralanmış tarama bulguları.' },
-    { key: 'scaninfo', icon: '◷', label: 'Tarama bilgisi', title: 'Tarama bilgisi', description: 'PIN, tarama zamanı, süre, sürüm ve modül durumları.' },
-    { key: 'history', icon: '⟲', label: 'HWID geçmişi', title: 'HWID geçmişi', description: 'Bu ekibin aynı HWID ile daha önce aldığı raporlar.' },
-    { key: 'operations', icon: '⌁', label: 'İşlemler', title: 'İşlemler ve bellek', description: 'İşlem, sürücü, FiveM modülü ve bellek inceleme kayıtları.', sources: ['processes', 'drivers', 'fivemModules', 'hooks', 'memoryRegions', 'apiAnalysis'] },
-    { key: 'events', icon: '≡', label: 'Olay günlüğü', title: 'Windows olayları', description: 'Tarama raporundaki Windows ve Defender olay kayıtları.', sources: ['eventLog', 'defenderEvents'] },
-    { key: 'recent', icon: '▤', label: 'Son dosyalar', title: 'Dosya ve kullanım izleri', description: 'Son açılan dosyalar ve Windows adli iz kayıtları.', sources: ['suspiciousFiles', 'recent', 'prefetch', 'bam', 'userAssist', 'muiCache', 'compatStore', 'shimcache', 'amcache', 'recycleBin'] },
-    { key: 'powershell', icon: '›_', label: 'PowerShell', title: 'Açık PowerShell süreçleri', description: 'Yalnızca tarama anında açık olan PowerShell süreçleri.' },
-    { key: 'windows', icon: '▣', label: 'Pencereler & ekran', title: 'Pencereler ve ekran', description: 'Onay sonrası tarama sırasında alınan tek ekran görüntüsü ve pencere başlıkları.' },
-    { key: 'accounts', icon: '♧', label: 'Hesaplar', title: 'Discord ve Steam profilleri', description: 'PIN ile eşleşen Discord profili, bulunan SteamID64 değerleri ve herkese açık profil bilgileri.' },
-    { key: 'hardware', icon: '▱', label: 'Donanım', title: 'Donanım kayıtları', description: 'Tarama raporunda bulunan USB depolama ve PCI aygıt sayımları.', sources: ['hardware'] },
-    { key: 'rpf', icon: '▧', label: 'RPF', title: 'RPF dosyaları', description: 'FiveM klasörlerinde raporlanan RPF dosyaları.', sources: ['fivemRpf'] },
-    { key: 'system', icon: '⚙', label: 'Sistem & oturum', title: 'Sistem ve oturum özeti', description: 'İstemcinin tarama raporunda gönderdiği sistem alanları.' },
-    { key: 'fivem', icon: '▣', label: 'FiveM özeti', title: 'FiveM özeti', description: 'FiveM durumu, klasörleri, modülleri ve RPF kayıtları.', sources: ['fivemFolders', 'fivemRpf', 'fivemMods', 'fivemModules'] }
+    { key: 'findings', icon: 'findings', label: 'Bulgular', title: 'Bulgu günlüğü', description: 'Önem derecesine göre sıralanmış tarama bulguları.' },
+    { key: 'scaninfo', icon: 'scaninfo', label: 'Tarama bilgisi', title: 'Tarama bilgisi', description: 'PIN, tarama zamanı, süre, sürüm ve modül durumları.' },
+    { key: 'history', icon: 'history', label: 'HWID geçmişi', title: 'HWID geçmişi', description: 'Bu ekibin aynı HWID ile daha önce aldığı raporlar.' },
+    { key: 'operations', icon: 'operations', label: 'İşlemler', title: 'İşlemler ve bellek', description: 'İşlem, sürücü, FiveM modülü ve bellek inceleme kayıtları.', sources: ['processes', 'drivers', 'fivemModules', 'hooks', 'memoryRegions', 'apiAnalysis'] },
+    { key: 'events', icon: 'events', label: 'Olay günlüğü', title: 'Windows olayları', description: 'Tarama raporundaki Windows ve Defender olay kayıtları.', sources: ['eventLog', 'defenderEvents'] },
+    { key: 'recent', icon: 'recent', label: 'Son dosyalar', title: 'Dosya ve kullanım izleri', description: 'Son açılan dosyalar ve Windows adli iz kayıtları.', sources: ['suspiciousFiles', 'recent', 'prefetch', 'bam', 'userAssist', 'muiCache', 'compatStore', 'shimcache', 'amcache', 'recycleBin'] },
+    { key: 'powershell', icon: 'powershell', label: 'PowerShell', title: 'Açık PowerShell süreçleri', description: 'Yalnızca tarama anında açık olan PowerShell süreçleri.' },
+    { key: 'windows', icon: 'windows', label: 'Pencereler & ekran', title: 'Pencereler ve ekran', description: 'Onay sonrası tarama sırasında alınan tek ekran görüntüsü ve pencere başlıkları.' },
+    { key: 'accounts', icon: 'accounts', label: 'Hesaplar', title: 'Discord ve Steam profilleri', description: 'PIN ile eşleşen Discord profili, bulunan SteamID64 değerleri ve herkese açık profil bilgileri.' },
+    { key: 'hardware', icon: 'hardware', label: 'Donanım', title: 'Donanım kayıtları', description: 'Tarama raporunda bulunan USB depolama ve PCI aygıt sayımları.', sources: ['hardware'] },
+    { key: 'rpf', icon: 'rpf', label: 'RPF', title: 'RPF dosyaları', description: 'FiveM klasörlerinde raporlanan RPF dosyaları.', sources: ['fivemRpf'] },
+    { key: 'system', icon: 'system', label: 'Sistem & oturum', title: 'Sistem ve oturum özeti', description: 'İstemcinin tarama raporunda gönderdiği sistem alanları.' },
+    { key: 'fivem', icon: 'fivem', label: 'FiveM özeti', title: 'FiveM özeti', description: 'FiveM durumu, klasörleri, modülleri ve RPF kayıtları.', sources: ['fivemFolders', 'fivemRpf', 'fivemMods', 'fivemModules'] }
   ];
   const categoryGroups = [
     { label: 'GENEL BAKIŞ', keys: ['findings', 'scaninfo', 'history'] },
@@ -158,13 +184,13 @@
       '<div class="report-topline"><div class="report-heading"><span class="kicker">TARAMA RAPORU</span>' +
       '<h1>' + esc(playerName) + '</h1><span class="report-heading-meta">PIN ' + esc(pin.pin) +
       ' <i>·</i> ' + esc(fmt(completedAt)) + '</span></div><div class="report-top-actions">' +
-      '<span class="report-pin">PIN: ' + esc(pin.pin) + '</span><a class="btn" href="/">← Geri dön</a></div></div>' +
+      '<span class="report-pin">PIN: ' + esc(pin.pin) + '</span><a class="btn" href="/">' + iconSvg('arrowLeft') + '<span>Geri dön</span></a></div></div>' +
       '<section class="report-hero card verdict-' + esc(automatic) + '">' +
       '<div class="report-score"><div class="score-ring risk-' + esc(automatic) +
       '" style="--risk:' + risk + '%"><div class="score-ring-core"><strong>' + Math.round(risk) +
       '</strong><span>RİSK SKORU</span></div></div></div>' +
       '<div class="report-verdict"><div class="report-verdict-kicker">OTOMATİK DEĞERLENDİRME</div>' +
-      '<div class="decision-state"><span>' + (automatic === 'clean' ? '✓' : automatic === 'detected' ? '!' : '△') +
+      '<div class="decision-state decision-' + esc(automatic) + '"><span>' + iconSvg(automatic === 'clean' ? 'checkCircle' : automatic === 'detected' ? 'alertTriangle' : 'infoCircle') +
       '</span><h2>' + esc(verdictLabels[automatic] || automatic) + '</h2></div>' +
       '<p>' + esc(verdictDescriptions[automatic] || 'Tarama sonucu ve kayıtlar aşağıda listelenmiştir.') +
       '</p>' + (scan.decision ? '<div class="report-manual-decision"><small>Yetkili kararı</small><b>' +
@@ -174,7 +200,7 @@
       '<div class="report-person"><div class="report-person-head">İNCELENEN KULLANICI</div>' +
       '<div class="report-person-name">' + (pin.player_avatar_url
         ? '<img src="' + esc(pin.player_avatar_url) + '" alt="">'
-        : '<span class="avatar-fallback">?</span>') + '<b>' + esc(playerName) + '</b></div>' +
+        : '<span class="avatar-fallback" aria-hidden="true">' + iconSvg('user') + '</span>') + '<b>' + esc(playerName) + '</b></div>' +
       '<div class="report-person-line"><span>İşletim sistemi</span><b>' + esc(system.os || '—') + '</b></div>' +
       '<div class="report-person-line"><span>Tamamlandı</span><b>' + esc(fmt(completedAt)) + '</b></div></div>' +
       '<div class="report-stats"><div><small>Bulgu kaydı</small><b>' + findings.length +
@@ -193,7 +219,7 @@
             const count = categoryCount(category);
             return '<button type="button" class="' + (active ? 'active' : '') +
               '" data-category="' + esc(category.key) + '" aria-pressed="' + (active ? 'true' : 'false') +
-              '"><small>' + String(index + 1).padStart(2, '0') + '</small><i aria-hidden="true">' + category.icon +
+              '"><small>' + String(index + 1).padStart(2, '0') + '</small><i aria-hidden="true">' + iconSvg(category.icon) +
               '</i><span>' + esc(category.label) + '</span><b>' + (count === null ? '—' : count) + '</b></button>';
           }).join('') + '</div></section>';
       }).join('') +
@@ -202,7 +228,7 @@
       '<h2 id="categoryTitle">Bulgu günlüğü</h2><p id="categoryDescription">' + esc(categories[0].description) +
       '</p></div><label class="report-search">' +
       '<input id="reportSearch" type="search" aria-label="Bu kategoride ara" placeholder="Dosya adı, yol veya kayıt ara..." autocomplete="off">' +
-      '<i aria-hidden="true">⌕</i></label></div><div id="categoryContent"></div></main></div>' +
+      '<i aria-hidden="true">' + iconSvg('search') + '</i></label></div><div id="categoryContent"></div></main></div>' +
       '<p class="report-footnote">Bir programın bilgisayarda bulunması veya geçmişte çalışmış olması tek başına hile kanıtı değildir. Nihai değerlendirme bulgular birlikte incelenerek yapılmalıdır.</p>';
 
     const menu = document.getElementById('reportMenu');
@@ -229,15 +255,15 @@
             '" aria-pressed="' + (findingFilter === key ? 'true' : 'false') + '">' + label +
             ' <b>' + count + '</b></button>').join('') + '</div>' +
         (list.length ? '<div class="report-finding-list">' + list.map(item =>
-          '<article class="report-finding severity-' + esc(item.severity) + '"><div class="report-finding-mark">' +
-          (item.severity === 'high' ? '!' : item.severity === 'medium' ? '△' : '·') +
+          '<article class="report-finding severity-' + esc(item.severity) + '"><div class="report-finding-mark" aria-hidden="true">' +
+          iconSvg(item.severity === 'high' ? 'alertTriangle' : item.severity === 'medium' ? 'infoCircle' : 'dot') +
           '</div><div class="report-finding-body"><div class="report-finding-tags">' +
           badge(item.severity, L.sev[item.severity] || item.severity) +
           (item.module ? '<span>' + esc(item.module) + '</span>' : '') + '</div><strong>' +
           esc(item.title || 'Bulgu') + '</strong>' + (item.detail ? '<p>' + esc(item.detail) + '</p>' : '') +
           (item.path ? '<code>' + esc(item.path) + '</code>' : '') +
           (item.time ? '<small>' + esc(fmt(item.time)) + '</small>' : '') +
-          '</div><span class="report-finding-state" aria-hidden="true">⌄</span></article>').join('') +
+          '</div></article>').join('') +
           '</div>' : '<div class="empty report-empty">Bu filtrede eşleşen bulgu yok.</div>');
     }
 
@@ -251,10 +277,10 @@
       );
       const title = mainEntry ? valueText(mainEntry[1]) : entries.slice(0, 2).map(([, value]) => valueText(value)).join(' · ');
       const visibleEntries = entries.filter(([, value]) => value !== null && value !== undefined && value !== '');
-      return '<details class="report-record"><summary><span class="record-severity-mark" aria-hidden="true">△</span>' +
+      return '<details class="report-record"><summary><span class="record-type-mark" aria-hidden="true">' + iconSvg('file') + '</span>' +
         '<span class="record-summary-main"><span class="report-finding-tags"><span class="record-source">' +
         esc(artifactLabels[item.source] || item.source) + '</span></span><strong>' + esc(title || 'Kayıt') +
-        '</strong></span><span class="record-chevron" aria-hidden="true">⌄</span></summary>' +
+        '</strong></span><span class="record-chevron" aria-hidden="true">' + iconSvg('chevronDown') + '</span></summary>' +
         (visibleEntries.length ? '<div class="record-values">' + visibleEntries.map(([key, value]) =>
           '<div><small>' + esc(prettyField(key)) + '</small><span>' + esc(valueText(value)) + '</span></div>'
         ).join('') + '</div>' : '') + '</details>';
@@ -273,6 +299,9 @@
     }
 
     function renderAccounts(query) {
+      const avatarMarkup = url => url
+        ? '<img class="account-profile-avatar" src="' + esc(url) + '" alt="" loading="lazy"><span class="account-record-icon account-avatar-fallback" aria-hidden="true" hidden>' + iconSvg('user') + '</span>'
+        : '<span class="account-record-icon" aria-hidden="true">' + iconSvg('user') + '</span>';
       const steamIds = Array.from(new Set([
         ...(Array.isArray(system.steamIds) ? system.steamIds : []),
         ...(Array.isArray(artifacts.accountTraces) ? artifacts.accountTraces
@@ -281,35 +310,35 @@
       const steamProfiles = Array.isArray(report.steamProfiles) ? report.steamProfiles : [];
       const steamProfileCards = steamIds.filter(id => {
         const profile = steamProfiles.find(item => String(item.steamId) === id) || {};
-        return filteredText([id, profile.personaName, profile.profileUrl].join(' '), query);
+        return filteredText([id, profile.personaName].join(' '), query);
       }).map(id => {
         const profile = steamProfiles.find(item => String(item.steamId) === id) || {};
-        const profileUrl = /^https:\/\/steamcommunity\.com\//i.test(String(profile.profileUrl || ''))
-          ? profile.profileUrl : 'https://steamcommunity.com/profiles/' + encodeURIComponent(id);
         const avatarUrl = /^https:\/\/[^/]*(steamcdn-a\.akamaihd\.net|steamstatic\.com)\//i.test(String(profile.avatarUrl || ''))
-          ? '<img src="' + esc(profile.avatarUrl) + '" alt="" loading="lazy">'
-          : '<span class="account-record-icon" aria-hidden="true">S</span>';
-        return '<article class="report-record account-profile"><div class="account-record-head">' + avatarUrl +
+          ? profile.avatarUrl : '';
+        return '<article class="report-record account-profile"><div class="account-record-head">' + avatarMarkup(avatarUrl) +
           '<span class="record-summary-main"><span class="record-source">Steam profili</span><strong>' +
           esc(profile.personaName || 'SteamID64 ' + id) + '</strong><small class="dim mono">' + esc(id) +
-          '</small></span><a class="account-profile-link" href="' + esc(profileUrl) +
-          '" target="_blank" rel="noopener noreferrer">Profili aç ↗</a></div></article>';
+          '</small></span></div></article>';
       });
       const discordSearchText = [pin.player_name, pin.label, pin.player_discord_id].join(' ');
       const discordProfile = pin.player_discord_id && filteredText(discordSearchText, query)
         ? '<article class="report-record account-profile"><div class="account-record-head">' +
-          (pin.player_avatar_url ? '<img src="' + esc(pin.player_avatar_url) + '" alt="" loading="lazy">' :
-            '<span class="account-record-icon" aria-hidden="true">D</span>') +
+          avatarMarkup(pin.player_avatar_url || '') +
           '<span class="record-summary-main"><span class="record-source">PIN ile eşleşen Discord profili</span><strong>' +
           esc(pin.player_name || pin.label || 'Discord kullanıcısı') + '</strong><small class="dim mono">' +
-          esc(pin.player_discord_id) + '</small></span><a class="account-profile-link" href="https://discord.com/users/' +
-          encodeURIComponent(pin.player_discord_id) + '" target="_blank" rel="noopener noreferrer">Profili aç ↗</a></div></article>'
+          esc(pin.player_discord_id) + '</small></span></div></article>'
         : '';
       const profileCards = (discordProfile ? [discordProfile] : []).concat(steamProfileCards);
       content.innerHTML = '<div class="report-filterbar"><span>Hesaplar <b>' +
         profileCards.length + '</b></span><span>Discord ve Steam</span></div>' +
-        (profileCards.length ? '<div class="report-record-list">' + profileCards.join('') + '</div>'
+        (profileCards.length ? '<div class="report-record-list report-account-list">' + profileCards.join('') + '</div>'
           : '<div class="empty report-empty">Bu raporda Discord veya Steam hesabı bulunamadı.</div>');
+      content.querySelectorAll('.account-profile-avatar').forEach(image => {
+        image.addEventListener('error', () => {
+          image.hidden = true;
+          if (image.nextElementSibling) image.nextElementSibling.hidden = false;
+        }, { once: true });
+      });
     }
 
     function renderSystem(query) {
@@ -329,7 +358,7 @@
       content.innerHTML = '<div class="report-filterbar"><span>Açık PowerShell süreci <b>' +
         rows.length + '</b></span><span>Tarama anındaki süreç listesi</span></div>' +
         (list.length ? '<div class="report-record-list">' + list.join('') + '</div>' :
-          '<div class="report-collection-notice"><span aria-hidden="true">i</span>' +
+          '<div class="report-collection-notice"><span class="report-collection-icon" aria-hidden="true">' + iconSvg('infoCircle') + '</span>' +
           '<div><strong>Tarama sırasında açık PowerShell süreci bulunmadı</strong><p>PowerShell geçmişi veya daha önce çalıştırılmış komutlar bu tarayıcı tarafından toplanmaz.</p></div></div>');
     }
 
@@ -394,8 +423,8 @@
           esc(capture.height || '—') + '</small></figcaption></figure>';
       }).filter(Boolean);
       const captureStatus = report.screenCaptureStatus === 'unavailable'
-        ? '<div class="report-collection-notice"><span aria-hidden="true">!</span><div><strong>Ekran görüntüsü alınamadı</strong><p>Bu taramada yakalama başarısız oldu. Pencere başlıkları aşağıda listelenir.</p></div></div>'
-        : !captures.length ? '<div class="report-collection-notice"><span aria-hidden="true">i</span><div><strong>Bu raporda ekran görüntüsü yok</strong><p>Eski tarayıcı sürümleri ekran görüntüsü eklemiyordu.</p></div></div>' : '';
+        ? '<div class="report-collection-notice"><span class="report-collection-icon" aria-hidden="true">' + iconSvg('alertTriangle') + '</span><div><strong>Ekran görüntüsü alınamadı</strong><p>Bu taramada yakalama başarısız oldu. Pencere başlıkları aşağıda listelenir.</p></div></div>'
+        : !captures.length ? '<div class="report-collection-notice"><span class="report-collection-icon" aria-hidden="true">' + iconSvg('infoCircle') + '</span><div><strong>Bu raporda ekran görüntüsü yok</strong><p>Eski tarayıcı sürümleri ekran görüntüsü eklemiyordu.</p></div></div>' : '';
       content.innerHTML = (captures.length ? '<div class="screen-capture-grid">' + captures.join('') + '</div>' : captureStatus) +
         '<div class="report-filterbar report-subsection-bar"><span>Pencere başlıkları <b>' +
         rows.length + '</b></span><span>Tarama anında açık penceresi görünen süreçler</span></div>' +

@@ -3894,11 +3894,9 @@ aside .side-foot {
 .report-finding.severity-low { border-left:2px solid var(--ok); }
 .report-finding-mark { display:grid; place-items:center; width:22px; height:22px; border:1px solid currentColor; border-radius:6px; }
 .report-finding-body p { line-height:1.5; }
-.report-finding-state { align-self:center; color:var(--dim); }
 .report-record { padding:0; overflow:hidden; }
 .report-record summary { display:flex; align-items:center; gap:10px; min-height:51px; padding:9px 12px; list-style:none; cursor:pointer; }
 .report-record summary::-webkit-details-marker { display:none; }
-.record-severity-mark { display:grid; place-items:center; flex:none; width:21px; height:21px; border:1px solid rgba(255,181,71,.45); border-radius:6px; color:var(--medium); font-size:11px; }
 .record-summary-main { display:grid; gap:3px; min-width:0; flex:1; }
 .record-summary-main strong { overflow:hidden; color:var(--fg); font-size:12px; font-weight:600; text-overflow:ellipsis; white-space:nowrap; }
 .report-finding-tags { margin:0; }
@@ -3938,8 +3936,6 @@ aside .side-foot {
 .account-record { display:block; }
 .account-record-head { display:flex; align-items:center; gap:10px; min-height:48px; padding:9px 12px; }
 .account-record-icon { width:27px; height:27px; }
-.account-profile-link { display:inline-block; margin:0 12px 12px 49px; color:var(--accent-2); font-size:11px; }
-.account-profile-link:hover { text-decoration:underline; }
 .account-record .record-path { margin:0 12px 12px 49px; font-size:10px; }
 .report-footnote { margin-top:11px; line-height:1.5; }
 
@@ -4074,7 +4070,6 @@ aside .side-foot {
 
 .account-profile-head { display:flex; align-items:center; gap:10px; min-width:0; flex:1; }
 .account-profile-head img { width:34px; height:34px; flex:none; border:1px solid var(--line-2); border-radius:50%; object-fit:cover; }
-.account-profile-link { flex:none; margin:0 10px 0 0; white-space:nowrap; }
 .module-record-head { display:flex; align-items:center; gap:10px; padding:13px 14px 4px; }
 .module-record-head strong { min-width:0; flex:1; font-size:12px; }
 .module-status { font:10px var(--mono); }
@@ -4182,4 +4177,35 @@ aside .side-foot {
   .overview-top h1 { font-size:26px; }
   .overview-stats { grid-template-columns:repeat(2,minmax(0,1fr)); gap:8px; }
   .card-head { gap:8px; padding:13px 14px; }
+}
+
+/* Consistent, semantic line icons and compact account cards on scan reports. */
+.report-page .report-icon { display:block; width:16px; height:16px; flex:none; }
+.report-page .report-menu button i .report-icon { width:14px; height:14px; }
+.report-page .report-top-actions .btn { display:inline-flex; align-items:center; gap:7px; }
+.report-page .report-top-actions .report-icon { width:14px; height:14px; }
+.report-page .decision-state > span { display:grid; place-items:center; flex:none; }
+.report-page .decision-state > span .report-icon { width:15px; height:15px; }
+.report-page .report-search i { top:50%; transform:translateY(-50%); }
+.report-page .report-search i .report-icon { width:15px; height:15px; }
+.report-page .report-finding-mark .report-icon { width:14px; height:14px; }
+.report-page .record-type-mark { display:grid; place-items:center; flex:none; width:21px; height:21px; border:1px solid rgba(150,180,220,.3); border-radius:6px; color:#a9bdd8; }
+.report-page .record-type-mark .report-icon { width:13px; height:13px; }
+.report-page .record-chevron .report-icon { width:14px; height:14px; }
+.report-page .report-collection-icon { display:grid; place-items:center; }
+.report-page .report-collection-icon .report-icon { width:15px; height:15px; }
+.report-page .avatar-fallback .report-icon { width:15px; height:15px; }
+.report-page .report-account-list { display:grid; justify-items:start; gap:8px; padding:12px 16px 16px; }
+.report-page .report-account-list .report-record.account-profile { width:min(100%,540px); min-height:0; margin:0; display:block; place-items:initial; align-content:initial; text-align:left; background:linear-gradient(145deg,#202024,#141416); }
+.report-page .report-account-list .account-record-head { min-height:62px; padding:10px 13px; justify-content:flex-start; gap:11px; }
+.report-page .report-account-list .account-record-head .record-summary-main { min-width:0; flex:1; }
+.report-page .account-profile-avatar { display:block; width:34px; height:34px; flex:none; border:1px solid var(--line-2); border-radius:50%; object-fit:cover; background:var(--card-2); }
+.report-page .account-record-head > .account-record-icon { display:grid; place-items:center; width:34px; height:34px; flex:none; border:1px solid var(--line-2); border-radius:50%; background:var(--card-2); color:#bbc6d6; }
+.report-page .account-record-icon .report-icon { width:16px; height:16px; }
+.report-page .account-avatar-fallback[hidden] { display:none !important; }
+.report-page .report-account-list .account-record-head small { overflow-wrap:anywhere; }
+@media (max-width:520px) {
+  .report-page .report-account-list { padding:10px; }
+  .report-page .report-account-list .report-record.account-profile { width:100%; }
+  .report-page .report-account-list .account-record-head { min-height:58px; padding:9px 10px; }
 }
