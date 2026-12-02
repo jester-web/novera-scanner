@@ -69,6 +69,27 @@
     };
     const risk = calcRisk(scan.high, scan.medium, scan.low);
     const automatic = report.automaticDecision || scan.verdict;
+    const arts = report.artifacts || {};
+    const artifactRows = keys => keys.reduce((total, key) => total + (Array.isArray(arts[key]) ? arts[key].length : 0), 0);
+    const menu = [
+      ['findings', '◉', 'Bulgular', findings.length],
+      ['operations', '⌁', 'İşlemler', artifactRows(['processes', 'drivers', 'fivemModules', 'hooks', 'memoryRegions'])],
+      ['events', '≡', 'Olay günlüğü', artifactRows(['eventLog', 'defenderEvents'])],
+      ['recent', '▤', 'Son dosyalar', artifactRows(['recent', 'prefetch', 'bam', 'userAssist', 'muiCache', 'compatStore', 'shimcache', 'amcache'])],
+      ['powershell', '›_', 'PowerShell', artifactRows(['powershell', 'powershellHistory'])],
+      ['windows', '▣', 'Pencereler & ekran', artifactRows(['windows', 'windowHistory', 'screenshots'])],
+      ['accounts', '♧', 'Hesaplar', artifactRows(['accountTraces', 'steamIds'])],
+      ['rpf', '▱', 'RPF', artifactRows(['fivemRpf'])],
+      ['feloxac', '◎', 'FeloxAC', artifactRows(['feloxAC', 'feloxac'])],
+      ['system', '⚙', 'Sistem & oturum', Object.keys(sys).length]
+    ];
+    const categoryMap = {
+      operations: ['processes', 'drivers', 'fivemModules', 'hooks', 'memoryRegions'],
+      events: ['eventLog', 'defenderEvents'],
+      recent: ['recent', 'prefetch', 'bam', 'userAssist', 'muiCache', 'compatStore', 'shimcache', 'amcache'],
+      powershell: ['powershell', 'powershellHistory'], windows: ['windows', 'windowHistory', 'screenshots'],
+      accounts: ['accountTraces', 'steamIds'], rpf: ['fivemRpf'], feloxac: ['feloxAC', 'feloxac']
+    };
 
     page.innerHTML = `
       <section class="card verdict ${esc(scan.verdict)}">
@@ -80,6 +101,12 @@
       <section class="card report-summary"><div><small>KRİTİK</small><b>${scan.high}</b><span>bulgu</span></div><div><small>RİSKLİ</small><b>${scan.medium}</b><span>bulgu</span></div><div><small>TEMİZ</small><b>${scan.low + scan.info}</b><span>kontrol</span></div><div class="summary-system"><small>BİLGİSAYAR</small><b>${esc(sys.machineName || '—')}</b><span>${esc(sys.userName || '—')}</span></div><div class="summary-risk"><small>RİSK SKORU</small><b>%${Math.round(risk)}</b><i><em style="width:${Math.min(100, Math.max(0, risk))}%"></em></i></div></section>
 
       <div class="report-grid">
+        <aside class="report-sidebar" aria-label="Rapor bölümleri">
+          <div class="report-sidebar-title">İnceleme alanları <span>${menu.length}</span></div>
+          <nav class="report-menu" id="reportMenu">
+            ${menu.map(([key, icon, label, total], index) => `<button class="${index === 0 ? 'active' : ''}" data-menu-category="${key}"><small>${String(index + 1).padStart(2, '0')}</small><i>${icon}</i><span>${label}</span><b>${total}</b></button>`).join('')}
+          </nav>
+        </aside>
         <div>
           <div class="report-category-tabs" id="reportCategoryTabs" role="tablist" aria-label="Rapor kategorileri">
             <button class="active" data-category="findings" role="tab" aria-selected="true">Bulgular<span>${findings.length}</span></button>
@@ -145,7 +172,7 @@
             </div>
           </section>
 
-          <section class="card">
+          <section class="card" id="systemCard">
             <div class="card-head"><h2>Sistem</h2></div>
             <div class="kv" style="grid-template-columns:1fr 1fr">${Object.keys(sys).map(k => `<div><span>${esc(sysLabels[k] || k)}</span><b>${esc(val(sys[k]))}</b></div>`).join('')}</div>
           </section>
@@ -165,6 +192,31 @@
     // findings
     const categoryTabs = document.getElementById('reportCategoryTabs');
     const categoryPanels = document.querySelectorAll('[data-report-category]');
+    const reportMenu = document.getElementById('reportMenu');
+    const selectCategory = category => {
+      const isFindings = category === 'findings';
+      const recordsButton = categoryTabs.querySelector('[data-category="records"]');
+      categoryTabs.querySelectorAll('button').forEach(x => {
+        const active = x.dataset.category === (isFindings ? 'findings' : 'records');
+        x.classList.toggle('active', active);
+        x.setAttribute('aria-selected', String(active));
+      });
+      categoryPanels.forEach(panel => { panel.hidden = panel.dataset.reportCategory !== (isFindings ? 'findings' : 'records'); });
+      if (category === 'system') {
+        document.getElementById('systemCard')?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+        return;
+      }
+      if (!isFindings) {
+        cur = categoryMap[category]?.find(key => Array.isArray(arts[key]) && arts[key].length) || keys[0];
+        draw();
+      }
+      if (recordsButton) recordsButton.scrollIntoView({ block: 'nearest' });
+    };
+    reportMenu.addEventListener('click', e => {
+      const button = e.target.closest('[data-menu-category]'); if (!button) return;
+      reportMenu.querySelectorAll('button').forEach(x => x.classList.toggle('active', x === button));
+      selectCategory(button.dataset.menuCategory);
+    });
     categoryTabs.addEventListener('click', e => {
       const button = e.target.closest('button'); if (!button) return;
       const category = button.dataset.category;
@@ -198,7 +250,6 @@
     });
 
     // artifacts
-    const arts = report.artifacts || {};
     const keys = Object.keys(arts).filter(k => Array.isArray(arts[k]) && arts[k].length);
     const tabs = document.getElementById('artTabs');
     const table = document.getElementById('artTable');
