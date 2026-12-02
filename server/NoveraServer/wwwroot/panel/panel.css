@@ -4050,6 +4050,28 @@ aside .side-foot {
   .report-filterbar>span:last-child { width:100%; margin-left:0; }
 }
 
+/* Neon risk meter: center the score and give only the active arc a soft glow. */
+.report-page .report-hero { border-color:rgba(255,255,255,.16); background:radial-gradient(ellipse at 15% 48%,rgba(255,255,255,.055),transparent 31%),linear-gradient(135deg,#1c1c1f,#111113 68%,#171719); }
+.report-page .report-hero.verdict-detected { background:radial-gradient(ellipse at 14% 48%,rgba(255,83,98,.075),transparent 32%),linear-gradient(135deg,#1c1b1e,#111113 68%,#171719); }
+.report-page .report-hero.verdict-clean { background:radial-gradient(ellipse at 14% 48%,rgba(69,224,161,.065),transparent 32%),linear-gradient(135deg,#1b1d1e,#111313 68%,#171919); }
+.report-page .score-ring { isolation:isolate; display:grid; place-items:center; overflow:visible; background:conic-gradient(from -90deg,var(--ring) var(--risk),rgba(255,255,255,.075) 0); box-shadow:0 0 18px color-mix(in srgb,var(--ring) 32%,transparent),inset 0 0 12px rgba(255,255,255,.06); }
+.report-page .score-ring::before { content:""; position:absolute; z-index:-1; inset:-5px; border:1px solid color-mix(in srgb,var(--ring) 55%,transparent); border-radius:50%; background:conic-gradient(from -90deg,var(--ring) var(--risk),transparent 0); filter:blur(11px); opacity:.42; }
+.report-page .score-ring::after { inset:8px; border:1px solid rgba(255,255,255,.075); background:radial-gradient(circle at 50% 35%,#252528,#151517 70%); box-shadow:inset 0 2px 12px rgba(0,0,0,.42); }
+.report-page .score-ring-core { position:relative; z-index:1; display:grid; justify-items:center; gap:6px; transform:translateY(-1px); }
+.report-page .score-ring strong { color:#fafafa; font-size:38px; font-variant-numeric:tabular-nums; line-height:.95; letter-spacing:-.055em; text-shadow:0 0 18px color-mix(in srgb,var(--ring) 48%,transparent); }
+.report-page .score-ring span { margin:0; color:#aaaab1; font:8px var(--mono); letter-spacing:.16em; text-align:center; }
+.report-page .score-ring.risk-suspicious { --ring:var(--medium); }
+.report-page .report-verdict .decision-state span { box-shadow:0 0 14px rgba(255,93,93,.16); }
+@media (max-width:760px) {
+  .report-page .score-ring { width:96px; height:96px; }
+  .report-page .score-ring strong { font-size:31px; }
+  .report-page .score-ring span { font-size:7px; }
+}
+@media (max-width:420px) {
+  .report-page .score-ring { width:82px; height:82px; }
+  .report-page .score-ring strong { font-size:26px; }
+}
+
 .account-profile-head { display:flex; align-items:center; gap:10px; min-width:0; flex:1; }
 .account-profile-head img { width:34px; height:34px; flex:none; border:1px solid var(--line-2); border-radius:50%; object-fit:cover; }
 .account-profile-link { flex:none; margin:0 10px 0 0; white-space:nowrap; }

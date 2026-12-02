@@ -162,8 +162,8 @@
       '<span class="report-pin">PIN: ' + esc(pin.pin) + '</span><a class="btn" href="/">← Geri dön</a></div></div>' +
       '<section class="report-hero card verdict-' + esc(automatic) + '">' +
       '<div class="report-score"><div class="score-ring risk-' + esc(automatic) +
-      '" style="--risk:' + risk + '%"><strong>' + Math.round(risk) + '</strong><small>/ 100</small>' +
-      '<span>RİSK<br>SKORU</span></div></div>' +
+      '" style="--risk:' + risk + '%"><div class="score-ring-core"><strong>' + Math.round(risk) +
+      '</strong><span>RİSK SKORU</span></div></div></div>' +
       '<div class="report-verdict"><div class="report-verdict-kicker">OTOMATİK DEĞERLENDİRME</div>' +
       '<div class="decision-state"><span>' + (automatic === 'clean' ? '✓' : automatic === 'detected' ? '!' : '△') +
       '</span><h2>' + esc(L.verdict[scan.verdict] || verdictLabels[automatic] || automatic) + '</h2></div>' +
