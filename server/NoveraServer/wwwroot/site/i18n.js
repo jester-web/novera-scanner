@@ -88,7 +88,7 @@ window.NOVERA_I18N = {
     "pin.a1": "1 · Çalıştır", "pin.a1p": "İnen NoveraScanner dosyasını aç.", "pin.a2": "2 · İzin ver", "pin.a2p": "Windows sorunca \"Evet\" de.",
     "pin.a3": "3 · Bekle", "pin.a3p": "PIN kendiliğinden dolar, 1-2 dakika sürer.",
     "pin.pill": "Bu aracı yalnızca noverascanner.com'dan indir. Başka kaynaklara güvenilemez.",
-    "pin.what_html": "Neyin gönderildiğini merak ediyorsan <a href=\"/privacy.html\">gizlilik sayfasına</a> bak.",
+    "pin.what_html": "Neyin gönderildiğini merak ediyorsan <a href=\"/privacy\">gizlilik sayfasına</a> bak.",
   },
 
   en: {
@@ -179,6 +179,6 @@ window.NOVERA_I18N = {
     "pin.a1": "1 · Run", "pin.a1p": "Open the downloaded NoveraScanner file.", "pin.a2": "2 · Allow", "pin.a2p": "Click \"Yes\" when Windows asks.",
     "pin.a3": "3 · Wait", "pin.a3p": "The PIN fills itself in. Takes 1–2 minutes.",
     "pin.pill": "Only download this tool from noverascanner.com. Other sources cannot be trusted.",
-    "pin.what_html": "Curious what gets sent? See the <a href=\"/privacy.html\">privacy page</a>.",
+    "pin.what_html": "Curious what gets sent? See the <a href=\"/privacy\">privacy page</a>.",
   }
 };
