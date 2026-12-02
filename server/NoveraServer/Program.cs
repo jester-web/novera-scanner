@@ -125,6 +125,11 @@ builder.Services.AddRateLimiter(o =>
 
 var app = builder.Build();
 var vtProtector = app.Services.GetRequiredService<IDataProtectionProvider>().CreateProtector("novera-virustotal-api-key-v1");
+var web = app.Environment.WebRootPath;
+var siteFiles = new PhysicalFileProvider(Path.Combine(web, "site"));
+var panelFiles = new PhysicalFileProvider(Path.Combine(web, "panel"));
+var sharedFiles = new PhysicalFileProvider(Path.Combine(web, "shared"));
+
 app.UseForwardedHeaders();
 app.Use(async (ctx, next) =>
 {
@@ -136,11 +141,43 @@ app.Use(async (ctx, next) =>
         {
             ctx.Response.Clear();
             ctx.Response.StatusCode = 500;
-            ctx.Response.ContentType = "application/json";
-            await ctx.Response.WriteAsJsonAsync(new { error = "internal_error" });
+            var isApi = ctx.Request.Path.StartsWithSegments("/api") ||
+                        ctx.Request.Headers.Accept.ToString().Contains("application/json", StringComparison.OrdinalIgnoreCase);
+            var errFile = Path.Combine(web, "site", "500.html");
+            if (!isApi && HttpMethods.IsGet(ctx.Request.Method) && File.Exists(errFile))
+            {
+                ctx.Response.Headers["X-Robots-Tag"] = "noindex, nofollow";
+                ctx.Response.ContentType = "text/html; charset=utf-8";
+                await ctx.Response.SendFileAsync(errFile);
+            }
+            else
+            {
+                ctx.Response.ContentType = "application/json";
+                await ctx.Response.WriteAsJsonAsync(new { error = "internal_error" });
+            }
         }
     }
 });
+if (!app.Environment.IsDevelopment())
+{
+    app.Use(async (ctx, next) =>
+    {
+        if (!ctx.Request.Path.Equals("/health", StringComparison.OrdinalIgnoreCase))
+        {
+            var forwardedProto = ctx.Request.Headers["X-Forwarded-Proto"].FirstOrDefault();
+            var isHttps = ctx.Request.IsHttps || string.Equals(forwardedProto, "https", StringComparison.OrdinalIgnoreCase);
+            var host = ctx.Request.Host.Host;
+            var isWww = host.Equals("www.noverascanner.com", StringComparison.OrdinalIgnoreCase);
+            if (!isHttps || isWww)
+            {
+                var targetHost = isWww ? "noverascanner.com" : ctx.Request.Host.Value;
+                ctx.Response.Redirect($"https://{targetHost}{ctx.Request.Path}{ctx.Request.QueryString}", permanent: true);
+                return;
+            }
+        }
+        await next();
+    });
+}
 Seed.Run(db, opts, dataDir, app.Logger);
 if (!File.Exists(template.Path))
     app.Logger.LogWarning("Scanner EXE bulunamadı: {Path} — önce build.ps1 çalıştır.", template.Path);
@@ -151,11 +188,6 @@ bool IsPanel(HttpContext ctx) =>
     ctx.Connection.LocalPort == opts.PanelPort ||
     opts.PanelHosts.Any(h =>
         string.Equals(h, ctx.Request.Host.Host, StringComparison.OrdinalIgnoreCase));
-
-var web = app.Environment.WebRootPath;
-var siteFiles = new PhysicalFileProvider(Path.Combine(web, "site"));
-var panelFiles = new PhysicalFileProvider(Path.Combine(web, "panel"));
-var sharedFiles = new PhysicalFileProvider(Path.Combine(web, "shared"));
 var legacyPanelPages = new HashSet<string>(StringComparer.OrdinalIgnoreCase)
 {
     "/login.html", "/scan.html", "/customize.html", "/team.html",
@@ -200,11 +232,18 @@ app.Use(async (ctx, next) =>
     h["Permissions-Policy"] = "camera=(), microphone=(), geolocation=()";
     h["Content-Security-Policy"] = "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob: https://cdn.discordapp.com; connect-src 'self'; object-src 'none'; base-uri 'self'; form-action 'self'; frame-ancestors 'none'";
     if (!app.Environment.IsDevelopment()) h["Strict-Transport-Security"] = "max-age=15552000";
+    if (IsPanel(ctx) || ctx.Request.Path.StartsWithSegments("/api") || ctx.Request.Path.StartsWithSegments("/d") || ctx.Request.Path.Equals("/health", StringComparison.OrdinalIgnoreCase))
+        h["X-Robots-Tag"] = "noindex, nofollow";
     await next();
 });
 app.Use(async (ctx, next) =>
 {
     var path = ctx.Request.Path.Value ?? "/";
+    if (path.Length > 1 && path.EndsWith('/') && !path.StartsWith("/panel", StringComparison.OrdinalIgnoreCase) && !path.StartsWith("/api", StringComparison.OrdinalIgnoreCase))
+    {
+        ctx.Response.Redirect(path.TrimEnd('/') + ctx.Request.QueryString, permanent: true);
+        return;
+    }
     if (cleanPages.TryGetValue(path, out var document))
     {
         ctx.Request.Path = document;
@@ -218,6 +257,68 @@ app.Use(async (ctx, next) =>
         return;
     }
     await next();
+});
+app.Use(async (ctx, next) =>
+{
+    var originalBody = ctx.Response.Body;
+    await using var buffer = new MemoryStream();
+    ctx.Response.Body = buffer;
+    try
+    {
+        await next();
+        if (ctx.Response.StatusCode == 200 && ctx.Response.ContentType?.StartsWith("text/html", StringComparison.OrdinalIgnoreCase) == true)
+        {
+            var file = Path.GetFileName(ctx.Request.Path.Value ?? "").ToLowerInvariant();
+            var seo = file switch
+            {
+                "privacy.html" => ("Gizlilik · Novera Scanner", "Novera Scanner'ın tarama, hesap ve hizmet verilerini nasıl ele aldığını açıklayan gizlilik bildirimi.", "/privacy"),
+                "terms.html" => ("Şartlar · Novera Scanner", "Novera Scanner hizmetinin kullanım şartları ve yetkili kullanım kuralları.", "/terms"),
+                "refund.html" => ("İade · Novera Scanner", "Novera Scanner satın alma, destek ve iade talepleri hakkında bilgiler.", "/refund"),
+                "dmca.html" => ("DMCA · Novera Scanner", "Novera Scanner DMCA ve telif hakkı bildirimleri için iletişim bilgileri.", "/dmca"),
+                "partner.html" => ("Partner · Novera Scanner", "Novera Scanner ile içerik, topluluk ve teknik iş birliği hakkında bilgi alın.", "/partner"),
+                "security.html" => ("Güvenlik · Novera Scanner", "Novera Scanner güvenlik açıklarını sorumlu biçimde bildirme süreci.", "/security"),
+                _ => ("", "", "")
+            };
+            if (!string.IsNullOrEmpty(seo.Item1))
+            {
+                buffer.Position = 0;
+                using var reader = new StreamReader(buffer, Encoding.UTF8, leaveOpen: true);
+                var html = await reader.ReadToEndAsync();
+                var tags = $"<meta name=\"description\" content=\"{seo.Item2}\"><link rel=\"canonical\" href=\"https://noverascanner.com{seo.Item3}\"><meta property=\"og:type\" content=\"article\"><meta property=\"og:title\" content=\"{seo.Item1}\"><meta property=\"og:description\" content=\"{seo.Item2}\"><meta property=\"og:url\" content=\"https://noverascanner.com{seo.Item3}\"><meta property=\"og:image\" content=\"https://noverascanner.com/shared/og-banner.png\"><meta name=\"twitter:card\" content=\"summary_large_image\"><meta name=\"twitter:title\" content=\"{seo.Item1}\"><meta name=\"twitter:description\" content=\"{seo.Item2}\"><meta name=\"twitter:image\" content=\"https://noverascanner.com/shared/og-banner.png\"><script type=\"application/ld+json\">{{\"@context\":\"https://schema.org\",\"@type\":\"BreadcrumbList\",\"itemListElement\":[{{\"@type\":\"ListItem\",\"position\":1,\"name\":\"Novera Scanner\",\"item\":\"https://noverascanner.com/\"}},{{\"@type\":\"ListItem\",\"position\":2,\"name\":\"{seo.Item1}\",\"item\":\"https://noverascanner.com{seo.Item3}\"}}]}}</script>";
+                html = html.Replace("</head>", tags + "</head>", StringComparison.OrdinalIgnoreCase);
+                buffer.SetLength(0);
+                await using var writer = new StreamWriter(buffer, new UTF8Encoding(false), 1024, leaveOpen: true);
+                await writer.WriteAsync(html);
+                await writer.FlushAsync();
+            }
+        }
+        ctx.Response.ContentLength = null;
+        buffer.Position = 0;
+        await buffer.CopyToAsync(originalBody);
+    }
+    finally
+    {
+        ctx.Response.Body = originalBody;
+    }
+});
+app.Use(async (ctx, next) =>
+{
+    await next();
+    var p = ctx.Request.Path.Value ?? "/";
+    if (ctx.Response.StatusCode == 404 && !ctx.Response.HasStarted &&
+        HttpMethods.IsGet(ctx.Request.Method) &&
+        !ctx.Request.Path.StartsWithSegments("/api") &&
+        !IsPanel(ctx) &&
+        (!Path.HasExtension(p) || p.EndsWith(".html", StringComparison.OrdinalIgnoreCase)))
+    {
+        var notFoundFile = Path.Combine(web, "site", "404.html");
+        if (File.Exists(notFoundFile))
+        {
+            ctx.Response.Headers["X-Robots-Tag"] = "noindex, nofollow";
+            ctx.Response.ContentType = "text/html; charset=utf-8";
+            await ctx.Response.SendFileAsync(notFoundFile);
+        }
+    }
 });
 app.UseRequestDecompression();
 // Protect panel documents before static files can stream their HTML. This
@@ -266,13 +367,59 @@ app.UseWhen(ctx => ctx.Request.Path.StartsWithSegments("/panel"), b =>
     b.UseDefaultFiles(new DefaultFilesOptions { FileProvider = panelFiles });
     b.UseStaticFiles(new StaticFileOptions { FileProvider = panelFiles });
 });
-app.UseWhen(ctx => !IsPanel(ctx), b =>
+app.UseWhen(ctx => !IsPanel(ctx) &&
+    !ctx.Request.Path.Equals("/robots.txt", StringComparison.OrdinalIgnoreCase) &&
+    !ctx.Request.Path.Equals("/sitemap.xml", StringComparison.OrdinalIgnoreCase) &&
+    !ctx.Request.Path.Equals("/404.html", StringComparison.OrdinalIgnoreCase) &&
+    !ctx.Request.Path.Equals("/500.html", StringComparison.OrdinalIgnoreCase), b =>
 {
     b.UseDefaultFiles(new DefaultFilesOptions { FileProvider = siteFiles });
     b.UseStaticFiles(new StaticFileOptions { FileProvider = siteFiles });
 });
 app.UseRateLimiter();
 app.UseAuthorization();
+
+app.MapGet("/robots.txt", (HttpContext ctx) =>
+{
+    var robotsPath = Path.Combine(web, "site", "robots.txt");
+    var body = File.Exists(robotsPath)
+        ? File.ReadAllText(robotsPath, Encoding.UTF8)
+        : "User-agent: *\nAllow: /\nDisallow: /panel/\nDisallow: /panel\nDisallow: /api/\nDisallow: /d/\nDisallow: /health\n\nSitemap: https://noverascanner.com/sitemap.xml\n";
+    ctx.Response.Headers.CacheControl = "public, max-age=3600";
+    return Results.Text(body, "text/plain; charset=utf-8");
+});
+
+app.MapGet("/sitemap.xml", (HttpContext ctx) =>
+{
+    var entries = new (string Path, string File, string Freq, string Priority)[]
+    {
+        ("/", "index.html", "weekly", "1.0"),
+        ("/pin", "pin.html", "monthly", "0.8"),
+        ("/privacy", "privacy.html", "monthly", "0.5"),
+        ("/terms", "terms.html", "monthly", "0.5"),
+        ("/refund", "refund.html", "monthly", "0.4"),
+        ("/dmca", "dmca.html", "monthly", "0.3"),
+        ("/partner", "partner.html", "monthly", "0.6"),
+        ("/security", "security.html", "monthly", "0.5"),
+    };
+    var sb = new StringBuilder();
+    sb.AppendLine("<?xml version=\"1.0\" encoding=\"UTF-8\"?>");
+    sb.AppendLine("<urlset xmlns=\"http://www.sitemaps.org/schemas/sitemap/0.9\">");
+    foreach (var e in entries)
+    {
+        var full = Path.Combine(web, "site", e.File);
+        var lastmod = (File.Exists(full) ? File.GetLastWriteTimeUtc(full) : DateTime.UtcNow).ToString("yyyy-MM-dd", CultureInfo.InvariantCulture);
+        sb.AppendLine("  <url>");
+        sb.AppendLine($"    <loc>https://noverascanner.com{e.Path}</loc>");
+        sb.AppendLine($"    <lastmod>{lastmod}</lastmod>");
+        sb.AppendLine($"    <changefreq>{e.Freq}</changefreq>");
+        sb.AppendLine($"    <priority>{e.Priority}</priority>");
+        sb.AppendLine("  </url>");
+    }
+    sb.AppendLine("</urlset>");
+    ctx.Response.Headers.CacheControl = "public, max-age=3600";
+    return Results.Text(sb.ToString(), "application/xml; charset=utf-8");
+});
 
 app.MapGet("/health", () =>
 {
@@ -1339,6 +1486,7 @@ app.MapGet("/d/{pin}", (string pin, HttpContext ctx) =>
           <meta charset="utf-8">
           <title>{title}</title>
           <meta name="description" content="{desc}">
+          <meta name="robots" content="noindex, nofollow">
           <meta name="theme-color" content="#0d0e12">
           <meta property="og:type" content="website">
           <meta property="og:site_name" content="Novera Scanner">

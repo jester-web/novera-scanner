@@ -1,0 +1,9 @@
+User-agent: *
+Allow: /
+Disallow: /panel/
+Disallow: /panel
+Disallow: /api/
+Disallow: /d/
+Disallow: /health
+
+Sitemap: https://noverascanner.com/sitemap.xml
