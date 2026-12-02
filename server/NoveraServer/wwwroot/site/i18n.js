@@ -5,8 +5,8 @@ window.NOVERA_I18N = {
     "nav.pin": "PIN'im var", "nav.login": "Giriş yap",
 
     "hero.kicker_html": "",
-    "hero.title": "Tek PIN. Hızlı tarama. Ekibine net rapor.",
-    "hero.lead_html": "Oyuncuya 6 haneli bir PIN ver. Novera bilgisayarını <b>yaklaşık bir dakika içinde</b> tarar ve raporu <b>yalnızca ekibine</b> gönderir. Oyuncu sonucu görmez; raporu panelde ve Discord'da görürsün.",
+    "hero.title": "Novera Scanner – FiveM Sunucuları İçin Güvenlik Tarayıcısı",
+    "hero.lead_html": "Novera Scanner, FiveM sunucu ekiplerinin oyuncu bilgisayarlarındaki teknik izleri incelemesine yardımcı olan bir FiveM güvenlik tarayıcısıdır. Oyuncuya 6 haneli bir PIN ver. Novera bilgisayarını <b>yaklaşık bir dakika içinde</b> tarar ve raporu <b>yalnızca ekibine</b> gönderir. Oyuncu sonucu görmez; raporu panelde ve Discord'da görürsün.",
     "hero.cta1": "Paketleri gör", "hero.cta2": "Nasıl çalışıyor?",
     "fact.1": "Kanıta dayalı", "fact.2": "30 gün saklama", "fact.3": "Yalnızca yetkili görür", "fact.4": "",
 
@@ -15,7 +15,7 @@ window.NOVERA_I18N = {
     "app.foot": "Bu aracı yalnızca noverascanner.com'dan indir.",
     "app.s1": "İşlemler taranıyor…", "app.s2": "Bellek izleri taranıyor…", "app.s3": "Dosya özetleri alınıyor…", "app.s4": "Kayıt defteri inceleniyor…", "app.s5": "Adli kayıtlar okunuyor…",
 
-    "how.title": "Üç adım. Oyuncunun ekranını izlemene gerek yok.",
+    "how.title": "FiveM Scanner nasıl çalışır?",
     "how.lead": "Screenshare'de en çok vakit kaybettiren şey oyuncunun klasörlerinde birlikte gezinmek. Novera bunu senin yerine yapıyor ve neyi nerede bulduğunu söylüyor.",
     "how.you": "Sen", "how.player": "Oyuncu",
     "how.s1": "PIN oluştur", "how.s1p": "Panelde tek tık. Aktif aboneliğin boyunca sınırsız PIN ve tarama oluştur.",
@@ -23,7 +23,7 @@ window.NOVERA_I18N = {
     "how.s3": "Raporu oku", "how.s3p": "Sonuç panele ve Discord kanalına düşer. Bulgular, modüller ve kayıtlar kategoriler halinde görünür.",
     "how.m1": "PIN 60 dakika geçerli", "how.m2": "Tarayıcıyı indir", "how.m3a": "Otomatik karar", "how.m3b": "%87 hile riski",
 
-    "checks.title": "Neye bakıyor?",
+    "checks.title": "FiveM güvenlik taraması neleri inceler?",
     "checks.lead": "Tek bir izle karar vermiyor. Bellekten olay günlüğüne kadar yedi ayrı kaynaktan iz topluyor ve her bulguyu nereden geldiğiyle birlikte gösteriyor.",
     "c.mem": "Bellek", "c.mem_html": "FiveM işlemine yüklenmiş DLL'ler, modül listesinde görünmeyen kod (manual map), değiştirilmiş API'ler ve bellekte geçen hile adları.",
     "c.proc": "İşlemler", "c.proc_html": "Çalışan programlar, pencere başlıkları ve yüklü çekirdek sürücüleri.",
@@ -39,7 +39,7 @@ window.NOVERA_I18N = {
     "r.f4": "Çalıştırılıp sonra silinmiş program", "r.f4p": "BAM · C:\\Users\\…\\Desktop\\loader.exe",
     "sev.high": "Yüksek", "sev.medium": "Orta", "sev.low": "Düşük",
 
-    "priv.title": "Oyuncunun bilgisayarına saygılı.",
+    "priv.title": "Oyuncu gizliliği ve tarama kapsamı",
     "priv.lead": "Oyuncular neyin gönderildiğini bilmeyi hak ediyor. Aşağıdaki liste aracın gerçekte yaptığı şey, pazarlama metni değil.",
     "priv.yes": "Gönderilenler", "priv.no": "Asla gönderilmeyenler",
     "priv.y1": "Dosya yolları, adları ve SHA-256 özetleri", "priv.y2": "Çalışan işlemler ve yüklü sürücüler",
@@ -48,7 +48,7 @@ window.NOVERA_I18N = {
     "priv.n3": "Dosya içerikleri, fotoğraflar, belgeler", "priv.n4": "Ekran görüntüsü, kamera, mikrofon",
     "priv.note_html": "<b>Sonucu oyuncu görmez.</b> Rapor yalnızca PIN'i veren sunucu ekibine gider. Araç kurulum yapmaz, arkasında çalışan bir şey bırakmaz.",
 
-    "panel.title": "Ekibin için bir panel.",
+    "panel.title": "FiveM sunucu ekipleri için yönetim paneli",
     "panel.lead": "Screenshare ekibin büyüdükçe kim neyi taradı, hangi oyuncu kaçıncı kez geldi, hepsini tek yerden görürsün.",
     "p1.t": "Sonuç Discord'a düşsün", "p1.p": "Webhook adresini yapıştır. Her tarama bittiğinde özet, bulgu sayıları ve rapor linki kanala gelir.",
     "p1.l1": "Karar sonucu renkle belli", "p1.l2": "HWID geçmişi mesajda", "p1.l3": "Tek tıkla panelde rapor",
@@ -58,7 +58,7 @@ window.NOVERA_I18N = {
     "dc.today": "Bugün", "dc.title": "Tarama tamamlandı: Eşleşme bulundu", "dc.open": "Raporu panelde aç.",
     "dc.pin": "PIN", "dc.find": "Bulgular", "dc.findv": "1 yüksek · 2 orta", "dc.hw": "HWID geçmişi", "dc.hwv": "Daha önce 2 kez tarandı",
 
-    "price.title": "Abonelik süreni seç.",
+    "price.title": "Novera Scanner abonelik seçenekleri",
     "price.lead": "Süre bazlı abonelikle panel ve tarama özelliklerini aktif tut. Plan süren boyunca sınırsız tarama yap.",
     "price.unit1": "ay", "price.unit": "ay", "price.ask": "Fiyat Discord'da", "price.buy": "Discord'dan satın al", "price.soon": "Discord'dan satın al",
     "price.loading": "Paketler yükleniyor…",
@@ -66,7 +66,7 @@ window.NOVERA_I18N = {
     "t2.b": "Sınırsız tarama", "t2.p": "Aktif abonelik döneminde PIN ve tarama sayısı sınırlandırılmaz.",
     "t3.b": "Ekip erişimi", "t3.p": "Sahip ve yetkililer aynı aktif abonelikten yararlanır.",
 
-    "faq.title": "Sorular", "faq.players": "Oyuncular için", "faq.admins": "Sunucu yöneticileri için",
+    "faq.title": "Sık sorulan sorular", "faq.players": "Oyuncular için", "faq.admins": "Sunucu yöneticileri için",
     "q1": "Neden yönetici izni istiyor?", "a1": "Prefetch, Amcache ve FiveM'in belleği gibi kayıtlar yalnızca yönetici yetkisiyle okunabiliyor. Araç bu yetkiyle bir şey kurmaz, değiştirmez veya silmez; sadece okur.",
     "q2": "Bilgisayarımda bir şey kalıyor mu?", "a2": "Hayır. Kurulum yok, servis yok. Pencereyi kapattığında araç tamamen kapanır. İndirdiğin dosyayı silebilirsin.",
     "q3": "Antivirüs uyarı verirse ne yapmalıyım?", "a3": "Araç başka programların belleğini okuduğu için bazı antivirüsler temkinli davranabilir. Dosyayı yalnızca noverascanner.com'dan indir; başka yerden gelen sürümlere güvenme.",
@@ -76,7 +76,7 @@ window.NOVERA_I18N = {
     "q7": "İmza listesini kim güncelliyor?", "a7": "Novera ekibi. Araç her taramadan önce en güncel listeyi sunucudan çeker, yeni sürüm indirmen gerekmez.",
     "q8": "FiveM kapalıyken tarama olur mu?", "a8": "Olur ama bellek analizi yapılmaz. En iyi sonuç için oyuncudan FiveM açıkken taramayı başlatmasını iste.",
 
-    "final.title": "Bir sonraki screenshare'i Novera ile yap.", "final.login": "Panele giriş",
+    "final.title": "FiveM sunucunuzda güvenlik incelemesini kolaylaştırın", "final.login": "Panele giriş",
     "foot.privacy": "Gizlilik", "foot.pin": "Oyuncu: PIN gir", "foot.only": "Bu aracı yalnızca noverascanner.com'dan indir.",
     "foot.tagline": "Bulunamayanı bulmak için.", "foot.product": "Ürün", "foot.legal": "Yasal", "foot.support": "Destek", "foot.features": "Özellikler", "foot.how": "Nasıl çalışır", "foot.prices": "Fiyatlar", "foot.faq": "SSS", "foot.tools": "Araçlar", "foot.terms": "Şartlar", "foot.refund": "İade", "foot.dmca": "DMCA", "foot.partner": "Partner", "foot.security": "Güvenlik", "foot.contact": "İletişim", "foot.discord": "Discord",
 
@@ -96,8 +96,8 @@ window.NOVERA_I18N = {
     "nav.pin": "I have a PIN", "nav.login": "Log in",
 
     "hero.kicker_html": "",
-    "hero.title": "One PIN. A fast scan. A clear team report.",
-    "hero.lead_html": "Give the player a 6-digit PIN. Novera scans their PC in <b>about a minute</b> and sends the report <b>only to your staff</b>. The player never sees the result; you get it in the panel and Discord.",
+    "hero.title": "Novera Scanner – Security Scanner for FiveM Servers",
+    "hero.lead_html": "Novera Scanner helps FiveM server teams review technical traces on players' computers with a FiveM security scanner. Give the player a 6-digit PIN. Novera scans their PC in <b>about a minute</b> and sends the report <b>only to your staff</b>. The player never sees the result; you get it in the panel and Discord.",
     "hero.cta1": "See packages", "hero.cta2": "How does it work?",
     "fact.1": "Evidence-based", "fact.2": "30-day retention", "fact.3": "Authorised staff only", "fact.4": "",
 
@@ -106,7 +106,7 @@ window.NOVERA_I18N = {
     "app.foot": "Only download this tool from noverascanner.com.",
     "app.s1": "Scanning running processes…", "app.s2": "Scanning process memory traces…", "app.s3": "Hashing files…", "app.s4": "Inspecting registry…", "app.s5": "Reading forensic artifacts…",
 
-    "how.title": "Three steps. No need to watch the player's screen.",
+    "how.title": "How does a FiveM scanner work?",
     "how.lead": "The slowest part of a screenshare is clicking through the player's folders together. Novera does that for you and tells you what it found and where.",
     "how.you": "You", "how.player": "Player",
     "how.s1": "Create a PIN", "how.s1p": "One click in the panel. Create unlimited PINs and scans while your subscription is active.",
@@ -114,7 +114,7 @@ window.NOVERA_I18N = {
     "how.s3": "Read the report", "how.s3p": "The result lands in your panel and Discord channel. Findings, modules and records are grouped into clear categories.",
     "how.m1": "PIN valid for 60 minutes", "how.m2": "Download scanner", "how.m3a": "Automatic decision", "how.m3b": "87% cheat risk",
 
-    "checks.title": "What does it look at?",
+    "checks.title": "What does a FiveM security scan inspect?",
     "checks.lead": "It doesn't judge on a single trace. It collects evidence from seven sources, from memory to the event log, and shows where every finding came from.",
     "c.mem": "Memory", "c.mem_html": "DLLs loaded into FiveM, code missing from the module list (manual map), modified APIs and cheat names in memory.",
     "c.proc": "Processes", "c.proc_html": "Running programs, window titles and loaded kernel drivers.",
@@ -130,7 +130,7 @@ window.NOVERA_I18N = {
     "r.f4": "Program ran, then was deleted", "r.f4p": "BAM · C:\\Users\\…\\Desktop\\loader.exe",
     "sev.high": "High", "sev.medium": "Medium", "sev.low": "Low",
 
-    "priv.title": "Respectful of the player's PC.",
+    "priv.title": "Player privacy and scan scope",
     "priv.lead": "Players deserve to know what gets sent. This list is what the tool actually does, not marketing copy.",
     "priv.yes": "What is sent", "priv.no": "Never sent",
     "priv.y1": "File paths, names and SHA-256 hashes", "priv.y2": "Running processes and loaded drivers",
@@ -139,7 +139,7 @@ window.NOVERA_I18N = {
     "priv.n3": "File contents, photos, documents", "priv.n4": "Screenshots, camera, microphone",
     "priv.note_html": "<b>The player never sees the result.</b> The report goes only to the server staff who issued the PIN. Nothing is installed and nothing keeps running afterwards.",
 
-    "panel.title": "A panel for your staff.",
+    "panel.title": "Management panel for FiveM server teams",
     "panel.lead": "As your screenshare team grows, see who scanned whom and which player is back for the third time, all in one place.",
     "p1.t": "Results land in Discord", "p1.p": "Paste a webhook URL. When a scan finishes, a summary, finding counts and a report link arrive in your channel.",
     "p1.l1": "Verdict shown by color", "p1.l2": "HWID history in the message", "p1.l3": "One click to the report",
@@ -149,7 +149,7 @@ window.NOVERA_I18N = {
     "dc.today": "Today", "dc.title": "Scan complete: Match found", "dc.open": "Open the report in the panel.",
     "dc.pin": "PIN", "dc.find": "Findings", "dc.findv": "1 high · 2 medium", "dc.hw": "HWID history", "dc.hwv": "Scanned 2 times before",
 
-    "price.title": "Choose your subscription.",
+    "price.title": "Novera Scanner subscription options",
     "price.lead": "Keep your panel and scanning features active with a time-based subscription. Create and run scans without per-session limits during your plan.",
     "price.unit1": "month", "price.unit": "months", "price.ask": "Price on Discord", "price.buy": "Buy on Discord", "price.soon": "Buy on Discord",
     "price.loading": "Loading packages…",
@@ -157,7 +157,7 @@ window.NOVERA_I18N = {
     "t2.b": "Unlimited scans", "t2.p": "PINs and scans have no per-session limit during an active subscription.",
     "t3.b": "Team access", "t3.p": "Owners and staff share the same active subscription.",
 
-    "faq.title": "Questions", "faq.players": "For players", "faq.admins": "For server admins",
+    "faq.title": "Frequently asked questions", "faq.players": "For players", "faq.admins": "For server admins",
     "q1": "Why does it ask for admin rights?", "a1": "Records like Prefetch, Amcache and FiveM's memory can only be read with admin rights. The tool doesn't install, change or delete anything with them; it only reads.",
     "q2": "Does anything stay on my PC?", "a2": "No. No install, no service. When you close the window the tool is gone. You can delete the downloaded file.",
     "q3": "My antivirus warned me. What now?", "a3": "Because the tool reads other programs' memory, some antivirus software can be cautious. Only download it from noverascanner.com and never trust copies from anywhere else.",
@@ -167,7 +167,7 @@ window.NOVERA_I18N = {
     "q7": "Who keeps the signature list up to date?", "a7": "The Novera team. The tool fetches the latest list before every scan, so there's never a new version to download.",
     "q8": "Can it scan while FiveM is closed?", "a8": "Yes, but without the memory analysis. For the best result, ask the player to start the scan with FiveM open.",
 
-    "final.title": "Run your next screenshare with Novera.", "final.login": "Admin login",
+    "final.title": "Make security reviews easier for your FiveM server", "final.login": "Admin login",
     "foot.privacy": "Privacy", "foot.pin": "Players: enter PIN", "foot.only": "Only download this tool from noverascanner.com.",
     "foot.tagline": "Find what others miss.", "foot.product": "Product", "foot.legal": "Legal", "foot.support": "Support", "foot.features": "Features", "foot.how": "How it works", "foot.prices": "Pricing", "foot.faq": "FAQ", "foot.tools": "Tools", "foot.terms": "Terms", "foot.refund": "Refunds", "foot.dmca": "DMCA", "foot.partner": "Partners", "foot.security": "Security", "foot.contact": "Contact", "foot.discord": "Discord",
 
