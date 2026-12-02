@@ -84,7 +84,7 @@ const Novera = (() => {
     shellEl.className = 'shell';
     shellEl.innerHTML = `
       <aside>
-        <a class="brand" href="/panel/"><img src="/shared/logo.png" alt="">Novera Scanner</a>
+        <a class="brand" href="/panel/"><img src="/shared/logo.png" alt=""><span class="brand-wordmark">NoveraScanner</span></a>
         <div class="side-scroll">
           <nav class="side-nav">
             <span class="side-label">Ana</span>

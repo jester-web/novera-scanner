@@ -99,6 +99,27 @@ aside {
   height: 24px;
 }
 
+.shell > aside > .brand,
+.login-nav .brand {
+  flex-wrap: nowrap;
+  white-space: nowrap;
+  letter-spacing: 0;
+}
+
+.brand-wordmark {
+  display: block;
+  font-family: "Segoe UI Variable Display", var(--sans);
+  font-size: 15px;
+  font-weight: 750;
+  letter-spacing: -.035em;
+  line-height: 1;
+  white-space: nowrap;
+}
+
+.login-nav .brand-wordmark {
+  font-size: 16px;
+}
+
 .brand small {
   margin-left: auto;
   font: 500 10px var(--mono);
@@ -4168,6 +4189,7 @@ aside .side-foot {
 @media (max-width:520px) {
   .shell > aside { padding:9px 11px 7px; gap:6px 8px; }
   .shell > aside > .brand { gap:7px; font-size:13px; }
+  .shell > aside > .brand > .brand-wordmark { font-size:13px; }
   .shell > aside > .side-foot > div:not(.profile-avatar) { display:none; }
   .shell > aside > .side-foot { gap:6px; }
   .shell > aside .profile-avatar { width:30px; height:30px; }
