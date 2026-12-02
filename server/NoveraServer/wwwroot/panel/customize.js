@@ -76,7 +76,7 @@
     }
 
     function updateBackgroundState() {
-      if (state.background && !state.removeBackground) {
+      if (scanning && state.background && !state.removeBackground) {
         backgroundStatus.textContent = state.backgroundChanged ? 'Yeni görsel hazır' : 'Kayıtlı arka plan görseli';
         removeBackground.disabled = false;
       } else {
