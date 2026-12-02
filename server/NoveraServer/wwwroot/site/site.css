@@ -325,8 +325,8 @@ footer a:hover { color: var(--fg); }
 .pinmsg { min-height: 22px; font-size: 14px; color: var(--muted); text-align: center; }
 .pinmsg.err { color: var(--high); }
 .pinmsg.ok { color: var(--ok); }
-.after { width: 100%; display: grid; grid-template-columns: repeat(3, 1fr); gap: 1px; background: var(--line); border: 1px solid var(--line); border-radius: 16px; overflow: hidden; }
-.after div { background: var(--bg); padding: 16px; font-size: 13.5px; color: var(--muted); }
+.after { width: 100%; display: grid; grid-template-columns: repeat(3, 1fr); gap: 1px; background: var(--line); border: 1px solid var(--line); border-radius: 16px; overflow: hidden; list-style: none; margin: 0; padding: 0; }
+.after li { background: var(--bg); padding: 16px; font-size: 13.5px; color: var(--muted); }
 .after b { display: block; color: var(--fg); font-family: var(--mono); font-size: 12px; margin-bottom: 4px; font-weight: 500; }
 .pill { border: 1px solid var(--line-2); border-radius: 999px; padding: 8px 18px; color: var(--muted); font-size: 13px; text-align: center; }
 

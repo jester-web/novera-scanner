@@ -80,7 +80,7 @@ window.NOVERA_I18N = {
     "foot.privacy": "Gizlilik", "foot.pin": "Oyuncu: PIN gir", "foot.only": "Bu aracı yalnızca noverascanner.com'dan indir.",
     "foot.tagline": "Bulunamayanı bulmak için.", "foot.product": "Ürün", "foot.legal": "Yasal", "foot.support": "Destek", "foot.features": "Özellikler", "foot.how": "Nasıl çalışır", "foot.prices": "Fiyatlar", "foot.faq": "SSS", "foot.tools": "Araçlar", "foot.terms": "Şartlar", "foot.refund": "İade", "foot.dmca": "DMCA", "foot.partner": "Partner", "foot.security": "Güvenlik", "foot.contact": "İletişim", "foot.discord": "Discord",
 
-    "pin.title": "PIN'ini gir", "pin.sub": "6 haneli, sunucu yöneticinden aldığın kod", "pin.btn": "Tarayıcıyı indir",
+    "pin.title": "FiveM Scanner PIN Kodunu Gir", "pin.sub": "6 haneli, sunucu yöneticinden aldığın kod", "pin.btn": "Tarayıcıyı indir",
     "pin.preparing": "Hazırlanıyor…", "pin.started": "İndirme başladı. Dosyayı çalıştır, Windows sorduğunda \"Evet\" de.",
     "pin.err.pin_format": "PIN 6 haneli olmalı.", "pin.err.pin_invalid": "PIN geçersiz veya süresi dolmuş. Yöneticinden yeni PIN iste.",
     "pin.err.team_disabled": "Bu sunucunun Novera hesabı aktif değil.", "pin.err.exe_missing": "Tarayıcı şu an hazır değil, biraz sonra tekrar dene.",
@@ -88,7 +88,7 @@ window.NOVERA_I18N = {
     "pin.a1": "1 · Çalıştır", "pin.a1p": "İnen NoveraScanner dosyasını aç.", "pin.a2": "2 · İzin ver", "pin.a2p": "Windows sorunca \"Evet\" de.",
     "pin.a3": "3 · Bekle", "pin.a3p": "PIN kendiliğinden dolar, 1-2 dakika sürer.",
     "pin.pill": "Bu aracı yalnızca noverascanner.com'dan indir. Başka kaynaklara güvenilemez.",
-    "pin.what_html": "Neyin gönderildiğini merak ediyorsan <a href=\"/privacy\">gizlilik sayfasına</a> bak.",
+    "pin.what_html": "Neyin gönderildiğini merak ediyorsan <a href=\"/privacy\">gizlilik sayfasına</a> bak. Tarama adımlarını görmek için <a href=\"/#how\">nasıl çalıştığını</a> incele.",
   },
 
   en: {
@@ -171,7 +171,7 @@ window.NOVERA_I18N = {
     "foot.privacy": "Privacy", "foot.pin": "Players: enter PIN", "foot.only": "Only download this tool from noverascanner.com.",
     "foot.tagline": "Find what others miss.", "foot.product": "Product", "foot.legal": "Legal", "foot.support": "Support", "foot.features": "Features", "foot.how": "How it works", "foot.prices": "Pricing", "foot.faq": "FAQ", "foot.tools": "Tools", "foot.terms": "Terms", "foot.refund": "Refunds", "foot.dmca": "DMCA", "foot.partner": "Partners", "foot.security": "Security", "foot.contact": "Contact", "foot.discord": "Discord",
 
-    "pin.title": "Enter your PIN", "pin.sub": "6 digits, from your server administrator", "pin.btn": "Download scanner",
+    "pin.title": "Enter Your FiveM Scanner PIN", "pin.sub": "6 digits, from your server administrator", "pin.btn": "Download scanner",
     "pin.preparing": "Preparing…", "pin.started": "Download started. Run the file and click \"Yes\" when Windows asks.",
     "pin.err.pin_format": "The PIN has 6 digits.", "pin.err.pin_invalid": "This PIN is invalid or expired. Ask your admin for a new one.",
     "pin.err.team_disabled": "This server's Novera account is not active.", "pin.err.exe_missing": "The scanner isn't available right now. Try again shortly.",
@@ -179,6 +179,6 @@ window.NOVERA_I18N = {
     "pin.a1": "1 · Run", "pin.a1p": "Open the downloaded NoveraScanner file.", "pin.a2": "2 · Allow", "pin.a2p": "Click \"Yes\" when Windows asks.",
     "pin.a3": "3 · Wait", "pin.a3p": "The PIN fills itself in. Takes 1–2 minutes.",
     "pin.pill": "Only download this tool from noverascanner.com. Other sources cannot be trusted.",
-    "pin.what_html": "Curious what gets sent? See the <a href=\"/privacy\">privacy page</a>.",
+    "pin.what_html": "Curious what gets sent? See the <a href=\"/privacy\">privacy page</a>. See <a href=\"/#how\">how the scan works</a>.",
   }
 };
