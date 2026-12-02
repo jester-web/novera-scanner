@@ -3,6 +3,7 @@
   await Novera.shell('scans', { title: 'Rapor', actions: '<a class="btn" href="/">← Geri dön</a>' });
 
   const page = document.getElementById('page');
+  page.classList.add('report-page');
   const id = new URLSearchParams(location.search).get('id');
   const severityOrder = { high: 0, medium: 1, low: 2, info: 3 };
   const systemLabels = {
@@ -52,6 +53,10 @@
     { key: 'rpf', icon: '▧', label: 'RPF', title: 'RPF dosyaları', description: 'FiveM klasörlerinde raporlanan RPF dosyaları.', sources: ['fivemRpf'] },
     { key: 'system', icon: '⚙', label: 'Sistem & oturum', title: 'Sistem ve oturum özeti', description: 'İstemcinin tarama raporunda gönderdiği sistem alanları.' },
     { key: 'fivem', icon: '▣', label: 'FiveM özeti', title: 'FiveM özeti', description: 'FiveM durumu, klasörleri, modülleri ve RPF kayıtları.', sources: ['fivemFolders', 'fivemRpf', 'fivemMods', 'fivemModules'] }
+  ];
+  const categoryGroups = [
+    { label: 'GENEL BAKIŞ', keys: ['findings', 'scaninfo', 'history'] },
+    { label: 'RAPOR KATEGORİLERİ', keys: ['operations', 'events', 'recent', 'powershell', 'windows', 'accounts', 'hardware', 'rpf', 'system', 'fivem'] }
   ];
 
   const valueText = value => {
@@ -177,33 +182,29 @@
       '</b></div><div><small>Yüksek</small><b class="stat-high">' + (scan.high ?? counts.high) +
       '</b></div><div><small>Orta</small><b class="stat-medium">' + (scan.medium ?? counts.medium) +
       '</b></div><div><small>Toplanan kayıt</small><b>' + allArtifactCount(artifacts) + '</b></div></div></section>' +
-      '<div class="report-layout"><aside class="report-sidebar"><div class="report-sidebar-title">İNCELEME ALANLARI' +
+      '<div class="report-layout"><aside class="report-sidebar"><div class="report-sidebar-title">İNCELEME MENÜSÜ' +
       '<span>' + categories.length + ' bölüm</span></div><nav id="reportMenu" class="report-menu" aria-label="Rapor kategorileri">' +
-      categories.map((category, index) => '<button type="button" class="' + (index === 0 ? 'active' : '') +
-        '" data-category="' + esc(category.key) + '" aria-pressed="' + (index === 0 ? 'true' : 'false') +
-        '"><small>' + String(index + 1).padStart(2, '0') + '</small><i aria-hidden="true">' + category.icon +
-        '</i><span>' + esc(category.label) + '</span><b>' +
-        (categoryCount(category) === null ? '—' : categoryCount(category)) + '</b></button>').join('') +
+      categoryGroups.map(group => {
+        const items = group.keys.map(key => categories.find(category => category.key === key)).filter(Boolean);
+        return '<section class="report-menu-group"><h3>' + esc(group.label) +
+          '<span>' + String(items.length).padStart(2, '0') + '</span></h3><div class="report-menu-items">' +
+          items.map(category => {
+            const index = categories.indexOf(category);
+            const active = index === 0;
+            const count = categoryCount(category);
+            return '<button type="button" class="' + (active ? 'active' : '') +
+              '" data-category="' + esc(category.key) + '" aria-pressed="' + (active ? 'true' : 'false') +
+              '"><small>' + String(index + 1).padStart(2, '0') + '</small><i aria-hidden="true">' + category.icon +
+              '</i><span>' + esc(category.label) + '</span><b>' + (count === null ? '—' : count) + '</b></button>';
+          }).join('') + '</div></section>';
+      }).join('') +
       '</nav><p class="report-sidebar-note">Bölüm sayıları raporda bulunan kayıtları gösterir.</p></aside>' +
       '<main class="report-content card"><div class="report-content-head"><div><span class="kicker" id="categoryKicker">BULGULAR</span>' +
       '<h2 id="categoryTitle">Bulgu günlüğü</h2><p id="categoryDescription">' + esc(categories[0].description) +
       '</p></div><label class="report-search"><span class="sr-only">Bu kategoride ara</span>' +
       '<input id="reportSearch" type="search" placeholder="Dosya adı, yol veya kayıt ara..." autocomplete="off">' +
-      '<i aria-hidden="true">⌕</i></label></div><div id="categoryContent"></div></main>' +
-      '<aside class="report-right"><section class="card side-card"><div class="side-card-head"><h3>Tarama bilgisi</h3>' +
-      '</div><div class="side-kv"><span>PIN</span><b class="mono">' + esc(pin.pin) +
-      '</b><span>Durum</span><b>' + esc(L.status[pin.status] || pin.status || 'Tamamlandı') +
-      '</b><span>Süre</span><b>' + (report.durationMs ? esc((report.durationMs / 1000).toFixed(1)) + ' sn' : '—') +
-      '</b><span>Tamamlandı</span><b>' + esc(fmt(completedAt)) + '</b></div></section>' +
-      '<section class="card side-card"><div class="side-card-head"><h3>HWID geçmişi</h3><span>' +
-      history.length + '</span></div>' + (history.length
-        ? '<div class="side-history">' + history.slice(0, 8).map(item =>
-          '<a href="/panel/scan.html?id=' + encodeURIComponent(item.id) + '"><b>' +
-          esc(item.player_name || item.label || item.pin || 'Tarama') + '</b><small>' +
-          esc(fmt(item.received_at)) + '</small></a>').join('') + '</div>'
-        : '<div class="empty side-empty">Önceki HWID eşleşmesi bulunamadı.</div>') +
-      (history.length > 8 ? '<small class="side-history-more">Son 8 kayıt gösteriliyor · toplam ' + history.length + '</small>' : '') +
-      '</section></aside></div><p class="report-footnote">Bir programın bilgisayarda bulunması veya geçmişte çalışmış olması tek başına hile kanıtı değildir. Nihai değerlendirme bulgular birlikte incelenerek yapılmalıdır.</p>';
+      '<i aria-hidden="true">⌕</i></label></div><div id="categoryContent"></div></main></div>' +
+      '<p class="report-footnote">Bir programın bilgisayarda bulunması veya geçmişte çalışmış olması tek başına hile kanıtı değildir. Nihai değerlendirme bulgular birlikte incelenerek yapılmalıdır.</p>';
 
     const menu = document.getElementById('reportMenu');
     const content = document.getElementById('categoryContent');
