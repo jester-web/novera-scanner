@@ -137,7 +137,8 @@
   if (publicNav && !document.querySelector('.sale-banner')) {
     const sale = document.createElement('div');
     sale.className = 'sale-banner';
-    sale.innerHTML = '<span class="sale-spark">✦</span><b data-sale-title></b><strong data-sale-offer></strong><span class="sale-until" data-sale-until></span><a href="#pricing" data-sale-plans></a>';
+    sale.innerHTML = '<span class="sale-spark">✦</span><b data-sale-title></b><strong data-sale-offer></strong><span class="sale-until" data-sale-until></span><a data-sale-plans></a>';
+    sale.querySelector('[data-sale-plans]').href = location.pathname === '/' || location.pathname === '/index.html' ? '#pricing' : '/#pricing';
     publicNav.parentNode.insertBefore(sale, publicNav);
   }
 
