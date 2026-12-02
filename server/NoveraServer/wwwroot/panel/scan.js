@@ -369,6 +369,8 @@
       const finishedAt = report.finishedAt || scan.received_at;
       const info = [
         ['PIN', pin.pin], ['Durum', L.status[pin.status] || pin.status || 'Tamamlandı'],
+        ['İndirme isteği IP adresi', pin.download_ip || '—'],
+        ['Tarama başlangıç IP adresi', pin.client_ip || '—'],
         ['Koşullar', pin.consent_accepted_at ? 'Kabul edildi' : 'Onay bilgisi yok'],
         ['Onay zamanı', pin.consent_accepted_at || '—'], ['Başlangıç', startedAt || '—'],
         ['Tamamlanma', finishedAt || '—'], ['Süre', report.durationMs ? (report.durationMs / 1000).toFixed(1) + ' sn' : '—'],
