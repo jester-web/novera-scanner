@@ -47,6 +47,8 @@
     animateHeroTitle();
     const title = document.querySelector('meta[name="novera-title"]');
     if (title) document.title = title.dataset[lang] || document.title;
+    document.querySelectorAll('meta[data-tr][data-en][name="description"], meta[data-tr][data-en][property="og:title"], meta[data-tr][data-en][property="og:description"], meta[data-tr][data-en][name="twitter:title"], meta[data-tr][data-en][name="twitter:description"]')
+      .forEach(meta => { meta.setAttribute('content', meta.dataset[lang] || meta.getAttribute('content') || ''); });
     const sale = (lang === 'en')
       ? ['NEW YEAR SALE', '15% off every membership', 'ends December 31', 'See plans →']
       : ['YILBAŞI İNDİRİMİ', 'tüm aboneliklerde %15 indirim', '31 Aralık’a kadar', 'Paketleri gör →'];
