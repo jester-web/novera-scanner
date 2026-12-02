@@ -27,19 +27,21 @@
       <p>Bu sayfa Novera Scanner'ın oyuncu bilgisayarından hangi verileri topladığını, kime gönderdiğini ve ne kadar sakladığını anlatır.</p>
 
       <h2>Ne zaman çalışır?</h2>
-      <p>Yalnızca oyuncu, sunucu yöneticisinden aldığı PIN ile aracı kendisi indirip çalıştırdığında ve Windows izin penceresini onayladığında. Araç kurulum yapmaz, arka planda servis bırakmaz; pencere kapanınca tamamen kapanır.</p>
+      <p>Oyuncu PIN ile aracı indirip çalıştırdığında Windows izin penceresini ve uygulama içindeki tarama koşullarını görür. Koşulları reddederse tarama başlamaz ve tarama raporu gönderilmez. Araç kurulum yapmaz, arka planda servis bırakmaz; pencere kapanınca tamamen kapanır.</p>
 
       <h2>Toplanan veriler</h2>
       <ul>
         <li>Bilgisayar adı, Windows kullanıcı adı, Windows sürümü ve donanım kimliğinin tek yönlü özeti (HWID).</li>
         <li>Çalışan işlemlerin adları ve yolları, yüklü sürücüler, FiveM işlemine yüklenmiş modüller.</li>
-        <li>Belirli klasörlerdeki (Masaüstü, İndirilenler, Belgeler, Temp, FiveM) programların adları, yolları, boyutları ve SHA-256 özetleri.</li>
+        <li>Belirli klasörlerdeki (Masaüstü, İndirilenler, Belgeler, Temp, FiveM) seçili dosyaların adları, yolları, boyutları ve SHA-256 özetleri. Özet hesaplamak için dosya baytları yerelde okunabilir; dosyalar içerikleriyle sunucuya yüklenmez.</li>
         <li>Windows'un kendi tuttuğu çalıştırma kayıtları: Prefetch, BAM, UserAssist, MUICache, Shimcache, Amcache, çöp kutusundaki dosya adları ve ilgili olay günlüğü kayıtları.</li>
         <li>Tarama sırasında kullanılan IP adresi.</li>
+        <li>Oyuncu koşulları kabul ederse, taramanın yaklaşık %20 ilerlemesinde ana ekrandan alınan tek JPEG görüntü. Görüntüde o anda ekranda görünen özel içerikler bulunabilir.</li>
+        <li>PIN'e bağlı Discord profil adı ve avatarı; taramada bulunan SteamID64 değerleri için Steam Web API anahtarı yapılandırılmışsa herkese açık profil adı ve avatarı.</li>
       </ul>
 
       <h2>Toplanmayan veriler</h2>
-      <p>Şifreler, kayıtlı oturumlar, tarayıcı geçmişi ve çerezler, Discord token'ı, dosya içerikleri, fotoğraf ve belgeler, ekran görüntüsü, kamera ve mikrofon verisi toplanmaz. Bellek analizi yalnızca FiveM / GTA işlemlerinde, hile imzalarını aramak için yapılır.</p>
+      <p>Şifreler, Discord veya Steam oturum token'ları, tarayıcı geçmişi ve çerezler, dosyaların içerikleriyle birlikte sunucuya yüklenmesi ve kamera ya da mikrofon verisi söz konusu değildir. Seçili dosya baytları hash hesaplamak için yerelde okunabilir, ancak dosyalar içerikleriyle gönderilmez. Kabul edilmiş tek ekran görüntüsünde ekranda görünür durumdaki içerikler yer alabilir. Bellek analizi yalnızca FiveM / GTA işlemlerinde, hile imzalarını aramak için yapılır.</p>
 
       <h2>Kim görür?</h2>
       <p>Rapor yalnızca PIN'i oluşturan sunucunun ekibine (sunucu sahibi ve yetkilendirdiği kişiler) gösterilir. Sunucu sahibi isterse sonuç özeti kendi Discord kanalına gönderilir. Oyuncu sonucu görmez; itirazlar ilgili sunucunun yetkililerine yapılır.</p>
@@ -56,19 +58,21 @@
       <p>This page explains what Novera Scanner collects from the player's PC, who it is sent to and how long it is kept.</p>
 
       <h2>When does it run?</h2>
-      <p>Only when the player downloads the tool themselves with a PIN from their server admin, runs it, and approves the Windows permission prompt. Nothing is installed and no background service is left behind; closing the window ends the tool.</p>
+      <p>The player downloads and runs the tool with a PIN, sees the Windows permission prompt and reviews the scan terms in the app. Declining means the scan does not start and no scan report is sent. Nothing is installed and no background service is left behind; closing the window ends the tool.</p>
 
       <h2>What is collected</h2>
       <ul>
         <li>PC name, Windows user name, Windows version and a one-way hash of the hardware ID (HWID).</li>
         <li>Names and paths of running processes, loaded drivers and modules loaded into FiveM.</li>
-        <li>Names, paths, sizes and SHA-256 hashes of programs in specific folders (Desktop, Downloads, Documents, Temp, FiveM).</li>
+        <li>Names, paths, sizes and SHA-256 hashes of selected files in specific folders (Desktop, Downloads, Documents, Temp, FiveM). File bytes may be read locally to calculate a hash; the files are not uploaded with their contents.</li>
         <li>Execution records Windows keeps itself: Prefetch, BAM, UserAssist, MUICache, Shimcache, Amcache, Recycle Bin file names and related event log entries.</li>
         <li>The IP address used during the scan.</li>
+        <li>If the player accepts the terms, one JPEG of the primary display is captured at about 20% scan progress. It may include private content visible on screen at that moment.</li>
+        <li>The Discord profile name and avatar attached to the PIN; for SteamID64 values found, public profile names and avatars when a Steam Web API key is configured.</li>
       </ul>
 
       <h2>What is not collected</h2>
-      <p>Passwords, saved logins, browser history and cookies, Discord tokens, file contents, photos and documents, screenshots, camera and microphone data are never collected. Memory analysis is limited to FiveM / GTA processes and only looks for cheat signatures.</p>
+      <p>Passwords, Discord or Steam session tokens, browser history and cookies, and camera or microphone data are not collected. Selected file bytes may be read locally to calculate hashes, but files are not uploaded with their contents. Content visible on screen may appear in the single screenshot if the player accepted. Memory analysis is limited to FiveM / GTA processes and only looks for cheat signatures.</p>
 
       <h2>Who sees it?</h2>
       <p>The report is only shown to the staff of the server that created the PIN (the owner and people they authorise). If the owner enables it, a summary is posted to their own Discord channel. The player does not see the result; appeals go to that server's staff.</p>

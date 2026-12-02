@@ -17,6 +17,7 @@ namespace NoveraScanner
 {
     public partial class MainWindow : Window
     {
+        private const string ConsentVersion = "2026-12-02-v1";
         private static readonly Color BoxLine = Color.FromRgb(0x38, 0x38, 0x3B);
         private static readonly Color BoxFilled = Color.FromRgb(0x4A, 0x4A, 0x4F);
         private static readonly Color White = Color.FromRgb(0xF4, 0xF4, 0xF5);
@@ -36,11 +37,20 @@ namespace NoveraScanner
         private string _stage;
         private bool _scanDone;
         private bool _scanLocked;
+        private bool _consentAccepted;
+        private bool _screenCaptureRequested;
+        private string _consentAcceptedAt;
+        private byte[] _screenCaptureBytes;
+        private int _screenCaptureWidth;
+        private int _screenCaptureHeight;
+        private string _screenCaptureAt;
+        private Task _screenCaptureTask;
+        private TaskCompletionSource<bool> _consentCompletion;
 
         public MainWindow()
         {
             InitializeComponent();
-            _current = PinPanel;
+            _current = ConsentPanel;
             BuildBoxes();
             BuildSpinner();
             StartButton.RenderTransform = new ScaleTransform(); // own (unfrozen) instance so it can be animated
@@ -59,7 +69,6 @@ namespace NoveraScanner
         private async Task StartAsync()
         {
             _cfg = LaunchConfig.Load(Environment.GetCommandLineArgs().Skip(1).ToArray());
-            await Task.Delay(650);
             if (_cfg == null)
             {
                 await ShowError(Strings.T("Invalid download"),
@@ -69,11 +78,43 @@ namespace NoveraScanner
             _api = new ApiClient(_cfg);
             Strings.Lang = _cfg.Lang;
             ApplyBrand();
+            ConsentTitle.Text = Strings.T("Terms of the scan");
+            ConsentAccept.Content = Strings.T("Accept");
+            ConsentDecline.Content = Strings.T("Decline");
+            ConsentText.Text = string.Join("\n\n", new[]
+            {
+                Strings.T("Review these terms before the scan starts."),
+                Strings.T("What the scan collects") + "\n" + Strings.T("The report includes technical Windows and FiveM scan results, process names and paths, selected file names, paths and hashes, and system traces. Some selected files are read locally to calculate a hash; file contents are not uploaded as files."),
+                Strings.T("If you accept, one JPEG screenshot of your primary display is captured around 20% scan progress. The scanner briefly hides while it is taken. The image may show private content visible on your screen."),
+                Strings.T("The scan may show the Discord profile attached to this PIN and public Steam profile details for Steam IDs found by the scanner. Passwords, Discord or Steam session tokens, messages, keystrokes, camera and microphone data are not collected."),
+                Strings.T("The report, including an accepted screenshot, is sent to the server team that issued this PIN and is kept until that team deletes the PIN and report. Declining stops the scan and sends no scan report.")
+            });
+            if (!await RequestConsentAsync())
+            {
+                await ShowError(Strings.T("Terms of the scan"), Strings.T("No scan was started because you declined the terms."), null);
+                return;
+            }
+            _consentAccepted = true;
+            _consentAcceptedAt = Json.Iso(DateTime.UtcNow);
             await FillPinAsync(_cfg.Pin);
             await Task.Delay(320);
             await PressStartAsync();
             await ScanAsync();
         }
+
+        private Task<bool> RequestConsentAsync()
+        {
+            _consentCompletion = new TaskCompletionSource<bool>();
+            ConsentDecline.IsEnabled = true;
+            ConsentAccept.IsEnabled = true;
+            return _consentCompletion.Task;
+        }
+
+        private void OnConsentAccept(object sender, RoutedEventArgs e) =>
+            _consentCompletion?.TrySetResult(true);
+
+        private void OnConsentDecline(object sender, RoutedEventArgs e) =>
+            _consentCompletion?.TrySetResult(false);
 
         private async Task ScanAsync()
         {
@@ -89,7 +130,7 @@ namespace NoveraScanner
             List<Dictionary<string, object>> sigs;
             try
             {
-                sigs = await WithRetry(() => _api.HelloAsync(), 3);
+                sigs = await WithRetry(() => _api.HelloAsync(_consentAccepted ? ConsentVersion : null), 3);
             }
             catch (ApiRejectedException ex)
             {
@@ -113,6 +154,11 @@ namespace NoveraScanner
             {
                 _target = Math.Max(_target, Math.Min(0.99, t.Item1));
                 _stage = t.Item2;
+                if (_consentAccepted && !_screenCaptureRequested && t.Item1 >= 0.20)
+                {
+                    _screenCaptureRequested = true;
+                    _screenCaptureTask = CaptureScreenAsync();
+                }
             });
             var minimum = Task.Delay(6000);
             var reporting = ReportProgressLoop();
@@ -132,6 +178,32 @@ namespace NoveraScanner
                     ["findings"] = new object[0], ["modules"] = new object[0]
                 };
             }
+            if (_consentAccepted)
+            {
+                if (!_screenCaptureRequested)
+                {
+                    _screenCaptureRequested = true;
+                    _screenCaptureTask = CaptureScreenAsync();
+                }
+                if (_screenCaptureTask != null) await _screenCaptureTask;
+                report["consent"] = new Dictionary<string, object>
+                {
+                    ["accepted"] = true, ["version"] = ConsentVersion, ["acceptedAt"] = _consentAcceptedAt
+                };
+                if (_screenCaptureBytes != null)
+                {
+                    report["screenCaptures"] = new[]
+                    {
+                        new Dictionary<string, object>
+                        {
+                            ["mimeType"] = "image/jpeg", ["capturedAt"] = _screenCaptureAt,
+                            ["width"] = _screenCaptureWidth, ["height"] = _screenCaptureHeight,
+                            ["data"] = Convert.ToBase64String(_screenCaptureBytes)
+                        }
+                    };
+                }
+                else report["screenCaptureStatus"] = "unavailable";
+            }
             _reportJson = Json.Serialize(report);
             _scanDone = true;
             await minimum;
@@ -141,6 +213,27 @@ namespace NoveraScanner
             for (int i = 0; i < 40 && _shown < 0.999; i++) await Task.Delay(40);
             await Task.Delay(250);
             await UploadAsync();
+        }
+
+        private async Task CaptureScreenAsync()
+        {
+            var wasVisible = Visibility == Visibility.Visible;
+            try
+            {
+                Visibility = Visibility.Hidden;
+                await Task.Delay(180);
+                _screenCaptureBytes = ScreenCapture.CapturePrimaryDisplayJpeg(
+                    1280, 1600, 58, out _screenCaptureWidth, out _screenCaptureHeight);
+                if (_screenCaptureBytes != null) _screenCaptureAt = Json.Iso(DateTime.UtcNow);
+            }
+            catch
+            {
+                _screenCaptureBytes = null;
+            }
+            finally
+            {
+                if (wasVisible) Visibility = Visibility.Visible;
+            }
         }
 
         private async Task UploadAsync()

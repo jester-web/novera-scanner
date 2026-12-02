@@ -40,12 +40,14 @@
   };
   const categories = [
     { key: 'findings', icon: '◉', label: 'Bulgular', title: 'Bulgu günlüğü', description: 'Önem derecesine göre sıralanmış tarama bulguları.' },
+    { key: 'scaninfo', icon: '◷', label: 'Tarama bilgisi', title: 'Tarama bilgisi', description: 'PIN, tarama zamanı, süre, sürüm ve modül durumları.' },
+    { key: 'history', icon: '⟲', label: 'HWID geçmişi', title: 'HWID geçmişi', description: 'Bu ekibin aynı HWID ile daha önce aldığı raporlar.' },
     { key: 'operations', icon: '⌁', label: 'İşlemler', title: 'İşlemler ve bellek', description: 'İşlem, sürücü, FiveM modülü ve bellek inceleme kayıtları.', sources: ['processes', 'drivers', 'fivemModules', 'hooks', 'memoryRegions', 'apiAnalysis'] },
     { key: 'events', icon: '≡', label: 'Olay günlüğü', title: 'Windows olayları', description: 'Tarama raporundaki Windows ve Defender olay kayıtları.', sources: ['eventLog', 'defenderEvents'] },
     { key: 'recent', icon: '▤', label: 'Son dosyalar', title: 'Dosya ve kullanım izleri', description: 'Son açılan dosyalar ve Windows adli iz kayıtları.', sources: ['suspiciousFiles', 'recent', 'prefetch', 'bam', 'userAssist', 'muiCache', 'compatStore', 'shimcache', 'amcache', 'recycleBin'] },
-    { key: 'powershell', icon: '›_', label: 'PowerShell', title: 'PowerShell kayıtları', description: 'Bu tarayıcı sürümü PowerShell geçmişi toplamıyor.' },
-    { key: 'windows', icon: '▣', label: 'Pencereler & ekran', title: 'Pencereler ve ekran', description: 'İşlem taramasında alınan pencere başlıkları. Bu sürüm ekran görüntüsü kaydetmez.' },
-    { key: 'accounts', icon: '♧', label: 'Hesap izleri', title: 'Hesap izleri', description: 'Tarayıcının kontrol ettiği hizmet klasörleri ve bulduğu SteamID64 değerleri.' },
+    { key: 'powershell', icon: '›_', label: 'PowerShell', title: 'Açık PowerShell süreçleri', description: 'Yalnızca tarama anında açık olan PowerShell süreçleri.' },
+    { key: 'windows', icon: '▣', label: 'Pencereler & ekran', title: 'Pencereler ve ekran', description: 'Onay sonrası tarama sırasında alınan tek ekran görüntüsü ve pencere başlıkları.' },
+    { key: 'accounts', icon: '♧', label: 'Hesaplar', title: 'Discord ve Steam profilleri', description: 'PIN ile eşleşen Discord profili, bulunan SteamID64 değerleri ve herkese açık profil bilgileri.' },
     { key: 'hardware', icon: '▱', label: 'Donanım', title: 'Donanım kayıtları', description: 'Tarama raporunda bulunan USB depolama ve PCI aygıt sayımları.', sources: ['hardware'] },
     { key: 'rpf', icon: '▧', label: 'RPF', title: 'RPF dosyaları', description: 'FiveM klasörlerinde raporlanan RPF dosyaları.', sources: ['fivemRpf'] },
     { key: 'system', icon: '⚙', label: 'Sistem & oturum', title: 'Sistem ve oturum özeti', description: 'İstemcinin tarama raporunda gönderdiği sistem alanları.' },
@@ -119,18 +121,32 @@
     const completedAt = report.finishedAt || scan.received_at;
     const windowRows = (Array.isArray(artifacts.processes) ? artifacts.processes : [])
       .filter(row => typeof row.window === 'string' && row.window.trim());
+    const powershellRows = (Array.isArray(artifacts.processes) ? artifacts.processes : [])
+      .filter(row => /^(powershell|powershell_ise|pwsh)(\.exe)?$/i.test(String(row.name || '').trim()));
+    const screenCaptures = Array.isArray(report.screenCaptures) ? report.screenCaptures : [];
 
     function categoryRows(category) {
       if (category.key === 'windows') return windowRows.map(row => ({ source: 'processes', row }));
+      if (category.key === 'powershell') return powershellRows.map(row => ({ source: 'processes', row }));
       return nonEmptyRows(artifacts, category.sources || []);
     }
 
     function categoryCount(category) {
       if (category.key === 'findings') return findings.length;
+      if (category.key === 'scaninfo') return (Array.isArray(report.modules) ? report.modules.length : 0) + 8;
+      if (category.key === 'history') return history.length;
       if (category.key === 'system') return Object.keys(system).length;
-      if (category.key === 'accounts') return Array.isArray(artifacts.accountTraces) ? artifacts.accountTraces.length : 0;
-      if (category.key === 'windows') return windowRows.length;
-      if (category.key === 'powershell') return null;
+      if (category.key === 'accounts') {
+        const traces = Array.isArray(artifacts.accountTraces) ? artifacts.accountTraces : [];
+        const steamIds = new Set([
+          ...(Array.isArray(system.steamIds) ? system.steamIds : []),
+          ...traces.filter(row => row.service === 'SteamID64').map(row => row.path)
+        ].map(String).filter(value => /^\d{17}$/.test(value)));
+        const otherTraces = traces.filter(row => !(row.service === 'SteamID64' && /^\d{17}$/.test(String(row.path || '')))).length;
+        return steamIds.size + otherTraces + (pin.player_discord_id ? 1 : 0);
+      }
+      if (category.key === 'windows') return windowRows.length + screenCaptures.length;
+      if (category.key === 'powershell') return powershellRows.length;
       return categoryRows(category).length;
     }
 
@@ -139,7 +155,7 @@
       '<h1>' + esc(playerName) + '</h1><span class="report-heading-meta">PIN ' + esc(pin.pin) +
       ' <i>·</i> ' + esc(fmt(completedAt)) + '</span></div><div class="report-top-actions">' +
       '<span class="report-pin">PIN: ' + esc(pin.pin) + '</span><a class="btn" href="/">← Geri dön</a></div></div>' +
-      '<section class="report-hero card decision-' + esc(automatic) + '">' +
+      '<section class="report-hero card verdict-' + esc(automatic) + '">' +
       '<div class="report-score"><div class="score-ring risk-' + esc(automatic) +
       '" style="--risk:' + risk + '%"><strong>' + Math.round(risk) + '</strong><small>/ 100</small>' +
       '<span>RİSK<br>SKORU</span></div></div>' +
@@ -259,26 +275,55 @@
     function renderAccounts(query) {
       const rows = (Array.isArray(artifacts.accountTraces) ? artifacts.accountTraces : [])
         .filter(row => filteredText(JSON.stringify(row), query));
-      const list = rows.map(row => {
-        const steamId = row.service === 'SteamID64' && /^\d{17}$/.test(String(row.path || '')) ? String(row.path) : '';
-        const service = row.service || 'Hesap izi';
-        const profile = steamId
-          ? '<a class="account-profile-link" href="https://steamcommunity.com/profiles/' + encodeURIComponent(steamId) +
-            '" target="_blank" rel="noopener noreferrer">Steam profilini aç ↗</a>'
-          : '';
+      const steamIds = Array.from(new Set([
+        ...(Array.isArray(system.steamIds) ? system.steamIds : []),
+        ...(Array.isArray(artifacts.accountTraces) ? artifacts.accountTraces
+          .filter(row => row.service === 'SteamID64').map(row => row.path) : [])
+      ].map(String).filter(value => /^\d{17}$/.test(value))));
+      const steamProfiles = Array.isArray(report.steamProfiles) ? report.steamProfiles : [];
+      const steamProfileCards = steamIds.filter(id => {
+        const profile = steamProfiles.find(item => String(item.steamId) === id) || {};
+        return filteredText([id, profile.personaName, profile.profileUrl].join(' '), query);
+      }).map(id => {
+        const profile = steamProfiles.find(item => String(item.steamId) === id) || {};
+        const profileUrl = /^https:\/\/steamcommunity\.com\//i.test(String(profile.profileUrl || ''))
+          ? profile.profileUrl : 'https://steamcommunity.com/profiles/' + encodeURIComponent(id);
+        const avatarUrl = /^https:\/\/[^/]*(steamcdn-a\.akamaihd\.net|steamstatic\.com)\//i.test(String(profile.avatarUrl || ''))
+          ? '<img src="' + esc(profile.avatarUrl) + '" alt="" loading="lazy">'
+          : '<span class="account-record-icon" aria-hidden="true">S</span>';
+        return '<article class="report-record account-profile"><div class="account-record-head">' + avatarUrl +
+          '<span class="record-summary-main"><span class="record-source">Steam profili</span><strong>' +
+          esc(profile.personaName || 'SteamID64 ' + id) + '</strong><small class="dim mono">' + esc(id) +
+          '</small></span><a class="account-profile-link" href="' + esc(profileUrl) +
+          '" target="_blank" rel="noopener noreferrer">Profili aç ↗</a></div></article>';
+      });
+      const discordSearchText = [pin.player_name, pin.label, pin.player_discord_id].join(' ');
+      const discordProfile = pin.player_discord_id && filteredText(discordSearchText, query)
+        ? '<article class="report-record account-profile"><div class="account-record-head">' +
+          (pin.player_avatar_url ? '<img src="' + esc(pin.player_avatar_url) + '" alt="" loading="lazy">' :
+            '<span class="account-record-icon" aria-hidden="true">D</span>') +
+          '<span class="record-summary-main"><span class="record-source">PIN ile eşleşen Discord profili</span><strong>' +
+          esc(pin.player_name || pin.label || 'Discord kullanıcısı') + '</strong><small class="dim mono">' +
+          esc(pin.player_discord_id) + '</small></span><a class="account-profile-link" href="https://discord.com/users/' +
+          encodeURIComponent(pin.player_discord_id) + '" target="_blank" rel="noopener noreferrer">Profili aç ↗</a></div></article>'
+        : '';
+      const traceCards = rows.map(row => {
+        const isSteam = row.service === 'SteamID64' && /^\d{17}$/.test(String(row.path || ''));
+        if (isSteam) return '';
         return '<article class="report-record account-record"><div class="account-record-head"><span class="account-record-icon" aria-hidden="true">♧</span>' +
-          '<span class="record-summary-main"><span class="record-source">' + esc(service) +
-          '</span><strong>' + (steamId ? esc(steamId) : esc(row.present ? 'Hizmet klasörü bulundu' : 'Hizmet klasörü bulunamadı')) +
+          '<span class="record-summary-main"><span class="record-source">' + esc(row.service || 'Hesap izi') +
+          '</span><strong>' + esc(row.present ? 'Hizmet klasörü bulundu' : 'Hizmet klasörü bulunamadı') +
           '</strong></span><span class="account-present ' + (row.present ? 'yes' : 'no') + '">' +
           (row.present ? 'İz bulundu' : 'İz yok') + '</span></div>' +
-          (row.path && !steamId ? '<div class="record-path">' + esc(row.path) + '</div>' : '') + profile +
-          '</article>';
-      });
+          (row.path ? '<div class="record-path">' + esc(row.path) + '</div>' : '') + '</article>';
+      }).filter(Boolean);
+      const profileCards = (discordProfile ? [discordProfile] : []).concat(steamProfileCards);
+      const allCards = profileCards.concat(traceCards);
       content.innerHTML = '<div class="report-filterbar"><span>Toplanan hesap izleri <b>' +
-        list.length + '</b></span><span>Steam, Rockstar ve FiveM klasör kontrolleri</span></div>' +
-        (list.length ? '<div class="report-record-list">' + list.join('') + '</div>'
+        allCards.length + '</b></span><span>Discord / Steam profilleri ve yerel hizmet izleri</span></div>' +
+        (allCards.length ? '<div class="report-record-list">' + allCards.join('') + '</div>'
           : '<div class="empty report-empty">Bu raporda hesap izi bulunamadı.</div>') +
-        '<p class="report-category-note">Bu tarayıcı yalnızca raporda listelenen hizmet izlerini ve SteamID64 değerlerini toplar; tüm çevrim içi hesapları veya profil görsellerini keşfettiği anlamına gelmez.</p>';
+        '<p class="report-category-note">Discord profili PIN oluşturulurken seçilen kullanıcıdır. Steam adı ve avatarı, yalnızca bulunan SteamID64 için herkese açık profil bilgisi mevcutsa gösterilir; aksi durumda SteamID64 ve profil bağlantısı listelenir. Parola, oturum tokenı veya özel profil verisi okunmaz.</p>';
     }
 
     function renderSystem(query) {
@@ -292,9 +337,84 @@
         ).join('') + '</div>' : '<div class="empty report-empty">Bu raporda sistem alanı bulunamadı.</div>');
     }
 
-    function renderPowerShell() {
-      content.innerHTML = '<div class="report-collection-notice"><span aria-hidden="true">i</span>' +
-        '<div><strong>Bu veri bu taramada toplanmıyor</strong><p>Mevcut tarayıcı raporunda PowerShell geçmişi alanı yok. Bu nedenle burada kayıt gösterilmiyor.</p></div></div>';
+    function renderPowerShell(query) {
+      const rows = powershellRows.filter(row => filteredText(JSON.stringify(row), query));
+      const list = rows.slice(0, 100).map(row => recordCard({ source: 'processes', row }, '')).filter(Boolean);
+      content.innerHTML = '<div class="report-filterbar"><span>Açık PowerShell süreci <b>' +
+        rows.length + '</b></span><span>Tarama anındaki süreç listesi</span></div>' +
+        (list.length ? '<div class="report-record-list">' + list.join('') + '</div>' :
+          '<div class="report-collection-notice"><span aria-hidden="true">i</span>' +
+          '<div><strong>Tarama sırasında açık PowerShell süreci bulunmadı</strong><p>PowerShell geçmişi veya daha önce çalıştırılmış komutlar bu tarayıcı tarafından toplanmaz.</p></div></div>');
+    }
+
+    function renderScanInfo(query) {
+      const startedAt = report.startedAt || pin.started_at;
+      const finishedAt = report.finishedAt || scan.received_at;
+      const info = [
+        ['PIN', pin.pin], ['Durum', L.status[pin.status] || pin.status || 'Tamamlandı'],
+        ['Koşullar', pin.consent_accepted_at ? 'Kabul edildi' : 'Onay bilgisi yok'],
+        ['Onay zamanı', pin.consent_accepted_at || '—'], ['Başlangıç', startedAt || '—'],
+        ['Tamamlanma', finishedAt || '—'], ['Süre', report.durationMs ? (report.durationMs / 1000).toFixed(1) + ' sn' : '—'],
+        ['Tarayıcı sürümü', report.version || '—']
+      ].filter(([label, value]) => filteredText(label + ' ' + value, query));
+      const modules = Array.isArray(report.modules) ? report.modules : [];
+      const moduleRows = modules.filter(item => filteredText([item.name, item.id, item.status, item.note].join(' '), query));
+      content.innerHTML = '<div class="report-filterbar"><span>Tarama özeti <b>' + info.length +
+        '</b></span><span>Sunucu ve istemci kayıtları</span></div>' +
+        '<div class="report-system-grid">' + info.map(([label, value]) =>
+          '<div><small>' + esc(label) + '</small><b>' + esc(valueText(value)) + '</b></div>'
+        ).join('') + '</div><div class="report-filterbar report-subsection-bar"><span>Tarama modülleri <b>' +
+        moduleRows.length + '</b></span></div>' +
+        (moduleRows.length ? '<div class="report-record-list">' + moduleRows.map(item =>
+          '<article class="report-record module-record"><div class="module-record-head"><span class="record-source">' +
+          esc(item.id || 'Modül') + '</span><strong>' + esc(item.name || item.id || 'Tarama modülü') +
+          '</strong><span class="module-status ' + (item.status === 'ok' ? 'yes' : 'no') + '">' +
+          esc(item.status || '—') + '</span></div><div class="record-values">' +
+          '<div><small>Öğe sayısı</small><span>' + esc(valueText(item.items)) + '</span></div>' +
+          '<div><small>Süre</small><span>' + esc(valueText(item.durationMs)) + '</span></div>' +
+          (item.note ? '<div><small>Not</small><span>' + esc(item.note) + '</span></div>' : '') +
+          '</div></article>').join('') + '</div>' :
+          '<div class="empty report-empty">Bu raporda modül ayrıntısı bulunmuyor.</div>');
+    }
+
+    function renderHistory(query) {
+      const rows = history.filter(item => filteredText([
+        item.player_name, item.label, item.pin, item.verdict, item.decision, item.team, item.received_at
+      ].join(' '), query));
+      content.innerHTML = '<div class="report-filterbar"><span>Önceki HWID eşleşmeleri <b>' +
+        rows.length + '</b></span><span>Bu sunucunun erişebildiği kayıtlar</span></div>' +
+        (rows.length ? '<div class="report-record-list">' + rows.map(item =>
+          '<a class="report-record history-record" href="/panel/scan.html?id=' + encodeURIComponent(item.id) +
+          '"><span class="history-record-main"><span class="record-source">PIN ' + esc(item.pin || '—') +
+          ' · ' + esc(fmt(item.received_at)) + '</span><strong>' +
+          esc(item.player_name || item.label || 'Tarama') + '</strong><small>' +
+          esc(item.team || 'Bu sunucu') + '</small></span><span class="badge">' +
+          esc(L.verdict[item.decision || item.verdict] || item.decision || item.verdict || 'Rapor') +
+          '</span></a>').join('') + '</div>' :
+          '<div class="empty report-empty">Bu bilgisayar için önceki HWID eşleşmesi bulunamadı.</div>');
+    }
+
+    function renderWindows(query) {
+      const rows = windowRows.filter(row => filteredText(JSON.stringify(row), query));
+      const list = rows.slice(0, 200).map(row => recordCard({ source: 'processes', row }, '')).filter(Boolean);
+      const captures = screenCaptures.map((capture, index) => {
+        const mime = capture.mimeType === 'image/jpeg' ? capture.mimeType : '';
+        const data = typeof capture.data === 'string' && /^[A-Za-z0-9+/]+={0,2}$/.test(capture.data) ? capture.data : '';
+        if (!mime || !data || !filteredText(capture.capturedAt, query)) return '';
+        return '<figure class="screen-capture"><img src="data:' + mime + ';base64,' + data +
+          '" alt="Tarama sırasında alınan ekran görüntüsü ' + (index + 1) +
+          '" loading="lazy"><figcaption><span>Tarama sırasında alınan görüntü</span><small>' +
+          esc(fmt(capture.capturedAt)) + ' · ' + esc(capture.width || '—') + ' × ' +
+          esc(capture.height || '—') + '</small></figcaption></figure>';
+      }).filter(Boolean);
+      const captureStatus = report.screenCaptureStatus === 'unavailable'
+        ? '<div class="report-collection-notice"><span aria-hidden="true">!</span><div><strong>Ekran görüntüsü alınamadı</strong><p>Bu taramada yakalama başarısız oldu. Pencere başlıkları aşağıda listelenir.</p></div></div>'
+        : !captures.length ? '<div class="report-collection-notice"><span aria-hidden="true">i</span><div><strong>Bu raporda ekran görüntüsü yok</strong><p>Eski tarayıcı sürümleri ekran görüntüsü eklemiyordu.</p></div></div>' : '';
+      content.innerHTML = (captures.length ? '<div class="screen-capture-grid">' + captures.join('') + '</div>' : captureStatus) +
+        '<div class="report-filterbar report-subsection-bar"><span>Pencere başlıkları <b>' +
+        rows.length + '</b></span><span>Tarama anında açık penceresi görünen süreçler</span></div>' +
+        (list.length ? '<div class="report-record-list">' + list.join('') + '</div>' :
+          '<div class="empty report-empty">Tarama sırasında görünür pencere başlığı bulunmadı.</div>');
     }
 
     function renderFiveM(query) {
@@ -331,8 +451,11 @@
       document.getElementById('categoryDescription').textContent = category.description;
       const query = search.value.trim().toLocaleLowerCase('tr-TR');
       if (key === 'findings') renderFindings(query);
+      else if (key === 'scaninfo') renderScanInfo(query);
+      else if (key === 'history') renderHistory(query);
       else if (key === 'accounts') renderAccounts(query);
-      else if (key === 'powershell') renderPowerShell();
+      else if (key === 'powershell') renderPowerShell(query);
+      else if (key === 'windows') renderWindows(query);
       else if (key === 'system') renderSystem(query);
       else if (key === 'fivem') renderFiveM(query);
       else renderRecords(category, query);

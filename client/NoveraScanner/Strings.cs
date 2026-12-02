@@ -10,6 +10,16 @@ namespace NoveraScanner
         private static readonly Dictionary<string, string> Tr = new Dictionary<string, string>
         {
             ["Enter your PIN"] = "PIN'ini gir",
+            ["Terms of the scan"] = "Tarama koşulları",
+            ["Review these terms before the scan starts."] = "Tarama başlamadan önce aşağıdaki koşulları incele.",
+            ["Accept"] = "Kabul et",
+            ["Decline"] = "Reddet",
+            ["No scan was started because you declined the terms."] = "Koşulları reddettiğin için tarama başlatılmadı.",
+            ["What the scan collects"] = "Taramanın topladığı veriler",
+            ["The report includes technical Windows and FiveM scan results, process names and paths, selected file names, paths and hashes, and system traces. Some selected files are read locally to calculate a hash; file contents are not uploaded as files."] = "Rapor; teknik Windows ve FiveM tarama sonuçlarını, işlem ad ve yollarını, seçili dosya adları/yolları ve özetlerini, sistem izlerini içerir. Bazı seçili dosyalar özet hesaplamak için bilgisayarda okunur; dosyalar içerikleriyle birlikte sunucuya yüklenmez.",
+            ["If you accept, one JPEG screenshot of your primary display is captured around 20% scan progress. The scanner briefly hides while it is taken. The image may show private content visible on your screen."] = "Kabul edersen tarama yaklaşık %20 ilerlediğinde ana ekranından tek bir JPEG görüntü alınır. Görüntü alınırken tarayıcı kısa süreliğine gizlenir. Ekranında görünen özel bilgiler bu görüntüde yer alabilir.",
+            ["The scan may show the Discord profile attached to this PIN and public Steam profile details for Steam IDs found by the scanner. Passwords, Discord or Steam session tokens, messages, keystrokes, camera and microphone data are not collected."] = "Tarama bu PIN'e bağlı Discord profilini ve tarayıcının bulduğu Steam kimliklerine ait herkese açık profil bilgilerini gösterebilir. Parolalar, Discord veya Steam oturum token'ları, mesajlar, tuş vuruşları, kamera ve mikrofon verisi toplanmaz.",
+            ["The report, including an accepted screenshot, is sent to the server team that issued this PIN and is kept until that team deletes the PIN and report. Declining stops the scan and sends no scan report."] = "Kabul edilen görüntü dâhil rapor, bu PIN'i oluşturan sunucu ekibine gönderilir ve ekip PIN'i ve raporu silene kadar saklanır. Reddetmen taramayı durdurur ve tarama raporu gönderilmez.",
             ["6 digits, from your server administrator"] = "6 haneli, sunucu yöneticinden",
             ["Start Scan"] = "Taramayı başlat",
             ["Analyzing your system"] = "Sistem analiz ediliyor",

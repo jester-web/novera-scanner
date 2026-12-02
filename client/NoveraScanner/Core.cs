@@ -148,9 +148,13 @@ namespace NoveraScanner
             _http.DefaultRequestHeaders.UserAgent.ParseAdd("NoveraScanner/1.0");
         }
 
-        public async Task<List<Dictionary<string, object>>> HelloAsync()
+        public async Task<List<Dictionary<string, object>>> HelloAsync(string consentVersion)
         {
-            using (var res = await _http.PostAsync("api/client/hello", new StringContent("{}", Encoding.UTF8, "application/json")).ConfigureAwait(false))
+            var hello = string.IsNullOrWhiteSpace(consentVersion) ? "{}" : Json.Serialize(new Dictionary<string, object>
+            {
+                ["consentAccepted"] = true, ["consentVersion"] = consentVersion
+            });
+            using (var res = await _http.PostAsync("api/client/hello", new StringContent(hello, Encoding.UTF8, "application/json")).ConfigureAwait(false))
             {
                 var body = await res.Content.ReadAsStringAsync().ConfigureAwait(false);
                 if (res.StatusCode == HttpStatusCode.Unauthorized || (int)res.StatusCode == 410)

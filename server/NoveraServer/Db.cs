@@ -416,6 +416,8 @@ public sealed class Db
         EnsureColumn(c, "pins", "player_discord_id", "TEXT");
         EnsureColumn(c, "pins", "player_name", "TEXT");
         EnsureColumn(c, "pins", "player_avatar", "TEXT");
+        EnsureColumn(c, "pins", "consent_accepted_at", "TEXT");
+        EnsureColumn(c, "pins", "consent_version", "TEXT");
         EnsureColumn(c, "pins", "progress", "INTEGER");
         EnsureColumn(c, "pins", "stage", "TEXT");
         EnsureColumn(c, "pins", "charged", "INTEGER NOT NULL DEFAULT 0");

@@ -31,16 +31,19 @@
   }
 
   function statusCell(r) {
+    let status;
     if (r.status === 'scanning') {
       const p = r.progress || 0;
-      return `<div style="display:grid;gap:5px">${badge('scanning', `Taranıyor %${p}`, true)}<div class="progress"><i style="width:${Math.max(4, p)}%"></i></div></div>`;
-    }
-    if (r.status === 'aborted') {
+      status = `<div style="display:grid;gap:5px">${badge('scanning', `Taranıyor %${p}`, true)}<div class="progress"><i style="width:${Math.max(4, p)}%"></i></div></div>`;
+    } else if (r.status === 'aborted') {
       const p = r.progress || 0;
-      return `<div style="display:grid;gap:5px">${badge('aborted', `Yarıda kesildi %${p}`, true)}<div class="progress aborted"><i style="width:${Math.max(4, p)}%"></i></div><span class="dim" style="font-size:12px">Görev sonlandırılmış olabilir</span></div>`;
-    }
-    if (r.status === 'expired') return badge('expired', L.status.expired);
-    return badge(r.status, L.status[r.status] || r.status, true);
+      status = `<div style="display:grid;gap:5px">${badge('aborted', `Yarıda kesildi %${p}`, true)}<div class="progress aborted"><i style="width:${Math.max(4, p)}%"></i></div><span class="dim" style="font-size:12px">Görev sonlandırılmış olabilir</span></div>`;
+    } else if (r.status === 'expired') status = badge('expired', L.status.expired);
+    else status = badge(r.status, L.status[r.status] || r.status, true);
+    const consent = r.consent_accepted_at
+      ? `<small class="consent-status accepted">✓ Koşullar kabul edildi · ${esc(ago(r.consent_accepted_at))}</small>`
+      : '<small class="consent-status pending">Koşullar henüz kabul edilmedi</small>';
+    return `<div class="scan-status-cell">${status}${consent}</div>`;
   }
   function resultCell(r) {
     if (!r.verdict) return '<span class="dim">—</span>';

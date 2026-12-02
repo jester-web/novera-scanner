@@ -1162,7 +1162,7 @@ app.MapGet("/api/pins", (ClaimsPrincipal user) =>
     RefundExpired(c.IsSuper ? null : c.TeamId);
     CheckAbortedScans();
     var sql = """
-        SELECT p.id,p.pin,p.label,p.player_discord_id,p.player_name,p.player_avatar,p.status,p.created_at,p.expires_at,p.started_at,p.last_heartbeat,p.progress,p.stage,p.refunded,
+        SELECT p.id,p.pin,p.label,p.player_discord_id,p.player_name,p.player_avatar,p.status,p.created_at,p.expires_at,p.started_at,p.last_heartbeat,p.progress,p.stage,p.refunded,p.consent_accepted_at,p.consent_version,
                u.server_name AS team, COALESCE(NULLIF(cb.discord_username,''),cb.username) AS created_by_name,
                cb.discord_id AS created_by_discord_id, cb.discord_avatar AS created_by_avatar,
                s.verdict,s.high,s.medium,s.low,s.info,s.machine,s.win_user,s.decision,
@@ -1246,7 +1246,7 @@ app.MapGet("/api/scans/{pinId:long}", (long pinId, ClaimsPrincipal user) =>
     var c = Ctx(user);
     CheckAbortedScans();
     var p = db.Row("""
-        SELECT p.id,p.pin,p.label,p.player_discord_id,p.player_name,p.player_avatar,p.status,p.created_at,p.expires_at,p.downloaded_at,p.started_at,p.last_heartbeat,p.completed_at,p.progress,p.stage,
+        SELECT p.id,p.pin,p.label,p.player_discord_id,p.player_name,p.player_avatar,p.status,p.created_at,p.expires_at,p.downloaded_at,p.started_at,p.last_heartbeat,p.completed_at,p.progress,p.stage,p.consent_accepted_at,p.consent_version,
                p.owner_id,p.download_ip,p.client_ip,u.username AS owner,u.server_name,COALESCE(NULLIF(cb.discord_username,''),cb.username) AS created_by_name
         FROM pins p JOIN users u ON u.id=p.owner_id LEFT JOIN users cb ON cb.id=p.created_by WHERE p.id=$id
         """, new { id = pinId });
@@ -1710,11 +1710,18 @@ app.MapPost("/api/client/hello", async (HttpContext ctx) =>
 {
     var p = PinByToken(ctx);
     if (p == null) return Err(401, "invalid_token");
+    JsonObject? hello;
+    try { hello = await JsonNode.ParseAsync(ctx.Request.Body) as JsonObject; }
+    catch { return Err(400, "bad_request"); }
+    var consentAccepted = string.Equals(hello?["consentAccepted"]?.ToString(), "true", StringComparison.OrdinalIgnoreCase);
+    var consentVersion = hello?["consentVersion"]?.ToString();
+    if (consentAccepted && !string.Equals(consentVersion, "2026-12-02-v1", StringComparison.Ordinal))
+        return Err(400, "consent_version_required");
     var st = EffectiveStatus(p);
     if (st != "downloaded") return Err(410, st == "completed" ? "already_completed" : st == "scanning" ? "already_started" : "expired");
     var now = Db.Now();
-    if (db.Exec("UPDATE pins SET status='scanning', started_at=$t, last_heartbeat=$t, aborted_notified=0, client_ip=$ip, progress=0, stage=NULL WHERE id=$id AND status='downloaded' AND expires_at>$now",
-        new { t = now, now, ip = ClientIp(ctx), id = p["id"] }) != 1) return Err(410, "already_started");
+    if (db.Exec("UPDATE pins SET status='scanning', started_at=$t, last_heartbeat=$t, aborted_notified=0, client_ip=$ip, progress=0, stage=NULL, consent_accepted_at=CASE WHEN $accepted=1 THEN COALESCE(consent_accepted_at,$t) ELSE consent_accepted_at END, consent_version=CASE WHEN $accepted=1 THEN $version ELSE consent_version END WHERE id=$id AND status='downloaded' AND expires_at>$now",
+        new { t = now, now, ip = ClientIp(ctx), id = p["id"], accepted = consentAccepted, version = consentVersion }) != 1) return Err(410, "already_started");
     var gaClientId = p["ga_client_id"] as string;
     if (string.IsNullOrWhiteSpace(gaClientId))
     {
@@ -1771,11 +1778,35 @@ app.MapPost("/api/client/report", async (HttpContext ctx) =>
     JsonNode? node;
     try { node = JsonNode.Parse(body, documentOptions: new JsonDocumentOptions { MaxDepth = 48 }); } catch { return Err(400, "bad_json"); }
     if (node is not JsonObject obj) return Err(400, "bad_json");
+    var screenshots = obj["screenCaptures"] as JsonArray;
+    if (screenshots is { Count: > 1 }) return Err(400, "too_many_screenshots");
+    if (screenshots is { Count: > 0 })
+    {
+        if (p["consent_accepted_at"] is not string acceptedAt || string.IsNullOrWhiteSpace(acceptedAt))
+            return Err(403, "consent_required");
+        if (screenshots[0] is not JsonObject capture ||
+            !string.Equals(capture["mimeType"]?.ToString(), "image/jpeg", StringComparison.Ordinal))
+            return Err(400, "bad_screenshot");
+        var encoded = capture["data"]?.ToString() ?? "";
+        if (encoded.Length == 0 || encoded.Length > 2_800_000) return Err(413, "screenshot_too_large");
+        byte[] imageBytes;
+        try { imageBytes = Convert.FromBase64String(encoded); } catch { return Err(400, "bad_screenshot"); }
+        if (imageBytes.Length > 2 * 1024 * 1024 || imageBytes.Length < 4 ||
+            imageBytes[0] != 0xFF || imageBytes[1] != 0xD8 ||
+            !int.TryParse(capture["width"]?.ToString(), out var captureWidth) || captureWidth < 1 || captureWidth > 1280 ||
+            !int.TryParse(capture["height"]?.ToString(), out var captureHeight) || captureHeight < 1 || captureHeight > 1600)
+            return Err(400, "bad_screenshot");
+    }
 
     int high = 0, medium = 0, low = 0, info = 0;
     if (obj["findings"] is JsonArray allFindings && allFindings.Count > 5000) return Err(400, "report_too_large");
     if (obj["modules"] is JsonArray moduleRows && moduleRows.Count > 100) return Err(400, "bad_report");
     if (obj["artifacts"] is JsonObject artifactRows && (artifactRows.Count > 80 || artifactRows.Any(x => x.Value is JsonArray rows && rows.Count > 5000))) return Err(400, "bad_report");
+    if (p["consent_accepted_at"] is string && obj["system"]?["steamIds"] is JsonArray steamIds)
+    {
+        var profiles = await ResolveSteamProfilesAsync(steamIds);
+        if (profiles.Count > 0) obj["steamProfiles"] = profiles;
+    }
     if (obj["findings"] is JsonArray findings)
         foreach (var f in findings)
         {
@@ -2205,6 +2236,65 @@ async Task<(DiscordUserInfo? user, string? error)> ResolveDiscordUserAsync(strin
 
     discordUserCache[discordId] = (DateTime.UtcNow.AddMinutes(10), resolved);
     return (resolved, null);
+}
+
+async Task<JsonArray> ResolveSteamProfilesAsync(JsonArray rawIds)
+{
+    var apiKey = builder.Configuration["STEAM_WEB_API_KEY"]?.Trim();
+    if (string.IsNullOrWhiteSpace(apiKey)) return [];
+
+    var ids = rawIds.Select(value => value?.ToString() ?? "")
+        .Where(value => Regex.IsMatch(value, "^7656119[0-9]{10}$"))
+        .Distinct(StringComparer.Ordinal)
+        .Take(25)
+        .ToArray();
+    if (ids.Length == 0) return [];
+
+    try
+    {
+        var url = "https://api.steampowered.com/ISteamUser/GetPlayerSummaries/v2/?key=" +
+            Uri.EscapeDataString(apiKey) + "&steamids=" + Uri.EscapeDataString(string.Join(",", ids));
+        using var response = await http.GetAsync(url);
+        if (!response.IsSuccessStatusCode) return [];
+
+        var rootNode = JsonNode.Parse(await response.Content.ReadAsStringAsync());
+        var players = rootNode?["response"]?["players"] as JsonArray;
+        if (players == null) return [];
+
+        var allowedIds = new HashSet<string>(ids, StringComparer.Ordinal);
+        var profiles = new JsonArray();
+        foreach (var player in players)
+        {
+            if (player is not JsonObject playerObject) continue;
+            var steamId = playerObject["steamid"]?.ToString();
+            if (steamId == null || !allowedIds.Contains(steamId)) continue;
+
+            var avatarUrl = playerObject["avatarfull"]?.ToString() ?? playerObject["avatarmedium"]?.ToString() ?? playerObject["avatar"]?.ToString();
+            if (Uri.TryCreate(avatarUrl, UriKind.Absolute, out var avatarUri) &&
+                avatarUri.Scheme == Uri.UriSchemeHttps &&
+                (avatarUri.Host.Equals("steamcdn-a.akamaihd.net", StringComparison.OrdinalIgnoreCase) ||
+                 avatarUri.Host.Equals("steamstatic.com", StringComparison.OrdinalIgnoreCase) ||
+                 avatarUri.Host.EndsWith(".steamstatic.com", StringComparison.OrdinalIgnoreCase)))
+            {
+                avatarUrl = avatarUri.AbsoluteUri;
+            }
+            else avatarUrl = null;
+
+            profiles.Add(new JsonObject
+            {
+                ["steamId"] = steamId,
+                ["personaName"] = Clean(playerObject["personaname"]?.ToString(), 64),
+                ["profileUrl"] = $"https://steamcommunity.com/profiles/{steamId}",
+                ["avatarUrl"] = avatarUrl
+            });
+        }
+        return profiles;
+    }
+    catch
+    {
+        // Optional public profile lookup must never prevent a signed scan report from being saved.
+        return [];
+    }
 }
 
 async Task<(string? name, string? iconUrl, string? inviteUrl, string? error)> ResolveDiscordInviteAsync(string? raw)
