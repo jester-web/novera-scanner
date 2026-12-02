@@ -1,6 +1,6 @@
 (async () => {
   const { esc, api, fmt, L, badge } = Novera;
-  await Novera.shell('scans', { title: 'Rapor', actions: '<a class="btn" href="/">← Geri dön</a>' });
+  await Novera.shell('scans');
 
   const page = document.getElementById('page');
   page.classList.add('report-page');
@@ -109,18 +109,18 @@
     const findings = (report.findings || []).slice().sort((a, b) =>
       (severityOrder[a.severity] ?? 9) - (severityOrder[b.severity] ?? 9)
     );
-    const automatic = report.automaticDecision || scan.verdict || 'suspicious';
+    const automatic = scan.verdict || report.automaticDecision || 'suspicious';
     const risk = Number.isFinite(Number(report.riskScore)) ? Math.max(0, Math.min(100, Number(report.riskScore))) : 0;
     const counts = {
       high: findings.filter(item => item.severity === 'high').length,
       medium: findings.filter(item => item.severity === 'medium').length,
       low: findings.filter(item => item.severity === 'low').length
     };
-    const verdictLabels = { detected: 'Eşleşme var', suspicious: 'Şüpheli', clean: 'Temiz' };
+    const verdictLabels = { detected: 'Yüksek önem bulgusu', suspicious: 'İnceleme gerekli', clean: 'Önemli bulgu yok' };
     const verdictDescriptions = {
-      detected: 'Tarama raporunda yüksek önem dereceli bulgu veya eşleşme bulunuyor.',
-      suspicious: 'Kesin eşleşme yok; incelenmesi gereken uyarılar bulunuyor.',
-      clean: 'Tarama raporunda bilinen imzalarla eşleşme bulunmadı.'
+      detected: 'Tarama raporunda yüksek önem dereceli bulgu var. Bu, tek başına kesin ihlal kanıtı değildir.',
+      suspicious: 'Yüksek önem dereceli bulgu yok; orta önem uyarıları incelenmelidir.',
+      clean: 'Bu taramada yüksek veya orta önem dereceli bulgu bulunmadı.'
     };
     const playerName = pin.player_name || pin.label || 'Bilinmeyen kullanıcı';
     const completedAt = report.finishedAt || scan.received_at;
@@ -147,8 +147,7 @@
           ...(Array.isArray(system.steamIds) ? system.steamIds : []),
           ...traces.filter(row => row.service === 'SteamID64').map(row => row.path)
         ].map(String).filter(value => /^\d{17}$/.test(value)));
-        const otherTraces = traces.filter(row => !(row.service === 'SteamID64' && /^\d{17}$/.test(String(row.path || '')))).length;
-        return steamIds.size + otherTraces + (pin.player_discord_id ? 1 : 0);
+        return steamIds.size + (pin.player_discord_id ? 1 : 0);
       }
       if (category.key === 'windows') return windowRows.length + screenCaptures.length;
       if (category.key === 'powershell') return powershellRows.length;
@@ -166,12 +165,12 @@
       '</strong><span>RİSK SKORU</span></div></div></div>' +
       '<div class="report-verdict"><div class="report-verdict-kicker">OTOMATİK DEĞERLENDİRME</div>' +
       '<div class="decision-state"><span>' + (automatic === 'clean' ? '✓' : automatic === 'detected' ? '!' : '△') +
-      '</span><h2>' + esc(L.verdict[scan.verdict] || verdictLabels[automatic] || automatic) + '</h2></div>' +
+      '</span><h2>' + esc(verdictLabels[automatic] || automatic) + '</h2></div>' +
       '<p>' + esc(verdictDescriptions[automatic] || 'Tarama sonucu ve kayıtlar aşağıda listelenmiştir.') +
       '</p>' + (scan.decision ? '<div class="report-manual-decision"><small>Yetkili kararı</small><b>' +
-      esc(L.verdict[scan.decision] || verdictLabels[scan.decision] || scan.decision) + '</b>' +
+      esc(L.decision[scan.decision] || L.verdict[scan.decision] || verdictLabels[scan.decision] || scan.decision) + '</b>' +
       (scan.decision_note ? '<span>' + esc(scan.decision_note) + '</span>' : '') + '</div>' : '') +
-      '<small class="report-score-note">Skor, rapordaki bulguların önem derecelerinden oluşturulmuştur.</small></div>' +
+      '<small class="report-score-note">Bu skor bulgu önemlerine göre oluşturulan bir inceleme göstergesidir; olasılık veya kesin karar değildir.</small></div>' +
       '<div class="report-person"><div class="report-person-head">İNCELENEN KULLANICI</div>' +
       '<div class="report-person-name">' + (pin.player_avatar_url
         ? '<img src="' + esc(pin.player_avatar_url) + '" alt="">'
@@ -201,8 +200,8 @@
       '</nav><p class="report-sidebar-note">Bölüm sayıları raporda bulunan kayıtları gösterir.</p></aside>' +
       '<main class="report-content card"><div class="report-content-head"><div><span class="kicker" id="categoryKicker">BULGULAR</span>' +
       '<h2 id="categoryTitle">Bulgu günlüğü</h2><p id="categoryDescription">' + esc(categories[0].description) +
-      '</p></div><label class="report-search"><span class="sr-only">Bu kategoride ara</span>' +
-      '<input id="reportSearch" type="search" placeholder="Dosya adı, yol veya kayıt ara..." autocomplete="off">' +
+      '</p></div><label class="report-search">' +
+      '<input id="reportSearch" type="search" aria-label="Bu kategoride ara" placeholder="Dosya adı, yol veya kayıt ara..." autocomplete="off">' +
       '<i aria-hidden="true">⌕</i></label></div><div id="categoryContent"></div></main></div>' +
       '<p class="report-footnote">Bir programın bilgisayarda bulunması veya geçmişte çalışmış olması tek başına hile kanıtı değildir. Nihai değerlendirme bulgular birlikte incelenerek yapılmalıdır.</p>';
 
@@ -274,8 +273,6 @@
     }
 
     function renderAccounts(query) {
-      const rows = (Array.isArray(artifacts.accountTraces) ? artifacts.accountTraces : [])
-        .filter(row => filteredText(JSON.stringify(row), query));
       const steamIds = Array.from(new Set([
         ...(Array.isArray(system.steamIds) ? system.steamIds : []),
         ...(Array.isArray(artifacts.accountTraces) ? artifacts.accountTraces
@@ -308,23 +305,11 @@
           esc(pin.player_discord_id) + '</small></span><a class="account-profile-link" href="https://discord.com/users/' +
           encodeURIComponent(pin.player_discord_id) + '" target="_blank" rel="noopener noreferrer">Profili aç ↗</a></div></article>'
         : '';
-      const traceCards = rows.map(row => {
-        const isSteam = row.service === 'SteamID64' && /^\d{17}$/.test(String(row.path || ''));
-        if (isSteam) return '';
-        return '<article class="report-record account-record"><div class="account-record-head"><span class="account-record-icon" aria-hidden="true">♧</span>' +
-          '<span class="record-summary-main"><span class="record-source">' + esc(row.service || 'Hesap izi') +
-          '</span><strong>' + esc(row.present ? 'Hizmet klasörü bulundu' : 'Hizmet klasörü bulunamadı') +
-          '</strong></span><span class="account-present ' + (row.present ? 'yes' : 'no') + '">' +
-          (row.present ? 'İz bulundu' : 'İz yok') + '</span></div>' +
-          (row.path ? '<div class="record-path">' + esc(row.path) + '</div>' : '') + '</article>';
-      }).filter(Boolean);
       const profileCards = (discordProfile ? [discordProfile] : []).concat(steamProfileCards);
-      const allCards = profileCards.concat(traceCards);
-      content.innerHTML = '<div class="report-filterbar"><span>Toplanan hesap izleri <b>' +
-        allCards.length + '</b></span><span>Discord / Steam profilleri ve yerel hizmet izleri</span></div>' +
-        (allCards.length ? '<div class="report-record-list">' + allCards.join('') + '</div>'
-          : '<div class="empty report-empty">Bu raporda hesap izi bulunamadı.</div>') +
-        '<p class="report-category-note">Discord profili PIN oluşturulurken seçilen kullanıcıdır. Steam adı ve avatarı, yalnızca bulunan SteamID64 için herkese açık profil bilgisi mevcutsa gösterilir; aksi durumda SteamID64 ve profil bağlantısı listelenir. Parola, oturum tokenı veya özel profil verisi okunmaz.</p>';
+      content.innerHTML = '<div class="report-filterbar"><span>Hesaplar <b>' +
+        profileCards.length + '</b></span><span>Discord ve Steam</span></div>' +
+        (profileCards.length ? '<div class="report-record-list">' + profileCards.join('') + '</div>'
+          : '<div class="empty report-empty">Bu raporda Discord veya Steam hesabı bulunamadı.</div>');
     }
 
     function renderSystem(query) {
