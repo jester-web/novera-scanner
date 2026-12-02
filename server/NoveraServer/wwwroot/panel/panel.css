@@ -3824,3 +3824,11 @@ aside .side-foot {
     grid-template-columns: 1fr;
   }
 }
+
+.report-right .side-card:nth-child(n+3) { display:none; }
+.report-decision-inline { display:flex; gap:12px; align-items:center; margin-top:14px; padding-top:10px; border-top:1px solid var(--line); color:var(--dim); font-size:10px; }
+.report-decision-inline b { color:var(--fg); font-size:12px; }
+.account-record { align-items:center; }
+.account-record-icon { display:grid; place-items:center; width:30px; height:30px; flex:none; border:1px solid var(--line-2); border-radius:8px; color:var(--accent-2); font-weight:700; }
+.account-record .record-path { margin-top:4px; color:var(--dim); font:11px var(--mono); overflow-wrap:anywhere; }
+.account-present { margin-left:auto; color:var(--dim); font-size:11px; }.account-present.yes { color:var(--ok); }.account-present.no { color:var(--high); }
