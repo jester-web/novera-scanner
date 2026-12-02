@@ -5,50 +5,60 @@
   <meta name="viewport" content="width=device-width,initial-scale=1">
   <title>Overview · Novera Scanner</title>
   <link rel="icon" type="image/png" href="/shared/favicon.png">
-  <link rel="stylesheet" href="/panel.css?v=20261201-novera-1">
+  <link rel="stylesheet" href="/panel.css?v=20261202-overview-viz-1">
 </head>
 <body>
   <main>
-    <div class="content">
+    <div class="content overview-page">
       <div class="overview-top">
-        <div>
-          <h1>Overview</h1>
-          <p>Tarama sonuçlarına genel bakış.</p>
+        <div class="overview-heading">
+          <span class="overview-eyebrow">EKİP PANOSU</span>
+          <h1>Genel bakış</h1>
+          <p>Tarama hareketlerini, sonuç dağılımını ve son kayıtları tek yerde takip et.</p>
         </div>
-        <a class="btn primary" href="/panel/scans.html">＋ Yeni scan</a>
+        <div class="overview-top-actions">
+          <span class="overview-live"><i aria-hidden="true"></i>Otomatik güncelleniyor</span>
+          <a class="btn primary" href="/panel/scans.html"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg>Yeni tarama</a>
+        </div>
       </div>
 
       <div class="overview-stats">
-        <div class="card stat"><span>Total scans</span><strong id="total">0</strong><em id="week">0 this week</em></div>
-        <div class="card stat"><span>Detections</span><strong id="detected">0</strong><em>All time</em></div>
-        <div class="card stat"><span>Clean scans</span><strong id="clean">0</strong><em>All time</em></div>
-        <div class="card stat"><span>Detection rate</span><strong id="rate">0%</strong><em>—</em></div>
+        <article class="card stat overview-stat"><div class="overview-stat-label"><span>Kayıtlı tarama</span><i class="overview-stat-icon" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M7 3h7l5 5v13H5V3h2Zm6 1v5h5M8 13h8M8 17h8"/></svg></i></div><strong id="total">0</strong><em>Son 500 PIN kaydı</em></article>
+        <article class="card stat overview-stat"><div class="overview-stat-label"><span>Tamamlanan rapor</span><i class="overview-stat-icon" aria-hidden="true"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="m8 12 2.5 2.5L16 9"/></svg></i></div><strong id="completed">0</strong><em><b id="week">0</b> son 7 günde</em></article>
+        <article class="card stat overview-stat"><div class="overview-stat-label"><span>Eşleşme</span><i class="overview-stat-icon overview-icon-high" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="m10.3 4.3-8 14A2 2 0 0 0 4 21h16a2 2 0 0 0 1.7-2.7l-8-14a2 2 0 0 0-3.4 0Z"/><path d="M12 9v4m0 4h.01"/></svg></i></div><strong id="detected">0</strong><em>Tespit veya yetkili kararı</em></article>
+        <article class="card stat overview-stat"><div class="overview-stat-label"><span>Tespit oranı</span><i class="overview-stat-icon overview-icon-rate" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M4 18V6m0 12h16M8 15l4-4 3 2 5-6"/></svg></i></div><strong id="rate">0%</strong><em>Tamamlanan raporlar içinde</em></article>
       </div>
 
       <div class="overview-columns">
         <section class="card overview-chart">
-          <div class="card-head">
-            <div><b>SCAN ACTIVITY</b><p>Last 30 days</p></div>
-            <strong id="activityTotal">0</strong>
+          <div class="overview-chart-head">
+            <div class="overview-section-title"><span class="overview-eyebrow">AKTİVİTE</span><h2>Tarama trendi</h2><p id="chartRangeLabel">Son 30 gün · günlük rapor sayısı</p></div>
+            <div class="overview-chart-tools">
+              <div class="overview-chart-total"><strong id="activityTotal">0</strong><span>rapor</span></div>
+              <div class="chart-ranges" id="chartRanges" role="group" aria-label="Grafik tarih aralığı"><button type="button" data-days="7" aria-pressed="false">7 gün</button><button type="button" data-days="30" class="active" aria-pressed="true">30 gün</button></div>
+            </div>
           </div>
-          <div class="chart-grid" id="chart"></div>
+          <div class="chart-wrap"><div class="chart-grid" id="chart" aria-label="Tamamlanan raporların günlük dağılımı"></div><div class="chart-empty" id="chartEmpty" hidden>Bu aralıkta tamamlanmış rapor yok.</div></div>
+          <div class="chart-legend"><span><i class="legend-dot clean"></i>Temiz</span><span><i class="legend-dot suspicious"></i>Şüpheli</span><span><i class="legend-dot detected"></i>Eşleşme</span><span><i class="legend-dot other"></i>Diğer</span></div>
+          <p class="chart-scope-note">Grafik, bu panelin erişebildiği son 500 PIN kaydı içinden hesaplanır.</p>
         </section>
         <section class="card distribution">
-          <div class="card-head"><b>VERDICT DISTRIBUTION</b></div>
-          <div class="donut"><strong id="donutTotal">0</strong><span>total scans</span></div>
+          <div class="overview-section-title"><span class="overview-eyebrow">SONUÇLAR</span><h2>Tarama dağılımı</h2><p>Yüklenen son kayıtların durumu</p></div>
+          <div class="donut" id="donut" role="img" aria-label="Tarama sonuçlarının dağılımı"><div class="donut-center"><strong id="donutTotal">0</strong><span>kayıt</span></div></div>
           <div class="legend">
-            <span>● Clean <b id="lClean">0</b></span>
-            <span>● Suspicious <b id="lSuspicious">0</b></span>
-            <span>● Detected <b id="lDetected">0</b></span>
-            <span>● Pending <b id="lPending">0</b></span>
+            <span><i class="legend-dot clean"></i>Temiz rapor <b id="lClean">0</b></span>
+            <span><i class="legend-dot suspicious"></i>Şüpheli <b id="lSuspicious">0</b></span>
+            <span><i class="legend-dot detected"></i>Eşleşme <b id="lDetected">0</b></span>
+            <span><i class="legend-dot active"></i>Devam ediyor <b id="lActive">0</b></span>
+            <span><i class="legend-dot other"></i>Diğer / sonuçsuz <b id="lOther">0</b></span>
           </div>
         </section>
       </div>
 
       <section class="card latest">
-        <div class="card-head">
-          <b>LATEST ACTIVITY</b>
-          <a href="/panel/scans.html">All scans →</a>
+        <div class="latest-head">
+          <div class="overview-section-title"><span class="overview-eyebrow">SON HAREKETLER</span><h2>Son taramalar</h2><p>En yeni PIN kayıtları ve rapor durumları</p></div>
+          <a class="latest-link" href="/panel/scans.html">Tüm taramaları gör <span aria-hidden="true">→</span></a>
         </div>
         <div class="table-wrap">
           <table>
@@ -73,6 +83,6 @@
     </div>
   </main>
   <script src="/panel.js?v=20261201-novera-1"></script>
-  <script src="/overview.js?v=20261201-novera-1"></script>
+  <script src="/overview.js?v=20261202-overview-viz-1"></script>
 </body>
 </html>
