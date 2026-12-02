@@ -4317,6 +4317,9 @@ aside .side-foot {
 .report-page .account-record-icon .report-icon { width:16px; height:16px; }
 .report-page .account-avatar-fallback[hidden] { display:none !important; }
 .report-page .report-account-list .account-record-head small { overflow-wrap:anywhere; }
+.report-page .report-account-list .steam-profile-link { color:var(--low); font-size:10px; }
+.report-page .report-account-list .steam-profile-link a { color:inherit; text-decoration:underline; text-underline-offset:2px; }
+.report-page .report-account-list .steam-profile-link a:hover { color:#d6e2ff; }
 @media (max-width:520px) {
   .report-page .report-account-list { padding:10px; }
   .report-page .report-account-list .report-record.account-profile { width:100%; }

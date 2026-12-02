@@ -315,9 +315,11 @@
         const profile = steamProfiles.find(item => String(item.steamId) === id) || {};
         const avatarUrl = /^https:\/\/[^/]*(steamcdn-a\.akamaihd\.net|steamstatic\.com)\//i.test(String(profile.avatarUrl || ''))
           ? profile.avatarUrl : '';
+        const profileUrl = 'https://steamcommunity.com/profiles/' + id;
         return '<article class="report-record account-profile"><div class="account-record-head">' + avatarMarkup(avatarUrl) +
           '<span class="record-summary-main"><span class="record-source">Steam profili</span><strong>' +
-          esc(profile.personaName || 'SteamID64 ' + id) + '</strong><small class="dim mono">' + esc(id) +
+          esc(profile.personaName || 'Steam hesabı') + '</strong><small class="steam-profile-link"><a href="' +
+          esc(profileUrl) + '" target="_blank" rel="noopener noreferrer">Steam profilini aç ↗</a>' +
           '</small></span></div></article>';
       });
       const discordSearchText = [pin.player_name, pin.label, pin.player_discord_id].join(' ');
