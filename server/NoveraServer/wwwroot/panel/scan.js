@@ -1,47 +1,357 @@
 (async () => {
   const { esc, api, fmt, L, badge } = Novera;
   await Novera.shell('scans', { title: 'Rapor', actions: '<a class="btn" href="/">← Geri dön</a>' });
+
   const page = document.getElementById('page');
   const id = new URLSearchParams(location.search).get('id');
-  const sevOrder = { high: 0, medium: 1, low: 2, info: 3 };
-  const sysLabels = { machineName: 'Bilgisayar adı', userName: 'Windows kullanıcısı', os: 'İşletim sistemi', build: 'Build', elevated: 'Yönetici izniyle çalıştı', bootTime: 'Son açılış', installDate: 'Format tarihi', uptimeMinutes: 'Açık kalma (dk)', hwid: 'HWID özeti', secureBoot: 'Secure Boot', testSigning: 'Test-signing', integrityChecks: 'Sürücü imza denetimi', manufacturer: 'Üretici', model: 'Model', biosVersion: 'BIOS', prefetch: 'Prefetch', usbStorageDevices: 'USB depolama aygıtları', pciDevices: 'PCI aygıtları', hvciEnabled: 'HVCI', hypervisor: 'Sanal makine', fivemRunning: 'FiveM açıktı', fivemPath: 'FiveM klasörü', steamIds: 'Steam hesapları', timeZone: 'Saat dilimi', scannerVersion: 'Tarayıcı sürümü' };
-  const artLabels = { processes: 'İşlemler', drivers: 'Sürücüler', fivemModules: 'FiveM modülleri', hooks: 'Hook kontrolü', memoryRegions: 'Bellek bölgeleri', prefetch: 'Prefetch', bam: 'BAM', userAssist: 'UserAssist', muiCache: 'MUICache', compatStore: 'Compat. Store', shimcache: 'Shimcache', amcache: 'Amcache', suspiciousFiles: 'İncelenen dosyalar', recent: 'Son açılanlar', fivemFolders: 'FiveM klasörleri', fivemRpf: 'RPF dosyaları', eventLog: 'Olay günlüğü', apiAnalysis: 'API analizi', recycleBin: 'Çöp kutusu', defenderEvents: 'Defender olayları', hardware: 'Donanım', accountTraces: 'Hesap izleri' };
+  const severityOrder = { high: 0, medium: 1, low: 2, info: 3 };
+  const systemLabels = {
+    machineName: 'Bilgisayar adı', userName: 'Windows kullanıcısı', os: 'İşletim sistemi', build: 'Windows build',
+    elevated: 'Yönetici izni', bootTime: 'Son açılış', installDate: 'Windows kurulum tarihi',
+    uptimeMinutes: 'Açık kalma (dk)', hwid: 'HWID özeti', secureBoot: 'Secure Boot',
+    testSigning: 'Test-signing', integrityChecks: 'Sürücü imza denetimi', manufacturer: 'Üretici',
+    model: 'Model', biosVersion: 'BIOS sürümü', prefetch: 'Prefetch durumu',
+    usbStorageDevices: 'USB depolama aygıtı sayısı', pciDevices: 'PCI aygıtı sayısı',
+    hvciEnabled: 'HVCI', hypervisor: 'Sanal makine', fivemRunning: 'Tarama sırasında FiveM açıktı',
+    fivemPath: 'FiveM klasörü', fivemModsRpfCount: 'FiveM mods içindeki RPF sayısı',
+    discordRunning: 'Tarama sırasında Discord açıktı', steamIds: 'Bulunan SteamID64 değerleri',
+    timeZone: 'Saat dilimi', scannerVersion: 'Tarayıcı sürümü'
+  };
+  const artifactLabels = {
+    processes: 'Çalışan işlemler', drivers: 'Yüklü sürücüler', fivemModules: 'FiveM modülleri',
+    hooks: 'Hook kayıtları', memoryRegions: 'Bellek bölgeleri', prefetch: 'Prefetch kayıtları',
+    bam: 'BAM kayıtları', userAssist: 'UserAssist kayıtları', muiCache: 'MUICache kayıtları',
+    compatStore: 'Compat. Store kayıtları', shimcache: 'Shimcache kayıtları',
+    amcache: 'Amcache kayıtları', suspiciousFiles: 'İncelenen dosyalar', recent: 'Son açılan dosyalar',
+    fivemFolders: 'FiveM klasörleri', fivemRpf: 'RPF dosyaları', fivemMods: 'FiveM mods klasörleri',
+    eventLog: 'Windows olay günlüğü', apiAnalysis: 'API analiz kayıtları', recycleBin: 'Geri dönüşüm kutusu',
+    defenderEvents: 'Defender olayları', hardware: 'Donanım kayıtları', accountTraces: 'Hesap izleri'
+  };
+  const fieldLabels = {
+    name: 'Ad', path: 'Yol', pid: 'PID', started: 'Başlangıç zamanı', window: 'Pencere başlığı',
+    onDisk: 'Dosya diskte mevcut', exists: 'Dosya mevcut', present: 'İz bulundu',
+    service: 'Hizmet', type: 'Tür', count: 'Sayı', event: 'Olay', time: 'Zaman',
+    detail: 'Ayrıntı', message: 'Mesaj', opened: 'Son açılma', lastRun: 'Son çalıştırılma',
+    runCount: 'Çalıştırılma sayısı', modified: 'Değiştirilme', deleted: 'Silinme zamanı',
+    size: 'Boyut', sid: 'Windows SID', hash: 'Hash', sha256: 'SHA-256',
+    module: 'Modül', address: 'Adres', location: 'Konum', files: 'Dosya sayısı',
+    rpf: 'RPF sayısı', source: 'Kaynak', status: 'Durum', durationMs: 'Süre (ms)',
+    order: 'Sıra', user: 'Kullanıcı'
+  };
   const categories = [
-    ['findings', '◉', 'Bulgular', []], ['operations', '⌁', 'İşlemler', ['processes', 'drivers', 'fivemModules', 'hooks', 'memoryRegions']], ['events', '≡', 'Olay günlüğü', ['eventLog', 'defenderEvents']], ['recent', '▤', 'Son dosyalar', ['recent', 'prefetch', 'bam', 'userAssist', 'muiCache', 'compatStore', 'shimcache', 'amcache']], ['powershell', '›_', 'PowerShell', ['powershell', 'powershellHistory']], ['windows', '▣', 'Pencereler & ekran', ['windows', 'windowHistory', 'screenshots']], ['accounts', '♧', 'Hesaplar', ['accountTraces']], ['rpf', '▱', 'RPF', ['fivemRpf']], ['system', '⚙', 'Sistem & oturum', []], ['fivem', '▣', 'FiveM', ['fivemFolders', 'fivemRpf', 'fivemMods']]
+    { key: 'findings', icon: '◉', label: 'Bulgular', title: 'Bulgu günlüğü', description: 'Önem derecesine göre sıralanmış tarama bulguları.' },
+    { key: 'operations', icon: '⌁', label: 'İşlemler', title: 'İşlemler ve bellek', description: 'İşlem, sürücü, FiveM modülü ve bellek inceleme kayıtları.', sources: ['processes', 'drivers', 'fivemModules', 'hooks', 'memoryRegions', 'apiAnalysis'] },
+    { key: 'events', icon: '≡', label: 'Olay günlüğü', title: 'Windows olayları', description: 'Tarama raporundaki Windows ve Defender olay kayıtları.', sources: ['eventLog', 'defenderEvents'] },
+    { key: 'recent', icon: '▤', label: 'Son dosyalar', title: 'Dosya ve kullanım izleri', description: 'Son açılan dosyalar ve Windows adli iz kayıtları.', sources: ['suspiciousFiles', 'recent', 'prefetch', 'bam', 'userAssist', 'muiCache', 'compatStore', 'shimcache', 'amcache', 'recycleBin'] },
+    { key: 'powershell', icon: '›_', label: 'PowerShell', title: 'PowerShell kayıtları', description: 'Bu tarayıcı sürümü PowerShell geçmişi toplamıyor.' },
+    { key: 'windows', icon: '▣', label: 'Pencereler & ekran', title: 'Pencereler ve ekran', description: 'İşlem taramasında alınan pencere başlıkları. Bu sürüm ekran görüntüsü kaydetmez.' },
+    { key: 'accounts', icon: '♧', label: 'Hesap izleri', title: 'Hesap izleri', description: 'Tarayıcının kontrol ettiği hizmet klasörleri ve bulduğu SteamID64 değerleri.' },
+    { key: 'hardware', icon: '▱', label: 'Donanım', title: 'Donanım kayıtları', description: 'Tarama raporunda bulunan USB depolama ve PCI aygıt sayımları.', sources: ['hardware'] },
+    { key: 'rpf', icon: '▧', label: 'RPF', title: 'RPF dosyaları', description: 'FiveM klasörlerinde raporlanan RPF dosyaları.', sources: ['fivemRpf'] },
+    { key: 'system', icon: '⚙', label: 'Sistem & oturum', title: 'Sistem ve oturum özeti', description: 'İstemcinin tarama raporunda gönderdiği sistem alanları.' },
+    { key: 'fivem', icon: '▣', label: 'FiveM özeti', title: 'FiveM özeti', description: 'FiveM durumu, klasörleri, modülleri ve RPF kayıtları.', sources: ['fivemFolders', 'fivemRpf', 'fivemMods', 'fivemModules'] }
   ];
-  const val = v => v === true ? 'Evet' : v === false ? 'Hayır' : (v === null || v === undefined || v === '') ? '—' : (typeof v === 'string' && /^\d{4}-\d{2}-\d{2}T/.test(v)) ? fmt(v) : Array.isArray(v) ? v.map(x => typeof x === 'string' && /^\d{4}-/.test(x) ? fmt(x) : x).join(', ') : typeof v === 'object' ? JSON.stringify(v) : String(v);
-  const sumRows = (arts, keys) => keys.reduce((n, key) => n + (Array.isArray(arts[key]) ? arts[key].length : 0), 0);
+
+  const valueText = value => {
+    if (value === true) return 'Evet';
+    if (value === false) return 'Hayır';
+    if (value === null || value === undefined || value === '') return '—';
+    if (Array.isArray(value)) return value.length ? value.map(valueText).join(', ') : '—';
+    if (typeof value === 'object') return JSON.stringify(value);
+    if (typeof value === 'string' && /^\d{4}-\d{2}-\d{2}T/.test(value)) return fmt(value);
+    return String(value);
+  };
+  const prettyField = key => fieldLabels[key] || key;
+  const nonEmptyRows = (artifacts, sources) => sources.flatMap(source =>
+    (Array.isArray(artifacts[source]) ? artifacts[source] : []).map(row => ({ source, row }))
+  );
+  const allArtifactCount = artifacts => Object.values(artifacts).reduce((total, rows) =>
+    total + (Array.isArray(rows) ? rows.length : 0), 0);
   let timer;
-  async function load() { clearTimeout(timer); try { const data = await api(`/api/scans/${encodeURIComponent(id)}`); if (!data.report) { renderWaiting(data.pin); timer = setTimeout(load, data.pin.status === 'aborted' ? 4000 : 2000); return; } render(data); } catch (err) { page.innerHTML = `<div class="card empty">${esc(err.message)}</div>`; } }
-  function renderWaiting(pin) { const progress = pin.progress || 0; page.innerHTML = `<div class="card report-waiting"><div class="report-waiting-pin"><span class="pin-cell">${esc(pin.pin)}</span>${badge(pin.status, L.status[pin.status] || pin.status, true)}</div><strong>%${esc(progress)}</strong><div class="progress"><i style="width:${Math.max(3, progress)}%"></i></div><p>${esc(pin.status === 'scanning' ? 'Oyuncu taramayı başlattı. Rapor hazırlandığında bu sayfa yenilenecek.' : pin.status === 'aborted' ? 'Tarama tamamlanmadan durdu.' : 'Rapor henüz yok.')}</p></div>`; }
-  function render({ pin, scan, history, report }) {
-    document.title = `Tarama raporu · ${pin.player_name || pin.label || pin.pin}`;
-    const sys = report.system || {}, arts = report.artifacts || {};
-    const findings = (report.findings || []).slice().sort((a, b) => (sevOrder[a.severity] ?? 9) - (sevOrder[b.severity] ?? 9));
-    const automatic = report.automaticDecision || scan.verdict, risk = calcRisk(scan.high, scan.medium, scan.low);
-    const verdictText = { detected: 'Bilinen bir imzayla eşleşme ya da yüksek önemli bulgu var.', suspicious: 'Kesin eşleşme yok, ama incelenmesi gereken bulgular var.', clean: 'Bilinen imzalarla eşleşme bulunmadı.' };
-    const count = s => findings.filter(f => f.severity === s).length;
-    const categoryCount = key => key === 'findings' ? findings.length : key === 'system' ? Object.keys(sys).length : key === 'accounts' && Array.isArray(sys.steamIds) ? Math.max(sumRows(arts, categories.find(c => c[0] === key)?.[3] || []), sys.steamIds.length) : sumRows(arts, categories.find(c => c[0] === key)?.[3] || []);
-    page.innerHTML = `
-      <div class="report-topline"><div><span class="kicker">TARAMA RAPORU</span><h1>${esc(pin.player_name || pin.label || 'Oyuncu')}</h1></div><div class="report-top-actions"><span class="report-pin">PIN: ${esc(pin.pin)}</span><a class="btn" href="/">← Geri dön</a></div></div>
-      <section class="report-hero card">
-        <div class="report-score"><div class="score-ring risk-${esc(automatic)}" style="--risk:${risk}%"><strong>${Math.round(risk)}</strong><small>/ 100</small><span>SCANNER RISK<br>PUANI</span></div></div>
-        <div class="report-verdict"><span class="verdict-icon">${automatic === 'clean' ? '✓' : automatic === 'detected' ? '!' : '△'}</span><h2>${esc(L.verdict[scan.verdict] || scan.verdict)}</h2><p>${esc(verdictText[scan.verdict] || '')}</p><small>Bu puan aşağıdaki bulgular birlikte değerlendirilerek oluşturuldu.</small></div>
-        <div class="report-person"><div class="report-person-head">İNCELENEN KULLANICI</div><div class="report-person-name">${pin.player_avatar_url ? `<img src="${esc(pin.player_avatar_url)}" alt="">` : '<span class="avatar-fallback">?</span>'}<b>${esc(pin.player_name || pin.label || '—')}</b></div><div class="report-person-line"><span>İşletim sistemi</span><b>${esc(sys.os || '—')}</b></div><div class="report-person-line"><span>Tamamlandı</span><b>${esc(fmt(report.finishedAt || scan.received_at))}</b></div></div>
-        <div class="report-stats"><div><small>Bulgu kaydı</small><b>${findings.length}</b></div><div><small>Tespit</small><b>${scan.high || 0}</b></div><div><small>Uyarı</small><b>${scan.medium || 0}</b></div><div><small>İşlem</small><b>${Object.values(arts).filter(Array.isArray).reduce((n, rows) => n + rows.length, 0)}</b></div></div>
-      </section>
-      <div class="report-layout"><aside class="report-sidebar"><div class="report-sidebar-title">İnceleme alanları <span>10 bölüm</span></div><nav id="reportMenu" class="report-menu">${categories.map(([key, icon, label], i) => `<button class="${key === 'findings' ? 'active' : ''}" data-category="${key}"><small>${String(i + 1).padStart(2, '0')}</small><i>${icon}</i><span>${label}</span><b>${categoryCount(key)}</b></button>`).join('')}</nav></aside><main class="report-content card"><div class="report-content-head"><div><span class="kicker" id="categoryKicker">BULGULAR</span><h2 id="categoryTitle">Bulgu günlüğü</h2><p id="categoryDescription">${findings.length} doğrulanmış sinyal, bellek eşleşmesi ve disk artefact'i.</p></div><div class="report-search"><input id="reportSearch" placeholder="Dosya adı, yol, hash veya anahtar ara..."><span>⌕</span></div></div><div id="categoryContent"></div></main><aside class="report-right"><section class="card side-card"><div class="side-card-head"><h3>Tarama</h3></div><div class="side-kv"><span>PIN</span><b class="mono">${esc(pin.pin)}</b><span>Oyuncu</span><b>${esc(pin.player_name || pin.label || '—')}</b><span>Süre</span><b>${report.durationMs ? esc((report.durationMs / 1000).toFixed(1)) + ' sn' : '—'}</b><span>Tamamlandı</span><b>${esc(fmt(report.finishedAt || scan.received_at))}</b></div></section><section class="card side-card"><div class="side-card-head"><h3>HWID geçmişi</h3><span>${history.length}</span></div>${history.length ? `<div class="side-history">${history.slice(0, 8).map(h => `<a href="/panel/scan.html?id=${encodeURIComponent(h.id)}"><b>${esc(h.player_name || h.label || h.pin || 'Tarama')}</b><small>${esc(fmt(h.received_at))}</small></a>`).join('')}</div>` : '<div class="empty side-empty">Bu bilgisayar daha önce taranmamış.</div>'}</section><section class="card side-card"><div class="side-card-head"><h3>Sistem</h3><span>${Object.keys(sys).length}</span></div><div class="side-kv side-kv-compact">${Object.entries(sys).slice(0, 8).map(([k, v]) => `<span>${esc(sysLabels[k] || k)}</span><b>${esc(val(v))}</b>`).join('')}</div></section><section class="card side-card"><div class="side-card-head"><h3>FiveM özeti</h3></div><div class="side-kv side-kv-compact"><span>Mods RPF</span><b>${esc(sys.fivemModsRpfCount ?? 0)}</b><span>FiveM yolu</span><b class="mono">${esc(sys.fivemPath || 'Bulunamadı')}</b><span>Discord süreci</span><b>${sys.discordRunning ? 'Açık' : 'Bulunamadı'}</b></div></section></aside></div>
-      <p class="report-footnote">Bir programın geçmişte çalışmış olması ya da bilgisayarda bulunması tek başına hile kanıtı değildir. Kararı bulguların tamamına bakarak ver.</p>`;
-    const menu = document.getElementById('reportMenu'), content = document.getElementById('categoryContent'), search = document.getElementById('reportSearch');
-    let selected = 'findings';
-    const renderFindings = filter => { const list = filter ? findings.filter(f => [f.title, f.detail, f.path, f.module, f.signature].join(' ').toLowerCase().includes(filter)) : findings; content.innerHTML = `<div class="report-filterbar"><span>Tümü <b>${list.length}</b></span><span>⚠ High <b>${count('high')}</b></span><span>△ Uyarılar <b>${count('medium')}</b></span></div>${list.length ? `<div class="report-finding-list">${list.map(f => `<article class="report-finding severity-${esc(f.severity)}"><div class="report-finding-mark">${f.severity === 'high' ? '!' : '△'}</div><div class="report-finding-body"><div class="report-finding-tags">${badge(f.severity, L.sev[f.severity] || f.severity)}${f.module ? `<span>${esc(f.module)}</span>` : ''}</div><strong>${esc(f.title || 'Bulgu')}</strong>${f.detail ? `<p>${esc(f.detail)}</p>` : ''}${f.path ? `<code>${esc(f.path)}</code>` : ''}</div><span class="report-finding-state">✓⌄</span></article>`).join('')}</div>` : '<div class="empty">Bu kategoride gerçek kayıt bulunamadı.</div>'}`; };
-    const renderRecords = (key, filter) => { const keys = categories.find(c => c[0] === key)?.[3] || [], rows = keys.flatMap(source => (Array.isArray(arts[source]) ? arts[source].map(row => ({ source, row })) : [])), list = filter ? rows.filter(x => JSON.stringify(x.row).toLowerCase().includes(filter)) : rows; content.innerHTML = `<div class="report-filterbar"><span>${esc(categories.find(c => c[0] === key)?.[2] || key)} <b>${list.length}</b></span><span>Gerçek kayıtlar</span></div>${list.length ? `<div class="report-record-list">${list.slice(0, 2000).map(x => `<article class="report-record"><div><span class="record-source">${esc(artLabels[x.source] || x.source)}</span><strong>${esc(Object.values(x.row).slice(0, 2).map(val).join(' · ') || 'Kayıt')}</strong></div><div class="record-values">${Object.entries(x.row).slice(0, 8).map(([k, v]) => `<span><small>${esc(k)}</small>${esc(val(v))}</span>`).join('')}</div></article>`).join('')}</div>` : '<div class="empty">Bu kategoride gerçek kayıt bulunamadı.</div>'}`; };
-    const renderSystem = () => { content.innerHTML = `<div class="report-filterbar"><span>Sistem & oturum <b>${Object.keys(sys).length}</b></span></div><div class="report-system-grid">${Object.entries(sys).map(([k, v]) => `<div><small>${esc(sysLabels[k] || k)}</small><b>${esc(val(v))}</b></div>`).join('')}</div>${history.length ? `<h3 class="report-subtitle">Oturum ayrıntıları</h3><div class="report-record-list">${history.map(h => `<a class="report-record" href="/panel/scan.html?id=${encodeURIComponent(h.id)}"><div><span class="record-source">Önceki tarama</span><strong>${esc(h.player_name || h.label || h.pin || 'Tarama')}</strong></div><span>${esc(fmt(h.received_at))}</span></a>`).join('')}</div>` : ''}`; };
-    const select = key => { selected = key; menu.querySelectorAll('button').forEach(b => b.classList.toggle('active', b.dataset.category === key)); const cat = categories.find(c => c[0] === key); document.getElementById('categoryKicker').textContent = (cat?.[2] || key).toUpperCase(); document.getElementById('categoryTitle').textContent = key === 'findings' ? 'Bulgu günlüğü' : cat?.[2] || key; document.getElementById('categoryDescription').textContent = key === 'findings' ? `${findings.length} doğrulanmış sinyal, bellek eşleşmesi ve disk artefact'i.` : 'Bu bölümde tarama sırasında gerçekten toplanan kayıtlar listelenir.'; const q = search.value.trim().toLowerCase(); key === 'findings' ? renderFindings(q) : key === 'system' ? renderSystem() : renderRecords(key, q); };
-    menu.addEventListener('click', e => { const b = e.target.closest('button[data-category]'); if (b) select(b.dataset.category); });
-    search.addEventListener('input', () => select(selected));
-    renderFindings('');
+
+  async function load() {
+    clearTimeout(timer);
+    try {
+      const data = await api('/api/scans/' + encodeURIComponent(id));
+      if (!data.report) {
+        renderWaiting(data.pin);
+        timer = setTimeout(load, data.pin.status === 'aborted' ? 4000 : 2000);
+        return;
+      }
+      render(data);
+    } catch (error) {
+      page.innerHTML = '<div class="card empty">' + esc(error.message) + '</div>';
+    }
   }
-  function calcRisk(high, medium, low) { const h = Number(high) || 0, m = Number(medium) || 0, l = Number(low) || 0; const highScore = h <= 0 ? 0 : h === 1 ? 45 : h === 2 ? 70 : h === 3 ? 85 : 85 + (h - 3) * 7; const medScore = m <= 0 ? 0 : m === 1 ? 14 : m === 2 ? 24 : Math.min(45, 24 + (m - 2) * 5); return Math.min(100, (h === 0 ? Math.min(55, medScore + Math.min(12, l * 2)) : highScore + medScore + Math.min(12, l * 2))); }
+
+  function renderWaiting(pin) {
+    const progress = Number(pin.progress) || 0;
+    const message = pin.status === 'scanning'
+      ? 'Tarama başladı. Rapor hazırlandığında bu sayfa otomatik yenilenecek.'
+      : pin.status === 'aborted' ? 'Tarama tamamlanmadan durdu.' : 'Rapor henüz hazır değil.';
+    page.innerHTML = '<section class="card report-waiting"><div class="report-waiting-pin"><span class="pin-cell">' +
+      esc(pin.pin) + '</span>' + badge(pin.status, L.status[pin.status] || pin.status, true) +
+      '</div><strong>%' + esc(progress) + '</strong><div class="progress"><i style="width:' +
+      Math.max(3, Math.min(100, progress)) + '%"></i></div><p>' + esc(message) + '</p></section>';
+  }
+
+  function render(data) {
+    const { pin, scan, history = [], report } = data;
+    const system = report.system || {};
+    const artifacts = report.artifacts || {};
+    const findings = (report.findings || []).slice().sort((a, b) =>
+      (severityOrder[a.severity] ?? 9) - (severityOrder[b.severity] ?? 9)
+    );
+    const automatic = report.automaticDecision || scan.verdict || 'suspicious';
+    const risk = Number.isFinite(Number(report.riskScore)) ? Math.max(0, Math.min(100, Number(report.riskScore))) : 0;
+    const counts = {
+      high: findings.filter(item => item.severity === 'high').length,
+      medium: findings.filter(item => item.severity === 'medium').length,
+      low: findings.filter(item => item.severity === 'low').length
+    };
+    const verdictLabels = { detected: 'Eşleşme var', suspicious: 'Şüpheli', clean: 'Temiz' };
+    const verdictDescriptions = {
+      detected: 'Tarama raporunda yüksek önem dereceli bulgu veya eşleşme bulunuyor.',
+      suspicious: 'Kesin eşleşme yok; incelenmesi gereken uyarılar bulunuyor.',
+      clean: 'Tarama raporunda bilinen imzalarla eşleşme bulunmadı.'
+    };
+    const playerName = pin.player_name || pin.label || 'Bilinmeyen kullanıcı';
+    const completedAt = report.finishedAt || scan.received_at;
+    const windowRows = (Array.isArray(artifacts.processes) ? artifacts.processes : [])
+      .filter(row => typeof row.window === 'string' && row.window.trim());
+
+    function categoryRows(category) {
+      if (category.key === 'windows') return windowRows.map(row => ({ source: 'processes', row }));
+      return nonEmptyRows(artifacts, category.sources || []);
+    }
+
+    function categoryCount(category) {
+      if (category.key === 'findings') return findings.length;
+      if (category.key === 'system') return Object.keys(system).length;
+      if (category.key === 'accounts') return Array.isArray(artifacts.accountTraces) ? artifacts.accountTraces.length : 0;
+      if (category.key === 'windows') return windowRows.length;
+      if (category.key === 'powershell') return null;
+      return categoryRows(category).length;
+    }
+
+    page.innerHTML =
+      '<div class="report-topline"><div class="report-heading"><span class="kicker">TARAMA RAPORU</span>' +
+      '<h1>' + esc(playerName) + '</h1><span class="report-heading-meta">PIN ' + esc(pin.pin) +
+      ' <i>·</i> ' + esc(fmt(completedAt)) + '</span></div><div class="report-top-actions">' +
+      '<span class="report-pin">PIN: ' + esc(pin.pin) + '</span><a class="btn" href="/">← Geri dön</a></div></div>' +
+      '<section class="report-hero card decision-' + esc(automatic) + '">' +
+      '<div class="report-score"><div class="score-ring risk-' + esc(automatic) +
+      '" style="--risk:' + risk + '%"><strong>' + Math.round(risk) + '</strong><small>/ 100</small>' +
+      '<span>RİSK<br>SKORU</span></div></div>' +
+      '<div class="report-verdict"><div class="report-verdict-kicker">OTOMATİK DEĞERLENDİRME</div>' +
+      '<div class="decision-state"><span>' + (automatic === 'clean' ? '✓' : automatic === 'detected' ? '!' : '△') +
+      '</span><h2>' + esc(L.verdict[scan.verdict] || verdictLabels[automatic] || automatic) + '</h2></div>' +
+      '<p>' + esc(verdictDescriptions[automatic] || 'Tarama sonucu ve kayıtlar aşağıda listelenmiştir.') +
+      '</p>' + (scan.decision ? '<div class="report-manual-decision"><small>Yetkili kararı</small><b>' +
+      esc(L.verdict[scan.decision] || verdictLabels[scan.decision] || scan.decision) + '</b>' +
+      (scan.decision_note ? '<span>' + esc(scan.decision_note) + '</span>' : '') + '</div>' : '') +
+      '<small class="report-score-note">Skor, rapordaki bulguların önem derecelerinden oluşturulmuştur.</small></div>' +
+      '<div class="report-person"><div class="report-person-head">İNCELENEN KULLANICI</div>' +
+      '<div class="report-person-name">' + (pin.player_avatar_url
+        ? '<img src="' + esc(pin.player_avatar_url) + '" alt="">'
+        : '<span class="avatar-fallback">?</span>') + '<b>' + esc(playerName) + '</b></div>' +
+      '<div class="report-person-line"><span>İşletim sistemi</span><b>' + esc(system.os || '—') + '</b></div>' +
+      '<div class="report-person-line"><span>Tamamlandı</span><b>' + esc(fmt(completedAt)) + '</b></div></div>' +
+      '<div class="report-stats"><div><small>Bulgu kaydı</small><b>' + findings.length +
+      '</b></div><div><small>Yüksek</small><b class="stat-high">' + (scan.high ?? counts.high) +
+      '</b></div><div><small>Orta</small><b class="stat-medium">' + (scan.medium ?? counts.medium) +
+      '</b></div><div><small>Toplanan kayıt</small><b>' + allArtifactCount(artifacts) + '</b></div></div></section>' +
+      '<div class="report-layout"><aside class="report-sidebar"><div class="report-sidebar-title">İNCELEME ALANLARI' +
+      '<span>' + categories.length + ' bölüm</span></div><nav id="reportMenu" class="report-menu" aria-label="Rapor kategorileri">' +
+      categories.map((category, index) => '<button type="button" class="' + (index === 0 ? 'active' : '') +
+        '" data-category="' + esc(category.key) + '" aria-pressed="' + (index === 0 ? 'true' : 'false') +
+        '"><small>' + String(index + 1).padStart(2, '0') + '</small><i aria-hidden="true">' + category.icon +
+        '</i><span>' + esc(category.label) + '</span><b>' +
+        (categoryCount(category) === null ? '—' : categoryCount(category)) + '</b></button>').join('') +
+      '</nav><p class="report-sidebar-note">Bölüm sayıları raporda bulunan kayıtları gösterir.</p></aside>' +
+      '<main class="report-content card"><div class="report-content-head"><div><span class="kicker" id="categoryKicker">BULGULAR</span>' +
+      '<h2 id="categoryTitle">Bulgu günlüğü</h2><p id="categoryDescription">' + esc(categories[0].description) +
+      '</p></div><label class="report-search"><span class="sr-only">Bu kategoride ara</span>' +
+      '<input id="reportSearch" type="search" placeholder="Dosya adı, yol veya kayıt ara..." autocomplete="off">' +
+      '<i aria-hidden="true">⌕</i></label></div><div id="categoryContent"></div></main>' +
+      '<aside class="report-right"><section class="card side-card"><div class="side-card-head"><h3>Tarama bilgisi</h3>' +
+      '</div><div class="side-kv"><span>PIN</span><b class="mono">' + esc(pin.pin) +
+      '</b><span>Durum</span><b>' + esc(L.status[pin.status] || pin.status || 'Tamamlandı') +
+      '</b><span>Süre</span><b>' + (report.durationMs ? esc((report.durationMs / 1000).toFixed(1)) + ' sn' : '—') +
+      '</b><span>Tamamlandı</span><b>' + esc(fmt(completedAt)) + '</b></div></section>' +
+      '<section class="card side-card"><div class="side-card-head"><h3>HWID geçmişi</h3><span>' +
+      history.length + '</span></div>' + (history.length
+        ? '<div class="side-history">' + history.slice(0, 8).map(item =>
+          '<a href="/panel/scan.html?id=' + encodeURIComponent(item.id) + '"><b>' +
+          esc(item.player_name || item.label || item.pin || 'Tarama') + '</b><small>' +
+          esc(fmt(item.received_at)) + '</small></a>').join('') + '</div>'
+        : '<div class="empty side-empty">Önceki HWID eşleşmesi bulunamadı.</div>') +
+      (history.length > 8 ? '<small class="side-history-more">Son 8 kayıt gösteriliyor · toplam ' + history.length + '</small>' : '') +
+      '</section></aside></div><p class="report-footnote">Bir programın bilgisayarda bulunması veya geçmişte çalışmış olması tek başına hile kanıtı değildir. Nihai değerlendirme bulgular birlikte incelenerek yapılmalıdır.</p>';
+
+    const menu = document.getElementById('reportMenu');
+    const content = document.getElementById('categoryContent');
+    const search = document.getElementById('reportSearch');
+    let selected = 'findings';
+    let findingFilter = 'all';
+
+    function filteredText(value, query) {
+      return !query || String(value).toLocaleLowerCase('tr-TR').includes(query);
+    }
+
+    function renderFindings(query) {
+      const list = findings.filter(item => {
+        const matchesFilter = findingFilter === 'all' || item.severity === findingFilter;
+        return matchesFilter && filteredText([
+          item.title, item.detail, item.path, item.module, item.signature, item.severity
+        ].join(' '), query);
+      });
+      content.innerHTML = '<div class="report-filterbar" role="group" aria-label="Bulgu önem filtresi">' +
+        [['all', 'Tümü', findings.length], ['high', 'Yüksek', counts.high], ['medium', 'Uyarılar', counts.medium]]
+          .map(([key, label, count]) => '<button type="button" class="' +
+            (findingFilter === key ? 'active' : '') + '" data-finding-filter="' + key +
+            '" aria-pressed="' + (findingFilter === key ? 'true' : 'false') + '">' + label +
+            ' <b>' + count + '</b></button>').join('') + '</div>' +
+        (list.length ? '<div class="report-finding-list">' + list.map(item =>
+          '<article class="report-finding severity-' + esc(item.severity) + '"><div class="report-finding-mark">' +
+          (item.severity === 'high' ? '!' : item.severity === 'medium' ? '△' : '·') +
+          '</div><div class="report-finding-body"><div class="report-finding-tags">' +
+          badge(item.severity, L.sev[item.severity] || item.severity) +
+          (item.module ? '<span>' + esc(item.module) + '</span>' : '') + '</div><strong>' +
+          esc(item.title || 'Bulgu') + '</strong>' + (item.detail ? '<p>' + esc(item.detail) + '</p>' : '') +
+          (item.path ? '<code>' + esc(item.path) + '</code>' : '') +
+          (item.time ? '<small>' + esc(fmt(item.time)) + '</small>' : '') +
+          '</div><span class="report-finding-state" aria-hidden="true">⌄</span></article>').join('') +
+          '</div>' : '<div class="empty report-empty">Bu filtrede eşleşen bulgu yok.</div>');
+    }
+
+    function recordCard(item, query) {
+      const row = item.row || {};
+      const searchable = JSON.stringify(row) + ' ' + (artifactLabels[item.source] || item.source);
+      if (!filteredText(searchable, query)) return '';
+      const entries = Object.entries(row);
+      const mainEntry = entries.find(([key, value]) =>
+        ['name', 'path', 'event', 'service', 'type', 'title', 'process'].includes(key) && value !== null && value !== ''
+      );
+      const title = mainEntry ? valueText(mainEntry[1]) : entries.slice(0, 2).map(([, value]) => valueText(value)).join(' · ');
+      const visibleEntries = entries.filter(([, value]) => value !== null && value !== undefined && value !== '');
+      return '<details class="report-record"><summary><span class="record-severity-mark" aria-hidden="true">△</span>' +
+        '<span class="record-summary-main"><span class="report-finding-tags"><span class="record-source">' +
+        esc(artifactLabels[item.source] || item.source) + '</span></span><strong>' + esc(title || 'Kayıt') +
+        '</strong></span><span class="record-chevron" aria-hidden="true">⌄</span></summary>' +
+        (visibleEntries.length ? '<div class="record-values">' + visibleEntries.map(([key, value]) =>
+          '<div><small>' + esc(prettyField(key)) + '</small><span>' + esc(valueText(value)) + '</span></div>'
+        ).join('') + '</div>' : '') + '</details>';
+    }
+
+    function renderRecords(category, query) {
+      const rows = categoryRows(category).filter(item =>
+        filteredText(JSON.stringify(item.row) + ' ' + (artifactLabels[item.source] || item.source), query)
+      );
+      const list = rows.slice(0, 500).map(item => recordCard(item, '')).filter(Boolean);
+      content.innerHTML = '<div class="report-filterbar"><span>' + esc(category.label) +
+        ' <b>' + rows.length + '</b></span><span>Tarama raporundaki kayıtlar</span></div>' +
+        (list.length ? '<div class="report-record-list">' + list.join('') + '</div>'
+          : '<div class="empty report-empty">Bu kategoride eşleşen kayıt bulunamadı.</div>') +
+        (rows.length > list.length ? '<p class="report-list-limit-note">İlk 500 kayıt gösteriliyor. Diğer kayıtları bulmak için aramayı daralt.</p>' : '');
+    }
+
+    function renderAccounts(query) {
+      const rows = (Array.isArray(artifacts.accountTraces) ? artifacts.accountTraces : [])
+        .filter(row => filteredText(JSON.stringify(row), query));
+      const list = rows.map(row => {
+        const steamId = row.service === 'SteamID64' && /^\d{17}$/.test(String(row.path || '')) ? String(row.path) : '';
+        const service = row.service || 'Hesap izi';
+        const profile = steamId
+          ? '<a class="account-profile-link" href="https://steamcommunity.com/profiles/' + encodeURIComponent(steamId) +
+            '" target="_blank" rel="noopener noreferrer">Steam profilini aç ↗</a>'
+          : '';
+        return '<article class="report-record account-record"><div class="account-record-head"><span class="account-record-icon" aria-hidden="true">♧</span>' +
+          '<span class="record-summary-main"><span class="record-source">' + esc(service) +
+          '</span><strong>' + (steamId ? esc(steamId) : esc(row.present ? 'Hizmet klasörü bulundu' : 'Hizmet klasörü bulunamadı')) +
+          '</strong></span><span class="account-present ' + (row.present ? 'yes' : 'no') + '">' +
+          (row.present ? 'İz bulundu' : 'İz yok') + '</span></div>' +
+          (row.path && !steamId ? '<div class="record-path">' + esc(row.path) + '</div>' : '') + profile +
+          '</article>';
+      });
+      content.innerHTML = '<div class="report-filterbar"><span>Toplanan hesap izleri <b>' +
+        list.length + '</b></span><span>Steam, Rockstar ve FiveM klasör kontrolleri</span></div>' +
+        (list.length ? '<div class="report-record-list">' + list.join('') + '</div>'
+          : '<div class="empty report-empty">Bu raporda hesap izi bulunamadı.</div>') +
+        '<p class="report-category-note">Bu tarayıcı yalnızca raporda listelenen hizmet izlerini ve SteamID64 değerlerini toplar; tüm çevrim içi hesapları veya profil görsellerini keşfettiği anlamına gelmez.</p>';
+    }
+
+    function renderSystem(query) {
+      const entries = Object.entries(system).filter(([key, value]) =>
+        filteredText(systemLabels[key] + ' ' + key + ' ' + valueText(value), query)
+      );
+      content.innerHTML = '<div class="report-filterbar"><span>Sistem alanı <b>' +
+        entries.length + '</b></span><span>İstemci raporundan</span></div>' +
+        (entries.length ? '<div class="report-system-grid">' + entries.map(([key, value]) =>
+          '<div><small>' + esc(systemLabels[key] || key) + '</small><b>' + esc(valueText(value)) + '</b></div>'
+        ).join('') + '</div>' : '<div class="empty report-empty">Bu raporda sistem alanı bulunamadı.</div>');
+    }
+
+    function renderPowerShell() {
+      content.innerHTML = '<div class="report-collection-notice"><span aria-hidden="true">i</span>' +
+        '<div><strong>Bu veri bu taramada toplanmıyor</strong><p>Mevcut tarayıcı raporunda PowerShell geçmişi alanı yok. Bu nedenle burada kayıt gösterilmiyor.</p></div></div>';
+    }
+
+    function renderFiveM(query) {
+      const summaryFields = ['fivemRunning', 'fivemPath', 'fivemModsRpfCount', 'discordRunning'];
+      const summary = summaryFields.filter(key => Object.prototype.hasOwnProperty.call(system, key))
+        .filter(key => filteredText(systemLabels[key] + ' ' + valueText(system[key]), query));
+      const rows = categoryRows(categories.find(category => category.key === 'fivem')).filter(item =>
+        filteredText(JSON.stringify(item.row) + ' ' + (artifactLabels[item.source] || item.source), query)
+      );
+      const list = rows.slice(0, 500).map(item => recordCard(item, '')).filter(Boolean);
+      content.innerHTML = '<div class="report-filterbar"><span>FiveM sistem özeti <b>' +
+        summary.length + '</b></span><span>Raporlanan durum ve dosya kayıtları</span></div>' +
+        (summary.length ? '<div class="report-system-grid">' + summary.map(key =>
+          '<div><small>' + esc(systemLabels[key]) + '</small><b>' + esc(valueText(system[key])) + '</b></div>'
+        ).join('') + '</div>' : '<div class="report-empty-inline">Bu raporda FiveM sistem özeti alanı bulunmuyor.</div>') +
+        '<div class="report-filterbar report-subsection-bar"><span>FiveM kayıtları <b>' + rows.length +
+        '</b></span></div>' + (list.length ? '<div class="report-record-list">' + list.join('') + '</div>'
+          : '<div class="empty report-empty">FiveM dosya veya modül kaydı bulunamadı.</div>') +
+        (rows.length > list.length ? '<p class="report-list-limit-note">İlk 500 kayıt gösteriliyor. Diğer kayıtları bulmak için aramayı daralt.</p>' : '');
+    }
+
+    function selectCategory(key) {
+      const category = categories.find(item => item.key === key);
+      if (!category) return;
+      menu.querySelectorAll('button[data-category]').forEach(button => {
+        const active = button.dataset.category === key;
+        button.classList.toggle('active', active);
+        button.setAttribute('aria-pressed', String(active));
+      });
+      if (selected !== key) findingFilter = 'all';
+      selected = key;
+      document.getElementById('categoryKicker').textContent = category.label.toLocaleUpperCase('tr-TR');
+      document.getElementById('categoryTitle').textContent = category.title;
+      document.getElementById('categoryDescription').textContent = category.description;
+      const query = search.value.trim().toLocaleLowerCase('tr-TR');
+      if (key === 'findings') renderFindings(query);
+      else if (key === 'accounts') renderAccounts(query);
+      else if (key === 'powershell') renderPowerShell();
+      else if (key === 'system') renderSystem(query);
+      else if (key === 'fivem') renderFiveM(query);
+      else renderRecords(category, query);
+    }
+
+    menu.addEventListener('click', event => {
+      const button = event.target.closest('button[data-category]');
+      if (button) selectCategory(button.dataset.category);
+    });
+    content.addEventListener('click', event => {
+      const button = event.target.closest('button[data-finding-filter]');
+      if (button && selected === 'findings') {
+        findingFilter = button.dataset.findingFilter;
+        renderFindings(search.value.trim().toLocaleLowerCase('tr-TR'));
+      }
+    });
+    search.addEventListener('input', () => selectCategory(selected));
+    selectCategory('findings');
+  }
+
   load();
 })();
