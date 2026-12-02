@@ -330,8 +330,10 @@ namespace NoveraScanner
                 brandName.Equals("Nox Scanner", StringComparison.OrdinalIgnoreCase))
                 brandName = "Novera Scanner";
             var scanBrand = string.IsNullOrWhiteSpace(brandName) ? "Novera Scanner" : brandName;
-            if (!string.IsNullOrWhiteSpace(_cfg.BrandTag)) scanBrand += " " + _cfg.BrandTag.Trim();
             ScanBrandText.Text = scanBrand;
+            var scanBrandTag = (_cfg.BrandTag ?? "").Trim();
+            ScanBrandTagText.Text = scanBrandTag;
+            ScanBrandTagText.Visibility = scanBrandTag.Length > 0 ? Visibility.Visible : Visibility.Collapsed;
             DoneTitle.Text = Strings.T("Scan complete");
             DoneText.Text = Strings.T("You may now close this window.");
             RetryButton.Content = Strings.T("Try again");
