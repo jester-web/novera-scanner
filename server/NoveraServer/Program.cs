@@ -675,7 +675,9 @@ app.MapGet("/api/auth/discord", (HttpContext ctx) =>
     if (string.IsNullOrWhiteSpace(opts.DiscordClientId) || string.IsNullOrWhiteSpace(opts.DiscordClientSecret)) return Results.Redirect("/panel/login.html?discord=unconfigured");
     var origin = PublicOrigin(ctx);
     if (string.IsNullOrWhiteSpace(opts.DiscordRedirectUri) && string.IsNullOrWhiteSpace(origin)) return Results.StatusCode(503);
-    var redirect = string.IsNullOrWhiteSpace(opts.DiscordRedirectUri) ? $"{origin}/api/auth/discord/callback" : opts.DiscordRedirectUri;
+    var redirect = builder.Environment.IsDevelopment() && !string.IsNullOrWhiteSpace(opts.DiscordRedirectUri)
+        ? opts.DiscordRedirectUri
+        : $"{origin}/api/auth/discord/callback";
     var state = Keys.Token();
     ctx.Response.Cookies.Append("novera_discord_state", state, new CookieOptions { HttpOnly = true, Secure = !builder.Environment.IsDevelopment() || ctx.Request.IsHttps, SameSite = SameSiteMode.Lax, MaxAge = TimeSpan.FromMinutes(10), Path = "/api/auth/discord" });
     return Results.Redirect("https://discord.com/oauth2/authorize?client_id=" + Uri.EscapeDataString(opts.DiscordClientId) + "&response_type=code&redirect_uri=" + Uri.EscapeDataString(redirect) + "&scope=identify&state=" + Uri.EscapeDataString(state));
@@ -689,7 +691,9 @@ app.MapGet("/api/auth/discord/callback", async (HttpContext ctx) =>
         !CryptographicOperations.FixedTimeEquals(Encoding.UTF8.GetBytes(saved), Encoding.UTF8.GetBytes(state))) return Results.Redirect("/panel/login.html?discord=cancelled");
     var origin = PublicOrigin(ctx);
     if (string.IsNullOrWhiteSpace(opts.DiscordClientId) || string.IsNullOrWhiteSpace(opts.DiscordClientSecret) || (string.IsNullOrWhiteSpace(opts.DiscordRedirectUri) && string.IsNullOrWhiteSpace(origin))) return Results.Redirect("/panel/login.html?discord=unconfigured");
-    var redirect = string.IsNullOrWhiteSpace(opts.DiscordRedirectUri) ? $"{origin}/api/auth/discord/callback" : opts.DiscordRedirectUri;
+    var redirect = builder.Environment.IsDevelopment() && !string.IsNullOrWhiteSpace(opts.DiscordRedirectUri)
+        ? opts.DiscordRedirectUri
+        : $"{origin}/api/auth/discord/callback";
     using var tokenRes = await http.PostAsync("https://discord.com/api/oauth2/token", new FormUrlEncodedContent(new Dictionary<string,string> { ["client_id"] = opts.DiscordClientId, ["client_secret"] = opts.DiscordClientSecret, ["grant_type"] = "authorization_code", ["code"] = code, ["redirect_uri"] = redirect }));
     if (!tokenRes.IsSuccessStatusCode) return Results.Redirect("/panel/login.html?discord=failed");
     var token = JsonNode.Parse(await tokenRes.Content.ReadAsStringAsync())?["access_token"]?.ToString(); if (string.IsNullOrWhiteSpace(token)) return Results.Redirect("/panel/login.html?discord=failed");
