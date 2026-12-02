@@ -226,11 +226,13 @@ var cleanPages = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase
 app.Use(async (ctx, next) =>
 {
     var h = ctx.Response.Headers;
+    var cspNonce = Convert.ToBase64String(RandomNumberGenerator.GetBytes(16));
+    ctx.Items["GtmCspNonce"] = cspNonce;
     h["X-Content-Type-Options"] = "nosniff";
     h["X-Frame-Options"] = "DENY";
     h["Referrer-Policy"] = "no-referrer";
     h["Permissions-Policy"] = "camera=(), microphone=(), geolocation=()";
-    h["Content-Security-Policy"] = "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob: https://cdn.discordapp.com; connect-src 'self'; object-src 'none'; base-uri 'self'; form-action 'self'; frame-ancestors 'none'";
+    h["Content-Security-Policy"] = $"default-src 'self'; script-src 'self' https://www.googletagmanager.com 'nonce-{cspNonce}'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob: https://cdn.discordapp.com https://www.google-analytics.com; connect-src 'self' https://www.googletagmanager.com https://www.google-analytics.com https://region1.google-analytics.com; frame-src 'self' https://www.googletagmanager.com; object-src 'none'; base-uri 'self'; form-action 'self'; frame-ancestors 'none'";
     if (!app.Environment.IsDevelopment()) h["Strict-Transport-Security"] = "max-age=15552000";
     if (IsPanel(ctx) || ctx.Request.Path.StartsWithSegments("/api") || ctx.Request.Path.StartsWithSegments("/d") || ctx.Request.Path.Equals("/health", StringComparison.OrdinalIgnoreCase))
         h["X-Robots-Tag"] = "noindex, nofollow";
@@ -266,7 +268,10 @@ app.Use(async (ctx, next) =>
     try
     {
         await next();
-        if (ctx.Response.StatusCode == 200 && ctx.Response.ContentType?.StartsWith("text/html", StringComparison.OrdinalIgnoreCase) == true)
+        var isPublicHtml = ctx.Response.StatusCode == 200 &&
+            ctx.Response.ContentType?.StartsWith("text/html", StringComparison.OrdinalIgnoreCase) == true &&
+            !IsPanel(ctx) && !ctx.Request.Path.StartsWithSegments("/api") && !ctx.Request.Path.StartsWithSegments("/d");
+        if (isPublicHtml)
         {
             var file = Path.GetFileName(ctx.Request.Path.Value ?? "").ToLowerInvariant();
             var seo = file switch
@@ -279,18 +284,23 @@ app.Use(async (ctx, next) =>
                 "security.html" => ("Güvenlik · Novera Scanner", "Novera Scanner güvenlik açıklarını sorumlu biçimde bildirme süreci.", "/security"),
                 _ => ("", "", "")
             };
+            buffer.Position = 0;
+            using var reader = new StreamReader(buffer, Encoding.UTF8, leaveOpen: true);
+            var html = await reader.ReadToEndAsync();
+            var cspNonce = ctx.Items["GtmCspNonce"] as string ?? "";
+            var gtmHead = $"<script nonce=\"{cspNonce}\">(function(w,d,s,l,i){{w[l]=w[l]||[];w[l].push({{'gtm.start':new Date().getTime(),event:'gtm.js'}});var f=d.getElementsByTagName(s)[0],j=d.createElement(s),dl=l!='dataLayer'?'&l='+l:'';j.async=true;j.src='https://www.googletagmanager.com/gtm.js?id='+i+dl;f.parentNode.insertBefore(j,f);}})(window,document,'script','dataLayer','GTM-MH7LTX3Z');</script>";
+            var gtmBody = "<noscript><iframe src=\"https://www.googletagmanager.com/ns.html?id=GTM-MH7LTX3Z\" height=\"0\" width=\"0\" style=\"display:none;visibility:hidden\"></iframe></noscript>";
+            html = html.Replace("</head>", gtmHead + "</head>", StringComparison.OrdinalIgnoreCase);
+            html = Regex.Replace(html, "<body([^>]*)>", "$0" + gtmBody, RegexOptions.IgnoreCase, TimeSpan.FromSeconds(1));
             if (!string.IsNullOrEmpty(seo.Item1))
             {
-                buffer.Position = 0;
-                using var reader = new StreamReader(buffer, Encoding.UTF8, leaveOpen: true);
-                var html = await reader.ReadToEndAsync();
                 var tags = $"<meta name=\"description\" content=\"{seo.Item2}\"><link rel=\"canonical\" href=\"https://noverascanner.com{seo.Item3}\"><meta property=\"og:type\" content=\"article\"><meta property=\"og:title\" content=\"{seo.Item1}\"><meta property=\"og:description\" content=\"{seo.Item2}\"><meta property=\"og:url\" content=\"https://noverascanner.com{seo.Item3}\"><meta property=\"og:image\" content=\"https://noverascanner.com/shared/og-banner.png\"><meta name=\"twitter:card\" content=\"summary_large_image\"><meta name=\"twitter:title\" content=\"{seo.Item1}\"><meta name=\"twitter:description\" content=\"{seo.Item2}\"><meta name=\"twitter:image\" content=\"https://noverascanner.com/shared/og-banner.png\"><script type=\"application/ld+json\">{{\"@context\":\"https://schema.org\",\"@type\":\"BreadcrumbList\",\"itemListElement\":[{{\"@type\":\"ListItem\",\"position\":1,\"name\":\"Novera Scanner\",\"item\":\"https://noverascanner.com/\"}},{{\"@type\":\"ListItem\",\"position\":2,\"name\":\"{seo.Item1}\",\"item\":\"https://noverascanner.com{seo.Item3}\"}}]}}</script>";
                 html = html.Replace("</head>", tags + "</head>", StringComparison.OrdinalIgnoreCase);
-                buffer.SetLength(0);
-                await using var writer = new StreamWriter(buffer, new UTF8Encoding(false), 1024, leaveOpen: true);
-                await writer.WriteAsync(html);
-                await writer.FlushAsync();
             }
+            buffer.SetLength(0);
+            await using var writer = new StreamWriter(buffer, new UTF8Encoding(false), 1024, leaveOpen: true);
+            await writer.WriteAsync(html);
+            await writer.FlushAsync();
         }
         ctx.Response.ContentLength = null;
         buffer.Position = 0;
