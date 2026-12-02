@@ -5,6 +5,7 @@ using System.Net.Http.Json;
 using System.Security.Claims;
 using System.Security.Cryptography;
 using System.Text;
+using System.Text.Encodings.Web;
 using System.Text.Json;
 using System.Text.Json.Nodes;
 using System.Text.RegularExpressions;
@@ -280,13 +281,13 @@ app.Use(async (ctx, next) =>
             var file = Path.GetFileName(ctx.Request.Path.Value ?? "").ToLowerInvariant();
             var seo = file switch
             {
-                "privacy.html" => ("Gizlilik · Novera Scanner", "Novera Scanner'ın tarama, hesap ve hizmet verilerini nasıl ele aldığını açıklayan gizlilik bildirimi.", "/privacy"),
-                "terms.html" => ("Şartlar · Novera Scanner", "Novera Scanner hizmetinin kullanım şartları ve yetkili kullanım kuralları.", "/terms"),
-                "refund.html" => ("İade · Novera Scanner", "Novera Scanner satın alma, destek ve iade talepleri hakkında bilgiler.", "/refund"),
-                "dmca.html" => ("DMCA · Novera Scanner", "Novera Scanner DMCA ve telif hakkı bildirimleri için iletişim bilgileri.", "/dmca"),
-                "partner.html" => ("Partner · Novera Scanner", "Novera Scanner ile içerik, topluluk ve teknik iş birliği hakkında bilgi alın.", "/partner"),
-                "security.html" => ("Güvenlik · Novera Scanner", "Novera Scanner güvenlik açıklarını sorumlu biçimde bildirme süreci.", "/security"),
-                _ => ("", "", "")
+                "privacy.html" => ("Gizlilik · Novera Scanner", "Privacy · Novera Scanner", "Novera Scanner'ın oyuncu bilgisayarından hangi verileri topladığını, kime gönderdiğini ve ne kadar sakladığını açıklayan gizlilik bildirimi.", "Privacy information explaining what Novera Scanner collects from a player's PC, who receives it and how long it is kept.", "/privacy"),
+                "terms.html" => ("Kullanım şartları · Novera Scanner", "Terms of use · Novera Scanner", "Novera Scanner hizmetinin kullanım şartları, yetkili tarama kuralları ve kabul edilebilir kullanım ilkeleri.", "Novera Scanner terms of use, authorised scanning rules and acceptable use principles.", "/terms"),
+                "refund.html" => ("İade ve satın alma · Novera Scanner", "Refunds and purchases · Novera Scanner", "Novera Scanner abonelik satın alma, destek ve iade talepleri hakkında bilgiler.", "Information about Novera Scanner subscription purchases, support and refund requests.", "/refund"),
+                "dmca.html" => ("DMCA · Novera Scanner", "DMCA · Novera Scanner", "Novera Scanner DMCA ve telif hakkı bildirimleri için başvuru ve iletişim bilgileri.", "How to submit a DMCA or copyright notice to Novera Scanner.", "/dmca"),
+                "partner.html" => ("Partnerlik · Novera Scanner", "Partnerships · Novera Scanner", "Novera Scanner ile FiveM toplulukları, içerik üreticileri ve teknik projeler için partnerlik bilgileri.", "Partnership information for FiveM communities, creators and technical projects working with Novera Scanner.", "/partner"),
+                "security.html" => ("Güvenlik bildirimi · Novera Scanner", "Security disclosure · Novera Scanner", "Novera Scanner güvenlik açıklarını sorumlu biçimde bildirme süreci ve iletişim bilgileri.", "How to report a potential security issue in Novera Scanner responsibly.", "/security"),
+                _ => ("", "", "", "", "")
             };
             buffer.Position = 0;
             using var reader = new StreamReader(buffer, Encoding.UTF8, leaveOpen: true);
@@ -298,7 +299,39 @@ app.Use(async (ctx, next) =>
             html = Regex.Replace(html, "<body([^>]*)>", "$0" + gtmBody, RegexOptions.IgnoreCase, TimeSpan.FromSeconds(1));
             if (!string.IsNullOrEmpty(seo.Item1))
             {
-                var tags = $"<meta name=\"description\" content=\"{seo.Item2}\"><link rel=\"canonical\" href=\"https://noverascanner.com{seo.Item3}\"><meta property=\"og:type\" content=\"article\"><meta property=\"og:title\" content=\"{seo.Item1}\"><meta property=\"og:description\" content=\"{seo.Item2}\"><meta property=\"og:url\" content=\"https://noverascanner.com{seo.Item3}\"><meta property=\"og:image\" content=\"https://noverascanner.com/shared/og-banner.png\"><meta name=\"twitter:card\" content=\"summary_large_image\"><meta name=\"twitter:title\" content=\"{seo.Item1}\"><meta name=\"twitter:description\" content=\"{seo.Item2}\"><meta name=\"twitter:image\" content=\"https://noverascanner.com/shared/og-banner.png\"><script type=\"application/ld+json\">{{\"@context\":\"https://schema.org\",\"@type\":\"BreadcrumbList\",\"itemListElement\":[{{\"@type\":\"ListItem\",\"position\":1,\"name\":\"Novera Scanner\",\"item\":\"https://noverascanner.com/\"}},{{\"@type\":\"ListItem\",\"position\":2,\"name\":\"{seo.Item1}\",\"item\":\"https://noverascanner.com{seo.Item3}\"}}]}}</script>";
+                var encode = HtmlEncoder.Default.Encode;
+                var trTitle = encode(seo.Item1);
+                var enTitle = encode(seo.Item2);
+                var trDescription = encode(seo.Item3);
+                var enDescription = encode(seo.Item4);
+                var canonicalUrl = encode($"https://noverascanner.com{seo.Item5}");
+                var activeTitle = ctx.Request.Headers.AcceptLanguage.FirstOrDefault()?.StartsWith("en", StringComparison.OrdinalIgnoreCase) == true
+                    ? seo.Item2
+                    : seo.Item1;
+                var breadcrumbJson = new JsonObject
+                {
+                    ["@context"] = "https://schema.org",
+                    ["@type"] = "BreadcrumbList",
+                    ["itemListElement"] = new JsonArray
+                    {
+                        new JsonObject
+                        {
+                            ["@type"] = "ListItem",
+                            ["position"] = 1,
+                            ["name"] = "Novera Scanner",
+                            ["item"] = "https://noverascanner.com/"
+                        },
+                        new JsonObject
+                        {
+                            ["@type"] = "ListItem",
+                            ["position"] = 2,
+                            ["name"] = activeTitle,
+                            ["item"] = $"https://noverascanner.com{seo.Item5}"
+                        }
+                    }
+                };
+                var breadcrumbScript = JsonSerializer.Serialize(breadcrumbJson);
+                var tags = $"<meta name=\"description\" data-tr=\"{trDescription}\" data-en=\"{enDescription}\" content=\"{trDescription}\"><link rel=\"canonical\" href=\"{canonicalUrl}\"><meta property=\"og:type\" content=\"article\"><meta property=\"og:title\" data-tr=\"{trTitle}\" data-en=\"{enTitle}\" content=\"{trTitle}\"><meta property=\"og:description\" data-tr=\"{trDescription}\" data-en=\"{enDescription}\" content=\"{trDescription}\"><meta property=\"og:url\" content=\"{canonicalUrl}\"><meta property=\"og:image\" content=\"https://noverascanner.com/shared/og-banner.png\"><meta name=\"twitter:card\" content=\"summary_large_image\"><meta name=\"twitter:title\" data-tr=\"{trTitle}\" data-en=\"{enTitle}\" content=\"{trTitle}\"><meta name=\"twitter:description\" data-tr=\"{trDescription}\" data-en=\"{enDescription}\" content=\"{trDescription}\"><meta name=\"twitter:image\" content=\"https://noverascanner.com/shared/og-banner.png\"><script type=\"application/ld+json\">{breadcrumbScript}</script>";
                 html = html.Replace("</head>", tags + "</head>", StringComparison.OrdinalIgnoreCase);
             }
             buffer.SetLength(0);
