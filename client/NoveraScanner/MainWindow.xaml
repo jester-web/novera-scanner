@@ -32,7 +32,7 @@
                     <RowDefinition Height="*" />
                     <RowDefinition Height="Auto" />
                 </Grid.RowDefinitions>
-                <Image x:Name="BackgroundImage" Grid.RowSpan="3" Stretch="UniformToFill" Opacity="0" IsHitTestVisible="False" />
+                <Image x:Name="BackgroundImage" Grid.RowSpan="3" Stretch="UniformToFill" Opacity="0" IsHitTestVisible="False" Visibility="Collapsed" />
                 <Canvas x:Name="ScanStars" Grid.RowSpan="3" IsHitTestVisible="False" Visibility="Collapsed" Opacity="0.22">
                     <Ellipse Canvas.Left="100" Canvas.Top="55" Width="3" Height="3" Fill="#A0A0A6" />
                     <Ellipse Canvas.Left="180" Canvas.Top="92" Width="4" Height="4" Fill="#A0A0A6" />

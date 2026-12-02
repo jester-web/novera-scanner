@@ -549,6 +549,7 @@ namespace NoveraScanner
             if (_current == next) return;
             var prev = _current;
             _current = next;
+            BackgroundImage.Visibility = next == ScanPanel ? Visibility.Visible : Visibility.Collapsed;
             CardBox.Visibility = (next == PinPanel || next == FinishPanel) ? Visibility.Visible : Visibility.Collapsed;
             if (prev != null)
             {
