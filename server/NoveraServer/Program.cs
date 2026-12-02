@@ -131,6 +131,7 @@ var app = builder.Build();
 var vtProtector = app.Services.GetRequiredService<IDataProtectionProvider>().CreateProtector("novera-virustotal-api-key-v1");
 var analytics = app.Services.GetRequiredService<Ga4Analytics>();
 var web = app.Environment.WebRootPath;
+var widgetToken = Environment.GetEnvironmentVariable("NOVERA_WIDGET_TOKEN")?.Trim();
 var siteFiles = new PhysicalFileProvider(Path.Combine(web, "site"));
 var panelFiles = new PhysicalFileProvider(Path.Combine(web, "panel"));
 var sharedFiles = new PhysicalFileProvider(Path.Combine(web, "shared"));
@@ -234,10 +235,11 @@ app.Use(async (ctx, next) =>
     var cspNonce = Convert.ToBase64String(RandomNumberGenerator.GetBytes(16));
     ctx.Items["GtmCspNonce"] = cspNonce;
     h["X-Content-Type-Options"] = "nosniff";
-    h["X-Frame-Options"] = "DENY";
+    var isWidget = ctx.Request.Path.Equals("/widget/lookup.html", StringComparison.OrdinalIgnoreCase);
+    if (!isWidget) h["X-Frame-Options"] = "DENY";
     h["Referrer-Policy"] = "no-referrer";
     h["Permissions-Policy"] = "camera=(), microphone=(), geolocation=()";
-    h["Content-Security-Policy"] = $"default-src 'self'; script-src 'self' https://www.googletagmanager.com 'nonce-{cspNonce}'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob: https://cdn.discordapp.com https://www.google-analytics.com; connect-src 'self' https://www.googletagmanager.com https://www.google-analytics.com https://region1.google-analytics.com; frame-src 'self' https://www.googletagmanager.com; object-src 'none'; base-uri 'self'; form-action 'self'; frame-ancestors 'none'";
+    h["Content-Security-Policy"] = $"default-src 'self'; script-src 'self' https://www.googletagmanager.com 'nonce-{cspNonce}'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob: https://cdn.discordapp.com https://www.google-analytics.com; connect-src 'self' https://www.googletagmanager.com https://www.google-analytics.com https://region1.google-analytics.com; frame-src 'self' https://www.googletagmanager.com; object-src 'none'; base-uri 'self'; form-action 'self'; frame-ancestors {(isWidget ? "*" : "'none'")}";
     if (!app.Environment.IsDevelopment()) h["Strict-Transport-Security"] = "max-age=15552000";
     if (IsPanel(ctx) || ctx.Request.Path.StartsWithSegments("/api") || ctx.Request.Path.StartsWithSegments("/d") || ctx.Request.Path.Equals("/health", StringComparison.OrdinalIgnoreCase))
         h["X-Robots-Tag"] = "noindex, nofollow";
@@ -558,6 +560,9 @@ static string DiscordDefaultAvatarUrl(string discordId) =>
     ulong.TryParse(discordId, out var uid)
         ? $"https://cdn.discordapp.com/embed/avatars/{(uid >> 22) % 6}.png"
         : "https://cdn.discordapp.com/embed/avatars/0.png";
+
+static string? MaskWidgetId(string? value) =>
+    string.IsNullOrWhiteSpace(value) ? null : value.Length <= 8 ? value : value[..4] + new string('*', value.Length - 8) + value[^4..];
 
 UserCtx Ctx(ClaimsPrincipal p) => CtxById(p.Id());
 
@@ -1594,6 +1599,49 @@ app.MapGet("/api/public/info", (HttpContext ctx) =>
     return Results.Json(new { plans, discord_url = discord, panel_url = resolvedPanelUrl });
 });
 
+app.MapPost("/api/widget/lookup", (WidgetLookupReq req) =>
+{
+    if (string.IsNullOrWhiteSpace(widgetToken)) return Err(503, "widget_unconfigured");
+    var providedToken = (req.Token ?? "").Trim();
+    var expected = SHA256.HashData(Encoding.UTF8.GetBytes(widgetToken));
+    var actual = SHA256.HashData(Encoding.UTF8.GetBytes(providedToken));
+    if (string.IsNullOrWhiteSpace(providedToken) || !CryptographicOperations.FixedTimeEquals(actual, expected))
+        return Err(401, "invalid_widget_token");
+
+    var query = (req.Query ?? "").Trim();
+    var steam = Regex.Match(query, @"(?:steamcommunity\.com/profiles/)?(7656119\d{10})$", RegexOptions.IgnoreCase);
+    var discord = Regex.IsMatch(query, @"^\d{15,22}$") ? query : null;
+    var steamId = steam.Success ? steam.Groups[1].Value : null;
+    if (discord == null && steamId == null) return Err(400, "discord_or_steam_required");
+
+    var rows = db.Rows("""
+        SELECT p.player_discord_id,p.player_name,p.player_avatar,s.high,s.medium,s.received_at,s.report
+        FROM pins p JOIN scans s ON s.pin_id=p.id
+        WHERE s.received_at >= $since
+        ORDER BY s.received_at DESC
+        """, new { since = Db.Iso(DateTime.UtcNow.AddYears(-1)) });
+    var matches = rows.Where(r =>
+    {
+        if (discord != null && string.Equals(r["player_discord_id"] as string, discord, StringComparison.Ordinal)) return true;
+        return steamId != null && (r["report"] as string)?.Contains(steamId, StringComparison.Ordinal) == true;
+    }).ToList();
+    if (matches.Count == 0) return Results.Json(new { found = false });
+
+    var latest = matches[0];
+    return Results.Json(new
+    {
+        found = true,
+        player_name = latest["player_name"] as string,
+        avatar_url = DiscordAvatarUrl(latest["player_discord_id"], latest["player_avatar"]),
+        discord_id = MaskWidgetId(latest["player_discord_id"] as string),
+        match = true,
+        high = Convert.ToInt32(latest["high"] ?? 0),
+        medium = Convert.ToInt32(latest["medium"] ?? 0),
+        last_scan_at = latest["received_at"] as string,
+        scan_count = matches.Count
+    });
+});
+
 app.MapPost("/api/download", (DownloadReq req, HttpContext ctx) =>
 {
     ctx.Response.Headers.CacheControl = "no-store";
@@ -2204,6 +2252,7 @@ _ = Task.Run(async () =>
 app.Run();
 
 record PinReq(string? Label = null, string? DiscordId = null);
+record WidgetLookupReq(string? Token, string? Query);
 record DiscordUserInfo(string Id, string Username, string? GlobalName, string DisplayName, string? AvatarHash, string AvatarUrl);
 record DownloadReq(string? Pin);
 record DecisionReq(string? Decision, string? Note);
