@@ -426,6 +426,14 @@ app.UseWhen(ctx => !IsPanel(ctx) &&
 app.UseRateLimiter();
 app.UseAuthorization();
 
+app.MapGet("/favicon.ico", () =>
+{
+    var faviconPath = Path.Combine(web, "favicon.ico");
+    return File.Exists(faviconPath)
+        ? Results.File(faviconPath, "image/x-icon")
+        : Results.NotFound();
+});
+
 app.MapGet("/robots.txt", (HttpContext ctx) =>
 {
     var robotsPath = Path.Combine(web, "site", "robots.txt");
