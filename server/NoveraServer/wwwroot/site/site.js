@@ -18,7 +18,7 @@
     if (!context) return;
     canvas.id = 'winter-snow';
     canvas.setAttribute('aria-hidden', 'true');
-    canvas.style.cssText = 'position:fixed;inset:0;width:100%;height:100%;pointer-events:none;z-index:19;opacity:.72;';
+    canvas.style.cssText = 'position:fixed;inset:0;width:100%;height:100%;pointer-events:none;z-index:22;opacity:.9;';
     document.body.append(canvas);
 
     let width = 0;
@@ -36,11 +36,11 @@
       canvas.width = Math.round(width * scale);
       canvas.height = Math.round(height * scale);
       context.setTransform(scale, 0, 0, scale, 0, 0);
-      const count = matchMedia('(max-width: 700px)').matches ? 30 : 54;
+      const count = matchMedia('(max-width: 700px)').matches ? 40 : 72;
       flakes = Array.from({ length: count }, () => ({
-        x: random(0, width), y: random(0, height), radius: random(.65, 1.8),
-        speed: random(16, 42), drift: random(-5, 5), phase: random(0, Math.PI * 2),
-        opacity: random(.18, .52)
+        x: random(0, width), y: random(-Math.max(height * .08, 30), -2), radius: random(.9, 2.35),
+        speed: random(28, 62), drift: random(-7, 7), phase: random(0, Math.PI * 2),
+        opacity: random(.3, .68)
       }));
     }
 
@@ -61,7 +61,7 @@
         else if (flake.x > width + 3) flake.x = -3;
         context.beginPath();
         context.arc(flake.x, flake.y, flake.radius, 0, Math.PI * 2);
-        context.fillStyle = 'rgba(226,235,255,' + flake.opacity + ')';
+        context.fillStyle = 'rgba(245,250,255,' + flake.opacity + ')';
         context.fill();
       });
       window.requestAnimationFrame(animate);
