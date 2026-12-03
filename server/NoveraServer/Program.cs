@@ -125,6 +125,8 @@ builder.Services.AddRateLimiter(o =>
     o.AddPolicy("login", ctx => PerIp(ctx, 10));
     o.AddPolicy("client", ctx => PerIp(ctx, 120));
     o.AddPolicy("webhook", ctx => PerIp(ctx, 5));
+    o.AddPolicy("shopier", ctx => PerIp(ctx, 10));
+    o.AddPolicy("shopier-webhook", ctx => PerIp(ctx, 60));
 });
 
 var app = builder.Build();
@@ -517,6 +519,14 @@ string PublicOrigin(HttpContext ctx)
     if (builder.Environment.IsDevelopment() && origin.Scheme != Uri.UriSchemeHttps && !(origin.Scheme == Uri.UriSchemeHttp && origin.IsLoopback)) return "";
     return origin.GetLeftPart(UriPartial.Authority);
 }
+bool IsSameSiteOrigin(HttpContext ctx)
+{
+    var expected = PublicOrigin(ctx);
+    var supplied = ctx.Request.Headers.Origin.ToString();
+    return expected.Length > 0 && Uri.TryCreate(supplied, UriKind.Absolute, out var origin) &&
+           origin.UserInfo.Length == 0 && origin.Query.Length == 0 && origin.Fragment.Length == 0 &&
+           origin.GetLeftPart(UriPartial.Authority).Equals(expected, StringComparison.OrdinalIgnoreCase);
+}
 var colorRx = new Regex("^#[0-9a-fA-F]{6}$");
 string[] sigTypes = ["keyword", "filename", "sha256", "sha1", "memstring"];
 string[] severities = ["high", "medium", "low", "info"];
@@ -524,6 +534,47 @@ string[] teamRoles = ["staff", "viewer"];
 string[] decisions = ["clean", "cheat", "suspicious"];
 
 static IResult Err(int code, string message) => Results.Json(new { error = message }, statusCode: code);
+
+bool ApplyShopierActivation(
+    Microsoft.Data.Sqlite.SqliteConnection connection,
+    Microsoft.Data.Sqlite.SqliteTransaction transaction,
+    long userId,
+    string orderId,
+    string productId,
+    string emailHash,
+    string discordId,
+    string serverName,
+    string? serverIcon,
+    string serverInvite,
+    string? draftTokenHash)
+{
+    if (!ShopierActivation.TryGetProduct(productId, out var product)) return false;
+    var account = db.Row(connection, transaction, "SELECT role,parent_id,discord_id,expires_at FROM users WHERE id=$id", new { id = userId });
+    if (account == null || (string?)account["role"] == "super" || account["parent_id"] != null ||
+        !string.Equals(account["discord_id"] as string, discordId, StringComparison.Ordinal)) return false;
+
+    var nowUtc = DateTime.UtcNow;
+    var existingExpiry = account["expires_at"] as string;
+    var isAlreadyLifetime = existingExpiry?.StartsWith("9999-", StringComparison.Ordinal) == true;
+    var expiry = product.Lifetime || isAlreadyLifetime
+        ? "9999-12-31T23:59:59.999Z"
+        : Db.Iso(DateTime.TryParse(existingExpiry, CultureInfo.InvariantCulture,
+                DateTimeStyles.AdjustToUniversal | DateTimeStyles.AssumeUniversal, out var parsed) && parsed > nowUtc
+            ? parsed.AddDays(product.Days)
+            : nowUtc.AddDays(product.Days));
+
+    if (db.Exec(connection, transaction, "UPDATE users SET server_name=$name,server_icon=$icon,server_invite=$invite,expires_at=$expiry,subscription_plan=$plan,max_members=$seats WHERE id=$id",
+            new { name = serverName, icon = serverIcon, invite = serverInvite, expiry, plan = product.SubscriptionName, seats = product.Seats, id = userId }) != 1)
+        return false;
+    if (db.Exec(connection, transaction, "UPDATE shopier_orders SET activated_by=$user,activated_at=$now WHERE order_id=$order AND product_id=$product AND payment_status='paid' AND email_hash=$email AND activated_at IS NULL",
+            new { user = userId, now = Db.Now(), order = orderId, product = productId, email = emailHash }) != 1)
+        return false;
+    if (draftTokenHash != null)
+        db.Exec(connection, transaction, "DELETE FROM shopier_activation_drafts WHERE token_hash=$token", new { token = draftTokenHash });
+    db.Exec(connection, transaction, "INSERT INTO audit_log(user_id,team_id,action,target,details,created_at) VALUES($user,$team,'shopier.subscription.activated',$order,$details,$now)",
+        new { user = userId, team = userId, order = orderId, details = $"product={productId};seats={product.Seats}", now = Db.Now() });
+    return true;
+}
 
 void Audit(UserCtx c, string action, string? target = null, string? details = null) =>
     db.Exec("INSERT INTO audit_log(user_id,team_id,action,target,details,created_at) VALUES($u,$t,$a,$g,$d,$now)",
@@ -723,6 +774,179 @@ object Embed(string title, string description, int color, IEnumerable<object> fi
 
 const string ActivePin = "status IN ('waiting','downloaded','scanning') AND expires_at > $now";
 
+static string? ShopierJsonText(JsonElement node, string name)
+{
+    if (node.ValueKind != JsonValueKind.Object) return null;
+    foreach (var property in node.EnumerateObject())
+    {
+        if (!property.Name.Equals(name, StringComparison.OrdinalIgnoreCase)) continue;
+        return property.Value.ValueKind switch
+        {
+            JsonValueKind.String => property.Value.GetString(),
+            JsonValueKind.Number => property.Value.GetRawText(),
+            _ => null
+        };
+    }
+    return null;
+}
+
+static JsonElement ShopierJsonValue(JsonElement node, string name)
+{
+    if (node.ValueKind != JsonValueKind.Object) return default;
+    foreach (var property in node.EnumerateObject())
+        if (property.Name.Equals(name, StringComparison.OrdinalIgnoreCase)) return property.Value;
+    return default;
+}
+
+app.MapPost("/api/shopier/webhook", (Func<HttpContext, Task<IResult>>)(async (HttpContext ctx) =>
+{
+    var webhookToken = Environment.GetEnvironmentVariable("SHOPIER_WEBHOOK_TOKEN")?.Trim();
+    if (string.IsNullOrWhiteSpace(webhookToken)) return Results.StatusCode(StatusCodes.Status503ServiceUnavailable);
+    const int maxBodyBytes = 512 * 1024;
+    if (ctx.Request.ContentLength is > maxBodyBytes) return Results.StatusCode(StatusCodes.Status413PayloadTooLarge);
+    await using var bodyStream = new MemoryStream();
+    var buffer = new byte[8192];
+    while (true)
+    {
+        var count = await ctx.Request.Body.ReadAsync(buffer.AsMemory(), ctx.RequestAborted);
+        if (count == 0) break;
+        if (bodyStream.Length + count > maxBodyBytes) return Results.StatusCode(StatusCodes.Status413PayloadTooLarge);
+        await bodyStream.WriteAsync(buffer.AsMemory(0, count), ctx.RequestAborted);
+    }
+    var rawBody = bodyStream.ToArray();
+    if (!ShopierActivation.VerifySignature(rawBody, webhookToken, ctx.Request.Headers["Shopier-Signature"].ToString()))
+        return Results.Unauthorized();
+
+    JsonDocument document;
+    try { document = JsonDocument.Parse(rawBody); }
+    catch (JsonException) { return Results.BadRequest(new { error = "invalid_payload" }); }
+    using (document)
+    {
+        var payload = document.RootElement;
+        var nested = ShopierJsonValue(payload, "data");
+        if (nested.ValueKind == JsonValueKind.Object) payload = nested;
+        var orderId = ShopierJsonText(payload, "id")?.Trim();
+        if (string.IsNullOrWhiteSpace(orderId) || orderId.Length > 80 || !Regex.IsMatch(orderId, "^[A-Za-z0-9_-]+$"))
+            return Results.BadRequest(new { error = "invalid_order" });
+
+        var lineItems = ShopierJsonValue(payload, "lineItems");
+        if (lineItems.ValueKind == JsonValueKind.Undefined) return Results.Ok(new { received = true, ignored = true });
+        if (lineItems.ValueKind != JsonValueKind.Array) return Results.BadRequest(new { error = "invalid_order_items" });
+        var mappedProducts = new List<(string Id, int Quantity)>();
+        foreach (var item in lineItems.EnumerateArray())
+        {
+            var productId = ShopierJsonText(item, "productId");
+            if (!ShopierActivation.TryGetProduct(productId, out _)) continue;
+            var rawQuantity = ShopierJsonText(item, "quantity");
+            var quantity = int.TryParse(rawQuantity, NumberStyles.Integer, CultureInfo.InvariantCulture, out var parsedQuantity) ? parsedQuantity : 1;
+            mappedProducts.Add((productId!, quantity));
+        }
+        var distinctProducts = mappedProducts.Select(item => item.Id).Distinct(StringComparer.Ordinal).ToArray();
+        if (distinctProducts.Length != 1 || mappedProducts.Count != 1 || mappedProducts[0].Quantity != 1)
+            return Results.Ok(new { received = true, ignored = true });
+
+        var email = ShopierJsonText(ShopierJsonValue(payload, "billingInfo"), "email");
+        if (string.IsNullOrWhiteSpace(email)) email = ShopierJsonText(ShopierJsonValue(payload, "shippingInfo"), "email");
+        if (string.IsNullOrWhiteSpace(email) || email.Length > 254)
+            return Results.Ok(new { received = true, ignored = true });
+
+        var paymentStatus = ShopierJsonText(payload, "paymentStatus")?.Trim().ToLowerInvariant() ?? "unknown";
+        var refunds = ShopierJsonValue(payload, "refunds");
+        if (refunds.ValueKind == JsonValueKind.Array && refunds.GetArrayLength() > 0)
+            paymentStatus = "refunded";
+        var now = Db.Now();
+        var emailHash = ShopierActivation.EmailHash(webhookToken, email);
+        db.Exec("""
+            INSERT INTO shopier_orders(order_id,product_id,payment_status,email_hash,created_at,updated_at)
+            VALUES($order,$product,$status,$email,$now,$now)
+            ON CONFLICT(order_id) DO UPDATE SET
+                product_id=excluded.product_id,
+                payment_status=excluded.payment_status,
+                email_hash=excluded.email_hash,
+                updated_at=excluded.updated_at
+            WHERE shopier_orders.activated_at IS NULL
+            """, new { order = orderId, product = distinctProducts[0], status = paymentStatus, email = emailHash, now });
+        return Results.Ok(new { received = true });
+    }
+})).RequireRateLimiting("shopier-webhook");
+
+app.MapPost("/api/shopier/activate", (Func<ShopierActivationReq, HttpContext, ClaimsPrincipal, Task<IResult>>)(async (ShopierActivationReq req, HttpContext ctx, ClaimsPrincipal principal) =>
+{
+    if (!IsSameSiteOrigin(ctx)) return Err(403, "İstek doğrulanamadı. Sayfayı yenileyip tekrar dene.");
+    var webhookToken = Environment.GetEnvironmentVariable("SHOPIER_WEBHOOK_TOKEN")?.Trim();
+    if (string.IsNullOrWhiteSpace(webhookToken)) return Err(503, "Sipariş doğrulama şu anda yapılandırılmamış.");
+
+    var orderId = (req.OrderId ?? "").Trim();
+    var email = (req.Email ?? "").Trim();
+    var productId = (req.ProductId ?? "").Trim();
+    var discordId = (req.DiscordId ?? "").Trim();
+    var invite = (req.ServerInvite ?? "").Trim();
+    if (!Regex.IsMatch(orderId, "^[A-Za-z0-9_-]{1,80}$") || email.Length > 254 ||
+        !Regex.IsMatch(discordId, "^[0-9]{15,22}$") || !ShopierActivation.TryGetProduct(productId, out _))
+        return Err(400, "Sipariş bilgilerini kontrol edip tekrar dene.");
+    try
+    {
+        var parsedEmail = new System.Net.Mail.MailAddress(email);
+        if (!parsedEmail.Address.Equals(email, StringComparison.OrdinalIgnoreCase)) return Err(400, "Sipariş bilgilerini kontrol edip tekrar dene.");
+    }
+    catch (FormatException) { return Err(400, "Sipariş bilgilerini kontrol edip tekrar dene."); }
+
+    var emailHash = ShopierActivation.EmailHash(webhookToken, email);
+    var order = db.Row("SELECT product_id,payment_status,email_hash,activated_by FROM shopier_orders WHERE order_id=$id", new { id = orderId });
+    if (order == null || !string.Equals(order["payment_status"] as string, "paid", StringComparison.OrdinalIgnoreCase) ||
+        !string.Equals(order["product_id"] as string, productId, StringComparison.Ordinal) ||
+        !ShopierActivation.FixedTimeHexEquals(order["email_hash"] as string, emailHash))
+        return Err(400, "Sipariş doğrulanamadı. Sipariş kodu, ürün ve Shopier e-postasını kontrol et.");
+
+    var (serverName, serverIcon, serverInvite, inviteError) = await ResolveDiscordInviteAsync(invite);
+    if (inviteError != null || serverName == null || serverInvite == null) return Err(400, inviteError ?? "Discord sunucu daveti doğrulanamadı.");
+
+    if (principal.Identity?.IsAuthenticated == true)
+    {
+        var userIdText = principal.FindFirstValue(ClaimTypes.NameIdentifier);
+        if (!long.TryParse(userIdText, out var userId)) return Err(401, "Önce Discord hesabınla giriş yap.");
+        var account = db.Row("SELECT discord_id,role,parent_id FROM users WHERE id=$id", new { id = userId });
+        if (account == null || (string?)account["role"] == "super" || account["parent_id"] != null ||
+            !string.Equals(account["discord_id"] as string, discordId, StringComparison.Ordinal))
+            return Err(403, "Giriş yaptığın Discord hesabı ile girilen kullanıcı ID eşleşmiyor. Ekip sahibi hesabıyla giriş yap.");
+        if (order["activated_by"] is long activatedBy)
+            return activatedBy == userId
+                ? Results.Json(new { activated = true, already_activated = true })
+                : Err(409, "Bu sipariş daha önce etkinleştirilmiş.");
+
+        var activated = db.Transaction((connection, transaction) => ApplyShopierActivation(
+            connection, transaction, userId, orderId, productId, emailHash, discordId, serverName, serverIcon, serverInvite, null));
+        if (!activated) return Err(409, "Sipariş daha önce kullanılmış veya artık doğrulanamıyor.");
+        return Results.Json(new { activated = true, plan = ShopierActivation.TryGetProduct(productId, out var selected) ? selected.SubscriptionName : "", server = serverName });
+    }
+
+    var activationToken = Keys.Token();
+    var tokenHash = Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes(activationToken)));
+    var nowUtc = DateTime.UtcNow;
+    var createdAt = Db.Iso(nowUtc);
+    var expiresAt = Db.Iso(nowUtc.AddMinutes(15));
+    var draftSaved = db.Transaction((connection, transaction) =>
+    {
+        db.Exec(connection, transaction, "DELETE FROM shopier_activation_drafts WHERE expires_at<=$now", new { now = createdAt });
+        return db.Exec(connection, transaction, """
+            INSERT INTO shopier_activation_drafts(token_hash,order_id,product_id,email_hash,discord_id,server_name,server_icon,server_invite,created_at,expires_at)
+            SELECT $token,$order,$product,$email,$discord,$name,$icon,$invite,$created,$expires
+            WHERE EXISTS (SELECT 1 FROM shopier_orders WHERE order_id=$order AND product_id=$product AND payment_status='paid' AND email_hash=$email AND activated_at IS NULL)
+            """, new { token = tokenHash, order = orderId, product = productId, email = emailHash, discord = discordId, name = serverName, icon = serverIcon, invite = serverInvite, created = createdAt, expires = expiresAt }) == 1;
+    });
+    if (!draftSaved) return Err(409, "Bu sipariş daha önce kullanılmış veya artık doğrulanamıyor.");
+
+    ctx.Response.Cookies.Append("novera_shopier_activation", activationToken, new CookieOptions
+    {
+        HttpOnly = true,
+        Secure = !builder.Environment.IsDevelopment() || ctx.Request.IsHttps,
+        SameSite = SameSiteMode.Lax,
+        MaxAge = TimeSpan.FromMinutes(15),
+        Path = "/api/auth/discord"
+    });
+    return Results.Json(new { authorization_required = true, redirect_url = "/api/auth/discord" });
+})).RequireRateLimiting("shopier");
+
 // ---------- auth ----------
 app.MapPost("/api/auth/login", () => Err(410, "discord_only"));
 app.MapPost("/api/auth/register", () => Err(410, "discord_only"));
@@ -763,10 +987,51 @@ app.MapGet("/api/auth/discord/callback", async (HttpContext ctx) =>
     var du = JsonNode.Parse(await userRes.Content.ReadAsStringAsync()); var discordId = du?["id"]?.ToString(); var discordName = du?["username"]?.ToString() ?? "Discord user"; var discordAvatar = du?["avatar"]?.ToString();
     if (string.IsNullOrWhiteSpace(discordId)) return Results.Redirect("/panel/login.html?discord=failed");
     var isDiscordSuper = opts.DiscordSuperAdminIds.Split(',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries).Contains(discordId, StringComparer.Ordinal);
+    var activationToken = ctx.Request.Cookies["novera_shopier_activation"]?.Trim();
+    ctx.Response.Cookies.Delete("novera_shopier_activation", new CookieOptions { HttpOnly = true, Secure = !builder.Environment.IsDevelopment() || ctx.Request.IsHttps, SameSite = SameSiteMode.Lax, Path = "/api/auth/discord" });
+    string? activationTokenHash = null;
+    Dictionary<string, object?>? activationDraft = null;
+    if (!string.IsNullOrWhiteSpace(activationToken))
+    {
+        activationTokenHash = Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes(activationToken)));
+        activationDraft = db.Row("""
+            SELECT d.*,o.payment_status,o.email_hash AS order_email_hash,o.product_id AS order_product_id,o.activated_at
+            FROM shopier_activation_drafts d JOIN shopier_orders o ON o.order_id=d.order_id
+            WHERE d.token_hash=$token AND d.expires_at>$now
+            """, new { token = activationTokenHash, now = Db.Now() });
+        if (activationDraft == null || !string.Equals(activationDraft["payment_status"] as string, "paid", StringComparison.OrdinalIgnoreCase) ||
+            activationDraft["activated_at"] != null ||
+            !ShopierActivation.FixedTimeHexEquals(activationDraft["email_hash"] as string, activationDraft["order_email_hash"] as string) ||
+            !string.Equals(activationDraft["product_id"] as string, activationDraft["order_product_id"] as string, StringComparison.Ordinal))
+            return Results.Redirect("/?activation=expired");
+        if (!string.Equals(activationDraft["discord_id"] as string, discordId, StringComparison.Ordinal))
+            return Results.Redirect("/?activation=discord-mismatch");
+        if (isDiscordSuper) return Results.Redirect("/?activation=failed");
+    }
     var row = db.Row("SELECT * FROM users WHERE discord_id=$d", new { d = discordId });
-    if (row == null && !isDiscordSuper) return Results.Redirect("/panel/login.html?discord=unauthorized");
+    if (row == null && !isDiscordSuper && activationDraft == null) return Results.Redirect("/panel/login.html?discord=unauthorized");
     var created = false;
-    if (row == null)
+    var activatedShopierOrder = false;
+    if (row == null && activationDraft != null)
+    {
+        var username = "discord_" + discordId;
+        long createdUserId = 0;
+        var committed = db.Transaction((connection, transaction) =>
+        {
+            createdUserId = db.Insert(connection, transaction,
+                "INSERT INTO users(username,pass_hash,role,team_role,server_name,discord_id,discord_username,discord_avatar,created_at) VALUES($u,$h,'admin','owner','Novera',$d,$dn,$da,$t)",
+                new { u = username, h = Passwords.Hash(Keys.Password()), d = discordId, dn = discordName, da = discordAvatar, t = Db.Now() });
+            return ApplyShopierActivation(connection, transaction, createdUserId,
+                (string)activationDraft["order_id"]!, (string)activationDraft["product_id"]!, (string)activationDraft["email_hash"]!,
+                discordId, (string)activationDraft["server_name"]!, activationDraft["server_icon"] as string,
+                (string)activationDraft["server_invite"]!, activationTokenHash);
+        });
+        if (!committed) return Results.Redirect("/?activation=failed");
+        row = db.Row("SELECT * FROM users WHERE id=$id", new { id = createdUserId });
+        created = true;
+        activatedShopierOrder = true;
+    }
+    else if (row == null)
     {
         var bootstrap = db.Row("SELECT * FROM users WHERE username=$u AND role='super' AND discord_id IS NULL", new { u = opts.SuperAdminUser });
         if (bootstrap != null)
@@ -792,11 +1057,20 @@ app.MapGet("/api/auth/discord/callback", async (HttpContext ctx) =>
 
     if (Convert.ToInt64(row!["disabled"]) != 0 || row["parent_id"] is long ownerId && db.Scalar("SELECT disabled FROM users WHERE id=$id", new { id = ownerId }) is long ownerDisabled && ownerDisabled != 0)
         return Results.Redirect("/panel/login.html?discord=disabled");
+    if (activationDraft != null && !activatedShopierOrder)
+    {
+        activatedShopierOrder = db.Transaction((connection, transaction) => ApplyShopierActivation(
+            connection, transaction, Convert.ToInt64(row["id"], CultureInfo.InvariantCulture),
+            (string)activationDraft["order_id"]!, (string)activationDraft["product_id"]!, (string)activationDraft["email_hash"]!,
+            discordId, (string)activationDraft["server_name"]!, activationDraft["server_icon"] as string,
+            (string)activationDraft["server_invite"]!, activationTokenHash));
+        if (!activatedShopierOrder) return Results.Redirect("/?activation=failed");
+    }
     await SignIn(ctx, row);
     var clientId = analytics.GetOrCreateClientId(ctx);
     var rowId = row["id"]!.ToString()!;
     await analytics.TrackAsync(created ? "sign_up" : "login", clientId, created ? "user:" + rowId : "oauth:" + analyticsEventKey);
-    return Results.Redirect("/panel/");
+    return Results.Redirect(activatedShopierOrder ? "/?activation=success" : "/panel/");
 }).RequireRateLimiting("login");
 
 app.MapGet("/api/auth/me", (HttpContext ctx, ClaimsPrincipal user) =>
@@ -2342,6 +2616,7 @@ _ = Task.Run(async () =>
 app.Run();
 
 record PinReq(string? Label = null, string? DiscordId = null);
+record ShopierActivationReq(string? OrderId, string? Email, string? ProductId, string? DiscordId, string? ServerInvite);
 record WidgetLookupReq(string? Token, string? Query);
 record DiscordUserInfo(string Id, string Username, string? GlobalName, string DisplayName, string? AvatarHash, string AvatarUrl);
 record DownloadReq(string? Pin);

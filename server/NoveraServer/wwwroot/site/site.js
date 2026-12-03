@@ -111,6 +111,7 @@
     document.querySelectorAll('.lang-menu summary').forEach(s => { s.title = lang.toUpperCase(); });
     document.querySelectorAll('[data-current-lang]').forEach(el => { el.textContent = lang.toUpperCase(); });
     document.querySelectorAll('[data-only]').forEach(el => { el.hidden = el.dataset.only !== lang; });
+    document.querySelector('[data-activation-close]')?.setAttribute('aria-label', t('activation.close'));
     animateHeroTitle();
     const title = document.querySelector('meta[name="novera-title"]');
     if (title) document.title = title.dataset[lang] || document.title;
@@ -132,7 +133,7 @@
 
   const publicNav = document.querySelector('.nav');
   document.querySelectorAll('.socials').forEach(s => {
-    s.innerHTML = '<a href="https://discord.gg/nvt7mWwCwR" target="_blank" rel="noopener" aria-label="Discord"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M19.5 5.2A16.7 16.7 0 0 0 15.4 4l-.5 1a15 15 0 0 0-5.8 0l-.5-1a16.7 16.7 0 0 0-4.1 1.2C1.9 9 1.2 12.7 1.5 16.4a16.5 16.5 0 0 0 5 2.5l1.2-1.7a10 10 0 0 1-1.8-.9l.4-.3a11.8 11.8 0 0 0 12.1 0l.4.3a10 10 0 0 1-1.8.9l1.2 1.7a16.5 16.5 0 0 0 5-2.5c.4-4.3-.7-8-2.7-11.2ZM8.5 14.1c-1.1 0-2-1-2-2.2s.9-2.2 2-2.2 2 1 2 2.2-.9 2.2-2 2.2Zm7 0c-1.1 0-2-1-2-2.2s.9-2.2 2-2.2 2 1 2 2.2-.9 2.2-2 2.2Z"/></svg></a><a href="https://www.youtube.com/@noverascanner" target="_blank" rel="noopener" aria-label="YouTube"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M21.6 7.2a2.8 2.8 0 0 0-2-2C17.8 4.7 12 4.7 12 4.7s-5.8 0-7.6.5a2.8 2.8 0 0 0-2 2A29 29 0 0 0 2 12a29 29 0 0 0 .4 4.8 2.8 2.8 0 0 0 2 2c1.8.5 7.6.5 7.6.5s5.8 0 7.6-.5a2.8 2.8 0 0 0 2-2A29 29 0 0 0 22 12a29 29 0 0 0-.4-4.8ZM10 15.3V8.7l6 3.3-6 3.3Z"/></svg></a><a href="https://www.tiktok.com/@noverascanner" target="_blank" rel="noopener" aria-label="TikTok"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15.5 3h3a5.5 5.5 0 0 0 2.5 3v3a8.5 8.5 0 0 1-2.5-.7v6.5a6.2 6.2 0 1 1-6.2-6.2c.4 0 .8 0 1.2.1v3.2a3 3 0 1 0 1.8 2.9V3h.2Z"/></svg></a>';
+    s.innerHTML = '<a href="https://discord.gg/k9u7CRqNWe" target="_blank" rel="noopener" aria-label="Discord"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M19.5 5.2A16.7 16.7 0 0 0 15.4 4l-.5 1a15 15 0 0 0-5.8 0l-.5-1a16.7 16.7 0 0 0-4.1 1.2C1.9 9 1.2 12.7 1.5 16.4a16.5 16.5 0 0 0 5 2.5l1.2-1.7a10 10 0 0 1-1.8-.9l.4-.3a11.8 11.8 0 0 0 12.1 0l.4.3a10 10 0 0 1-1.8.9l1.2 1.7a16.5 16.5 0 0 0 5-2.5c.4-4.3-.7-8-2.7-11.2ZM8.5 14.1c-1.1 0-2-1-2-2.2s.9-2.2 2-2.2 2 1 2 2.2-.9 2.2-2 2.2Zm7 0c-1.1 0-2-1-2-2.2s.9-2.2 2-2.2 2 1 2 2.2-.9 2.2-2 2.2Z"/></svg></a><a href="https://www.youtube.com/@noverascanner" target="_blank" rel="noopener" aria-label="YouTube"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M21.6 7.2a2.8 2.8 0 0 0-2-2C17.8 4.7 12 4.7 12 4.7s-5.8 0-7.6.5a2.8 2.8 0 0 0-2 2A29 29 0 0 0 2 12a29 29 0 0 0 .4 4.8 2.8 2.8 0 0 0 2 2c1.8.5 7.6.5 7.6.5s5.8 0 7.6-.5a2.8 2.8 0 0 0 2-2A29 29 0 0 0 22 12a29 29 0 0 0-.4-4.8ZM10 15.3V8.7l6 3.3-6 3.3Z"/></svg></a><a href="https://www.tiktok.com/@noverascanner" target="_blank" rel="noopener" aria-label="TikTok"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15.5 3h3a5.5 5.5 0 0 0 2.5 3v3a8.5 8.5 0 0 1-2.5-.7v6.5a6.2 6.2 0 1 1-6.2-6.2c.4 0 .8 0 1.2.1v3.2a3 3 0 1 0 1.8 2.9V3h.2Z"/></svg></a>';
   });
   if (publicNav && !document.querySelector('.sale-banner')) {
     const sale = document.createElement('div');
@@ -268,6 +269,86 @@
       monthly: { id: '53749487', priceUsd: 30 }, quarterly: { id: '53749511', priceTry: 3800 }, lifetime: { id: '53749528', priceTry: 15000 }
     } }
   ];
+  const activationModal = document.getElementById('activationModal');
+  const activationForm = document.getElementById('activationForm');
+  const activationStatus = document.getElementById('activationStatus');
+  function activationMessage(key, kind = '') {
+    if (!activationStatus) return;
+    activationStatus.textContent = t(key);
+    activationStatus.className = 'activation-status' + (kind ? ` is-${kind}` : '');
+    activationStatus.hidden = false;
+  }
+  function openActivationModal(plan, product, card) {
+    if (!activationModal) return;
+    activationForm?.reset();
+    activationModal.dataset.productId = product.id;
+    document.getElementById('activationPlanName').textContent = `${plan.name} · ${plan.seats} ${lang === 'tr' ? 'ekip koltuğu' : (plan.seats === 1 ? 'team seat' : 'team seats')} · ${t(`price.period.${billing}`)}`;
+    const priceTarget = document.getElementById('activationPlanPrice');
+    priceTarget.replaceChildren(...[...card.querySelector('.price').childNodes].map(node => node.cloneNode(true)));
+    const shopierLink = document.getElementById('activationShopierLink');
+    shopierLink.href = `https://www.shopier.com/noverascanner/${encodeURIComponent(product.id)}`;
+    if (activationStatus) { activationStatus.hidden = true; activationStatus.textContent = ''; activationStatus.className = 'activation-status'; }
+    activationModal.showModal();
+    fetch('/api/auth/me', { credentials: 'same-origin', headers: { Accept: 'application/json' } })
+      .then(response => response.ok ? response.json() : null)
+      .then(account => {
+        const idField = document.getElementById('activationDiscordId');
+        if (!idField) return;
+        idField.readOnly = Boolean(account?.discord_id);
+        if (account?.discord_id) idField.value = account.discord_id;
+      }).catch(() => {});
+  }
+  document.querySelectorAll('[data-activation-close]').forEach(button => button.addEventListener('click', () => activationModal?.close()));
+  document.querySelector('[data-activation-close]')?.setAttribute('aria-label', t('activation.close'));
+  activationModal?.addEventListener('click', event => { if (event.target === activationModal) activationModal.close(); });
+  activationForm?.addEventListener('submit', async event => {
+    event.preventDefault();
+    const button = document.getElementById('activationSubmit');
+    if (!button || !activationModal?.dataset.productId) return;
+    const form = new FormData(activationForm);
+    button.disabled = true;
+    button.textContent = t('activation.submitting');
+    activationStatus.hidden = true;
+    try {
+      const response = await fetch('/api/shopier/activate', {
+        method: 'POST', credentials: 'same-origin',
+        headers: { 'Content-Type': 'application/json', Accept: 'application/json' },
+        body: JSON.stringify({
+          orderId: form.get('orderId'), email: form.get('email'),
+          productId: activationModal.dataset.productId, discordId: form.get('discordId'), serverInvite: form.get('serverInvite')
+        })
+      });
+      const result = await response.json().catch(() => ({}));
+      if (response.status === 503) throw new Error(t('activation.unavailable'));
+      if (!response.ok) throw new Error(t('activation.failed'));
+      if (result.authorization_required) {
+        activationMessage('activation.redirecting');
+        location.assign(result.redirect_url);
+        return;
+      }
+      activationMessage('activation.success', 'success');
+    } catch (error) {
+      activationMessage(error instanceof TypeError ? t('activation.failed') : (error.message || t('activation.failed')), 'error');
+    } finally {
+      button.disabled = false;
+      button.textContent = t('activation.submit');
+    }
+  });
+  const activationReturn = new URLSearchParams(location.search).get('activation');
+  if (activationReturn && activationModal) {
+    const activationMessages = {
+      success: ['activation.success', 'success'],
+      expired: ['activation.expired', 'error'],
+      'discord-mismatch': ['activation.discordMismatch', 'error'],
+      failed: ['activation.failed', 'error']
+    };
+    const message = activationMessages[activationReturn];
+    if (message) {
+      activationModal.showModal();
+      activationMessage(message[0], message[1]);
+      history.replaceState(null, '', location.pathname + location.hash);
+    }
+  }
   function renderPlans() {
     const host = document.getElementById('plans');
     if (!host) return;
@@ -276,7 +357,7 @@
       const product = plan.products[billing];
       const card = document.createElement('div');
       card.className = 'plan' + (i === 1 ? ' hl' : '');
-      card.innerHTML = '<h3 class="plan-title"></h3><span class="plan-sub"></span><span class="price"></span><span class="per"></span><ul class="features"><li></li><li></li></ul><div class="plan-actions"><a class="btn primary plan-select"></a><a class="btn plan-discord"></a></div>';
+      card.innerHTML = '<h3 class="plan-title"></h3><span class="plan-sub"></span><span class="price"></span><span class="per"></span><ul class="features"><li></li><li></li></ul><div class="plan-actions"><button class="btn primary plan-select" type="button"></button><a class="btn plan-discord"></a></div>';
       card.querySelector('.plan-title').textContent = plan.name;
       card.querySelector('.plan-sub').textContent = lang === 'tr'
         ? `${plan.seats} ekip koltuğu`
@@ -296,12 +377,10 @@
       features[0].textContent = t('price.feature.panel');
       features[1].textContent = t('price.feature.scans');
       const select = card.querySelector('.plan-select');
-      select.href = `https://www.shopier.com/noverascanner/${product.id}`;
-      select.target = '_blank';
-      select.rel = 'noopener noreferrer';
       select.textContent = t('price.select');
+      select.addEventListener('click', () => openActivationModal(plan, product, card));
       const discord = card.querySelector('.plan-discord');
-      const salesUrl = info?.discord_url || 'https://discord.gg/nvt7mWwCwR';
+      const salesUrl = info?.discord_url || 'https://discord.gg/k9u7CRqNWe';
       discord.href = salesUrl; discord.target = '_blank'; discord.rel = 'noopener noreferrer'; discord.textContent = t('price.buy');
       host.appendChild(card);
     });

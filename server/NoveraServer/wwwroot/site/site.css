@@ -304,6 +304,34 @@ h2 { font-size: clamp(30px, 3.6vw, 42px); line-height: 1.08; letter-spacing: -.0
 .plan-actions .btn { margin:0; justify-content:center; width:100%; }
 .plan .plan-title { margin:0; font-size:22px; font-weight:650; }.plan .plan-sub { color:var(--muted); }.plan .features { display:grid; gap:10px; margin:24px 0 auto; padding:0; list-style:none; color:var(--muted); }.plan .features li::before { content:'✓'; color:#35ef82; font-weight:800; margin-right:12px; }
 @media (hover: hover) and (pointer: fine) { .plan:hover { border-color: var(--line-2); } }
+.activation-modal { width:min(540px,calc(100% - 24px)); max-width:none; max-height:min(92dvh,820px); overflow:auto; padding:0; border:1px solid var(--line-2); border-radius:20px; background:#1c1c1f; color:var(--fg); box-shadow:0 28px 100px rgba(0,0,0,.72); }
+.activation-modal::backdrop { background:rgba(0,0,0,.76); backdrop-filter:blur(5px); }
+.activation-card { padding:24px; }
+.activation-head { display:flex; align-items:flex-start; gap:18px; justify-content:space-between; }
+.activation-head h2 { margin:0 0 6px; font-size:20px; letter-spacing:-.02em; }
+.activation-head p { margin:0; color:var(--muted); font-size:14px; line-height:1.6; }
+.activation-close { flex:0 0 34px; width:34px; height:34px; border:1px solid var(--line); border-radius:10px; background:#242427; color:var(--muted); font-size:22px; line-height:1; cursor:pointer; }
+.activation-selected { display:flex; align-items:center; justify-content:space-between; gap:18px; margin:18px 0 12px; padding:14px 16px; border:1px solid var(--line); border-radius:12px; background:rgba(255,255,255,.025); }
+.activation-selected > div { display:grid; gap:2px; }
+.activation-selected span { color:var(--muted); font-size:12px; }
+.activation-selected strong { font-size:15px; }
+.activation-price { white-space:nowrap; font-size:18px; }
+.activation-price .price { margin:0; font:inherit; letter-spacing:0; }
+.activation-price .price del { margin-right:7px; color:var(--dim); font-size:13px; font-weight:500; }
+.activation-price .price b { color:var(--fg); font-size:18px; font-weight:750; }
+.activation-shopier { width:100%; justify-content:center; margin-bottom:18px; background:rgba(255,255,255,.04); }
+.activation-card form { display:grid; gap:7px; }
+.activation-card form label { margin-top:3px; font-size:13px; font-weight:650; }
+.activation-card form input { width:100%; min-height:45px; padding:10px 13px; border:1px solid var(--line-2); border-radius:11px; outline:none; background:#151517; color:var(--fg); font:inherit; }
+.activation-card form input:focus { border-color:#aaaab2; box-shadow:0 0 0 3px rgba(255,255,255,.07); }
+.activation-card form input[readonly] { color:#bcbcc3; background:#202023; }
+.activation-card form small { margin:0 0 5px; color:var(--dim); font-size:12px; line-height:1.5; }
+.activation-submit { width:100%; justify-content:center; margin-top:5px; }
+.activation-submit:disabled { opacity:.65; cursor:wait; }
+.activation-status { margin:4px 0; padding:11px 12px; border:1px solid rgba(255,93,93,.28); border-radius:10px; color:#ffb0b0; background:rgba(255,93,93,.07); font-size:13px; }
+.activation-status.is-success { border-color:rgba(69,224,161,.32); color:#93f1c5; background:rgba(69,224,161,.07); }
+.activation-foot { margin:14px 0 0; color:var(--dim); font-size:12px; line-height:1.5; }
+.activation-panel-link { display:inline-flex; margin-top:10px; color:var(--fg); font-size:13px; font-weight:650; text-decoration:underline; text-underline-offset:3px; }
 .terms { display: grid; grid-template-columns: repeat(3, 1fr); gap: 24px; margin-top: 28px; color: var(--muted); font-size: 14px; }
 .terms b { color: var(--fg); font-weight: 550; display: block; margin-bottom: 4px; }
 
@@ -407,6 +435,11 @@ footer a:hover { color: var(--fg); }
   .pincard { padding: 30px 18px 24px; }
   .after { grid-template-columns: 1fr; }
   .check-row { grid-template-columns: 1fr; gap: 4px; }
+  .activation-card { padding:19px; }
+  .activation-modal { max-height:94dvh; border-radius:16px; }
+  .activation-selected { align-items:flex-start; }
+  .activation-price { font-size:15px; }
+  .activation-price .price b { font-size:16px; }
 }
 @media (max-width: 380px) {
   .nav [data-panel-link] { display:none; }

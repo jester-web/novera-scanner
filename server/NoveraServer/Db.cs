@@ -66,6 +66,28 @@ public sealed class Db
         return cmd.ExecuteNonQuery();
     }
 
+    public Dictionary<string, object?>? Row(SqliteConnection connection, SqliteTransaction transaction, string sql, object? args = null)
+    {
+        using var cmd = connection.CreateCommand();
+        cmd.Transaction = transaction;
+        cmd.CommandText = sql;
+        Bind(cmd, args);
+        using var reader = cmd.ExecuteReader();
+        if (!reader.Read()) return null;
+        var row = new Dictionary<string, object?>(reader.FieldCount);
+        for (var i = 0; i < reader.FieldCount; i++) row[reader.GetName(i)] = reader.IsDBNull(i) ? null : reader.GetValue(i);
+        return row;
+    }
+
+    public long Insert(SqliteConnection connection, SqliteTransaction transaction, string sql, object? args = null)
+    {
+        using var cmd = connection.CreateCommand();
+        cmd.Transaction = transaction;
+        cmd.CommandText = sql + "; SELECT last_insert_rowid();";
+        Bind(cmd, args);
+        return Convert.ToInt64(cmd.ExecuteScalar(), CultureInfo.InvariantCulture);
+    }
+
     public bool Transaction(Func<SqliteConnection, SqliteTransaction, bool> action)
     {
         using var connection = Open();
@@ -136,7 +158,7 @@ public sealed class Db
             lock (_backupGate)
             {
                 var snapshot = new Dictionary<string, object?>();
-                foreach (var table in new[] { "users", "pins", "scans", "signatures", "licenses", "codes", "plans", "settings", "credit_log", "audit_log", "notifications", "ga4_events" })
+                foreach (var table in new[] { "users", "pins", "scans", "signatures", "licenses", "codes", "plans", "settings", "credit_log", "audit_log", "notifications", "ga4_events", "shopier_orders" })
                     snapshot[table] = Rows($"SELECT * FROM {table}");
                 var json = JsonSerializer.Serialize(snapshot);
                 var temp = _backupPath + ".tmp";
@@ -193,7 +215,7 @@ public sealed class Db
             var payload = _firestore.LoadSnapshotAsync().GetAwaiter().GetResult();
             if (string.IsNullOrWhiteSpace(payload)) return;
             using var doc = JsonDocument.Parse(payload);
-            var order = new[] { "users", "plans", "settings", "signatures", "licenses", "codes", "pins", "credit_log", "audit_log", "scans", "notifications", "ga4_events" };
+            var order = new[] { "users", "plans", "settings", "signatures", "licenses", "codes", "pins", "credit_log", "audit_log", "scans", "notifications", "ga4_events", "shopier_orders" };
             using var c = Open();
             using var tx = c.BeginTransaction();
             foreach (var table in order)
@@ -380,6 +402,30 @@ public sealed class Db
                 sent_at TEXT,
                 PRIMARY KEY (event_name, event_key)
             );
+            CREATE TABLE IF NOT EXISTS shopier_orders (
+                order_id TEXT PRIMARY KEY,
+                product_id TEXT NOT NULL,
+                payment_status TEXT NOT NULL,
+                email_hash TEXT NOT NULL,
+                created_at TEXT NOT NULL,
+                updated_at TEXT NOT NULL,
+                activated_by INTEGER REFERENCES users(id) ON DELETE SET NULL,
+                activated_at TEXT
+            );
+            CREATE INDEX IF NOT EXISTS ix_shopier_orders_status ON shopier_orders(payment_status, activated_at);
+            CREATE TABLE IF NOT EXISTS shopier_activation_drafts (
+                token_hash TEXT PRIMARY KEY,
+                order_id TEXT NOT NULL REFERENCES shopier_orders(order_id) ON DELETE CASCADE,
+                product_id TEXT NOT NULL,
+                email_hash TEXT NOT NULL,
+                discord_id TEXT NOT NULL,
+                server_name TEXT NOT NULL,
+                server_icon TEXT,
+                server_invite TEXT NOT NULL,
+                created_at TEXT NOT NULL,
+                expires_at TEXT NOT NULL
+            );
+            CREATE INDEX IF NOT EXISTS ix_shopier_drafts_expiry ON shopier_activation_drafts(expires_at);
             """;
         cmd.ExecuteNonQuery();
 
