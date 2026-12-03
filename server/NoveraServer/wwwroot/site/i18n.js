@@ -61,7 +61,7 @@ window.NOVERA_I18N = {
 
     "price.title": "Novera Scanner abonelik paketleri",
     "price.lead": "Basic 1, Professional 5 ve Enterprise 15 ekip koltuğu içerir. Tüm paketlerde abonelik süresince panel ve tarama özelliklerine erişebilirsin.",
-    "price.select": "Paketi seç", "price.buy": "Discord'dan satın al", "price.shopierNote": "Seçilen paketin fiyatını ve ödeme adımlarını Shopier'de görüntüle.",
+    "price.select": "Paketi seç", "price.buy": "Discord'dan satın al", "price.shopierNote": "Buradaki USD tutarlarına %15 indirim uygulanmıştır; Shopier ödeme tutarı mağazadaki ürün ayarına bağlıdır.",
     "price.feature.panel": "Abonelik süresince panel ve tarama erişimi", "price.feature.scans": "Aktif abonelikte sınırsız PIN ve tarama",
     "price.period.monthly": "1 aylık abonelik", "price.period.quarterly": "3 aylık abonelik", "price.period.lifetime": "Tek seferlik, ömür boyu erişim",
     "billing.monthly": "1 Aylık", "billing.quarterly": "3 Aylık", "billing.lifetime": "Ömür Boyu",
@@ -157,7 +157,7 @@ window.NOVERA_I18N = {
 
     "price.title": "Novera Scanner subscription plans",
     "price.lead": "Basic includes 1 team seat, Professional 5, and Enterprise 15. Every plan includes panel and scanning access while the subscription is active.",
-    "price.select": "Choose plan", "price.buy": "Buy on Discord", "price.shopierNote": "View the selected plan's price and checkout steps on Shopier.",
+    "price.select": "Choose plan", "price.buy": "Buy on Discord", "price.shopierNote": "Prices shown are USD after 15% off; the Shopier checkout total follows the store product price.",
     "price.feature.panel": "Panel and scanner access during the subscription", "price.feature.scans": "Unlimited PINs and scans while active",
     "price.period.monthly": "1-month subscription", "price.period.quarterly": "3-month subscription", "price.period.lifetime": "One-time payment, lifetime access",
     "billing.monthly": "1 Month", "billing.quarterly": "3 Months", "billing.lifetime": "Lifetime",

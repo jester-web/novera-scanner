@@ -256,15 +256,16 @@
   // ---------- pricing ----------
   let info = null;
   let billing = 'monthly';
+  let usdPerTry = 0.02;
   const packageCatalog = [
     { name: 'Basic', seats: 1, products: {
-      monthly: { id: '53749072', price: 250 }, quarterly: { id: '53749177', price: 600 }, lifetime: { id: '53749220', price: 2500 }
+      monthly: { id: '53749072', priceUsd: 5 }, quarterly: { id: '53749177', priceTry: 600 }, lifetime: { id: '53749220', priceTry: 2500 }
     } },
     { name: 'Professional', seats: 5, products: {
-      monthly: { id: '53749374', price: 750 }, quarterly: { id: '53749412', price: 1900 }, lifetime: { id: '53749466', price: 7500 }
+      monthly: { id: '53749374', priceUsd: 15 }, quarterly: { id: '53749412', priceTry: 1900 }, lifetime: { id: '53749466', priceTry: 7500 }
     } },
     { name: 'Enterprise', seats: 15, products: {
-      monthly: { id: '53749487', price: 1500 }, quarterly: { id: '53749511', price: 3800 }, lifetime: { id: '53749528', price: 15000 }
+      monthly: { id: '53749487', priceUsd: 30 }, quarterly: { id: '53749511', priceTry: 3800 }, lifetime: { id: '53749528', priceTry: 15000 }
     } }
   ];
   function renderPlans() {
@@ -280,9 +281,16 @@
       card.querySelector('.plan-sub').textContent = lang === 'tr'
         ? `${plan.seats} ekip koltuğu`
         : `${plan.seats} ${plan.seats === 1 ? 'team seat' : 'team seats'}`;
-      card.querySelector('.price').textContent = new Intl.NumberFormat(lang === 'tr' ? 'tr-TR' : 'en-US', {
-        style: 'currency', currency: 'TRY', maximumFractionDigits: 0
-      }).format(product.price);
+      const listedUsd = product.priceUsd ?? product.priceTry * usdPerTry;
+      const regularMoney = new Intl.NumberFormat('en-US', { style: 'currency', currency: 'USD', maximumFractionDigits: 2 });
+      const discountedMoney = new Intl.NumberFormat('en-US', { style: 'currency', currency: 'USD', minimumFractionDigits: 2, maximumFractionDigits: 2 });
+      const price = card.querySelector('.price');
+      price.replaceChildren();
+      const regularPrice = document.createElement('del');
+      regularPrice.textContent = regularMoney.format(listedUsd);
+      const discountedPrice = document.createElement('b');
+      discountedPrice.textContent = discountedMoney.format(listedUsd * 0.85);
+      price.append(regularPrice, discountedPrice);
       card.querySelector('.per').textContent = t(`price.period.${billing}`);
       const features = card.querySelectorAll('.features li');
       features[0].textContent = t('price.feature.panel');
@@ -304,6 +312,15 @@
       info = d;
       renderPlans();
       document.querySelectorAll('[data-panel-link]').forEach(a => { a.href = '/panel/login.html'; });
+    }).catch(() => { });
+  }
+  if (document.getElementById('plans')) {
+    fetch('https://api.frankfurter.dev/v2/rate/try/usd').then(r => {
+      if (!r.ok) throw new Error('Exchange rate unavailable');
+      return r.json();
+    }).then(data => {
+      const rate = Number(data.rate);
+      if (Number.isFinite(rate) && rate > 0) { usdPerTry = rate; renderPlans(); }
     }).catch(() => { });
   }
 
