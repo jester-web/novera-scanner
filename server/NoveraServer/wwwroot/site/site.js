@@ -256,41 +256,49 @@
   // ---------- pricing ----------
   let info = null;
   let billing = 'monthly';
+  const packageCatalog = [
+    { name: 'Basic', seats: 1, products: {
+      monthly: { id: '53749072', price: 250 }, quarterly: { id: '53749177', price: 600 }, lifetime: { id: '53749220', price: 2500 }
+    } },
+    { name: 'Professional', seats: 5, products: {
+      monthly: { id: '53749374', price: 750 }, quarterly: { id: '53749412', price: 1900 }, lifetime: { id: '53749466', price: 7500 }
+    } },
+    { name: 'Enterprise', seats: 15, products: {
+      monthly: { id: '53749487', price: 1500 }, quarterly: { id: '53749511', price: 3800 }, lifetime: { id: '53749528', price: 15000 }
+    } }
+  ];
   function renderPlans() {
     const host = document.getElementById('plans');
     if (!host) return;
-    if (!info) { host.innerHTML = `<p style="color:var(--dim)">${t('price.loading')}</p>`; return; }
     host.innerHTML = '';
-    const plans = info.plans.slice(0, 3);
-    const titles = ['Single', 'Enterprise 5', 'Enterprise 10'];
-    const features = ['Unlimited scan PINs & results', 'Custom strings + VirusTotal', 'Full deleted-file forensics'];
-    const estimatedPrices = [5, 15, 30];
-    plans.forEach((p, i) => {
+    packageCatalog.forEach((plan, i) => {
+      const product = plan.products[billing];
       const card = document.createElement('div');
       card.className = 'plan' + (i === 1 ? ' hl' : '');
-      const badge = i === 1 ? '<span class="badge">MOST POPULAR</span>' : '';
-      const seatText = i === 0 ? '1 scanner seat' : `Up to ${p.sessions} staff seats`;
-      card.innerHTML = `${badge}<span class="plan-title">${titles[i] || 'Plan'}</span><span class="plan-sub">${seatText}</span><span class="price"></span><span class="per">Per seat, billed monthly</span><ul class="features">${features.map(x => `<li>${x}</li>`).join('')}</ul><a class="btn"></a>`;
-      const price = card.querySelector('.price');
-      const parsed = p.price && Number.parseFloat(String(p.price).replace(/[^0-9.]/g, ''));
-      const base = Number.isFinite(parsed) ? parsed : estimatedPrices[i];
-      const originalValue = billing === 'quarterly' ? base * 2.5 : billing === 'lifetime' ? base * 10 : base;
-      const value = originalValue * 0.85;
-      const money = n => `$${n % 1 ? n.toFixed(2) : n}`;
-      price.innerHTML = `<del>${money(originalValue)}</del><b>${money(value)}</b>`;
-      if (!Number.isFinite(parsed)) price.classList.add('ask');
-      const period = card.querySelector('.per');
-      period.textContent = lang === 'tr'
-        ? (billing === 'lifetime' ? 'Tek seferlik ödeme' : billing === 'quarterly' ? '3 aylık toplam fiyat' : 'Aylık toplam fiyat')
-        : (billing === 'lifetime' ? 'One-time payment' : billing === 'quarterly' ? '3-month total price' : 'Monthly total price');
-      const a = card.querySelector('a');
-      const salesUrl = info.discord_url || 'https://discord.gg/nvt7mWwCwR';
-      a.href = salesUrl; a.target = '_blank'; a.rel = 'noopener'; a.textContent = t('price.buy');
-      a.classList.add('primary');
+      card.innerHTML = '<h3 class="plan-title"></h3><span class="plan-sub"></span><span class="price"></span><span class="per"></span><ul class="features"><li></li><li></li></ul><div class="plan-actions"><a class="btn primary plan-select"></a><a class="btn plan-discord"></a></div>';
+      card.querySelector('.plan-title').textContent = plan.name;
+      card.querySelector('.plan-sub').textContent = lang === 'tr'
+        ? `${plan.seats} ekip koltuğu`
+        : `${plan.seats} ${plan.seats === 1 ? 'team seat' : 'team seats'}`;
+      card.querySelector('.price').textContent = new Intl.NumberFormat(lang === 'tr' ? 'tr-TR' : 'en-US', {
+        style: 'currency', currency: 'TRY', maximumFractionDigits: 0
+      }).format(product.price);
+      card.querySelector('.per').textContent = t(`price.period.${billing}`);
+      const features = card.querySelectorAll('.features li');
+      features[0].textContent = t('price.feature.panel');
+      features[1].textContent = t('price.feature.scans');
+      const select = card.querySelector('.plan-select');
+      select.href = `https://www.shopier.com/noverascanner/${product.id}`;
+      select.target = '_blank';
+      select.rel = 'noopener noreferrer';
+      select.textContent = t('price.select');
+      const discord = card.querySelector('.plan-discord');
+      const salesUrl = info?.discord_url || 'https://discord.gg/nvt7mWwCwR';
+      discord.href = salesUrl; discord.target = '_blank'; discord.rel = 'noopener noreferrer'; discord.textContent = t('price.buy');
       host.appendChild(card);
     });
   }
-  document.querySelectorAll('[data-billing]').forEach(b => b.addEventListener('click', () => { billing = b.dataset.billing; document.querySelectorAll('[data-billing]').forEach(x => x.classList.toggle('active', x === b)); document.getElementById('billingNote').textContent = billing === 'lifetime' ? 'One-time payment. Lifetime access.' : billing === 'quarterly' ? 'Billed every 3 months. Save 40%.' : 'Billed monthly. Cancel anytime.'; renderPlans(); }));
+  document.querySelectorAll('[data-billing]').forEach(b => b.addEventListener('click', () => { billing = b.dataset.billing; document.querySelectorAll('[data-billing]').forEach(x => x.classList.toggle('active', x === b)); document.getElementById('billingNote').textContent = t('price.shopierNote'); renderPlans(); }));
   {
     fetch('/api/public/info').then(r => r.json()).then(d => {
       info = d;

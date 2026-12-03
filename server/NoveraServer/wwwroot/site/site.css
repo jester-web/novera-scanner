@@ -300,8 +300,9 @@ h2 { font-size: clamp(30px, 3.6vw, 42px); line-height: 1.08; letter-spacing: -.0
 .plan .price b { color: var(--fg); font-weight: 800; }
 .plan .price.ask { font-size: 48px; color: var(--fg); font-weight: 750; }
 .plan .per { color: var(--dim); font-size: 13px; min-height: 20px; }
-.plan .btn { margin-top: 24px; justify-content: center; width:100%; }
-.plan .plan-title { font-size:22px; font-weight:650; }.plan .plan-sub { color:var(--muted); }.plan .features { display:grid; gap:10px; margin:24px 0 auto; padding:0; list-style:none; color:var(--muted); }.plan .features li::before { content:'✓'; color:#35ef82; font-weight:800; margin-right:12px; }
+.plan-actions { display:grid; gap:10px; margin-top:24px; }
+.plan-actions .btn { margin:0; justify-content:center; width:100%; }
+.plan .plan-title { margin:0; font-size:22px; font-weight:650; }.plan .plan-sub { color:var(--muted); }.plan .features { display:grid; gap:10px; margin:24px 0 auto; padding:0; list-style:none; color:var(--muted); }.plan .features li::before { content:'✓'; color:#35ef82; font-weight:800; margin-right:12px; }
 @media (hover: hover) and (pointer: fine) { .plan:hover { border-color: var(--line-2); } }
 .terms { display: grid; grid-template-columns: repeat(3, 1fr); gap: 24px; margin-top: 28px; color: var(--muted); font-size: 14px; }
 .terms b { color: var(--fg); font-weight: 550; display: block; margin-bottom: 4px; }
