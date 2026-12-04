@@ -56,7 +56,7 @@ button { font: inherit; color: inherit; }
 .sale-banner a { color:var(--fg); font-weight:700; text-decoration:underline; text-underline-offset:3px; }
 .sale-banner a:hover { color:#fff; }
 .nav {
-  position: relative; top: auto; z-index: 20; border-bottom: 1px solid transparent;
+  position: sticky; top: 40px; z-index: 20; border-bottom: 1px solid transparent;
   background: rgba(16, 16, 17, .82); backdrop-filter: saturate(140%) blur(12px);
   transition: border-color 200ms ease;
 }

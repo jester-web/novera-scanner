@@ -754,12 +754,12 @@ body:has(.hero) .dashboard-sidebar-footer small { font-size: 7px; }
 
 /* Floating header and page-level sale pill */
 body:has(.hero) .nav {
-  position: relative; top: auto; width: min(1800px, calc(100% - 64px)); max-width: none; margin: 12px auto 0; padding: 0;
+  position: sticky; top: 12px; width: min(1560px, calc(100% - 64px)); max-width: none; margin: 12px auto 0; padding: 0;
   border: 1px solid rgba(255, 255, 255, .13); border-radius: 999px; background: rgba(12, 12, 17, .82);
   box-shadow: 0 12px 42px rgba(0, 0, 0, .32); backdrop-filter: blur(18px) saturate(140%);
   transition: background-color .2s ease, border-color .2s ease, box-shadow .2s ease;
 }
-body:has(.hero) .nav .wrap { width: min(1720px, calc(100% - 48px)); min-height: 66px; margin-inline: auto; }
+body:has(.hero) .nav .wrap { width: min(1480px, calc(100% - 48px)); min-height: 66px; margin-inline: auto; }
 body:has(.hero) .sale-banner { position: relative; top: auto; z-index: auto; margin: 0 auto; }
 body:has(.hero) .facts { margin-top: 48px; }
 body:has(.hero) .nav-legal { color: #c1bfca; font-size: 12px; }
