@@ -246,12 +246,6 @@
     else publicNav.parentNode.insertBefore(sale, publicNav);
   }
 
-  // ---------- nav border on scroll ----------
-  const nav = document.querySelector('.nav');
-  const onScroll = () => nav && nav.classList.toggle('scrolled', scrollY > 8);
-  addEventListener('scroll', onScroll, { passive: true });
-  onScroll();
-
   // ---------- reveal ----------
   const io = new IntersectionObserver(entries => entries.forEach(e => {
     if (e.isIntersecting) { e.target.classList.add('in'); io.unobserve(e.target); }

@@ -56,7 +56,7 @@ button { font: inherit; color: inherit; }
 .sale-banner a { color:var(--fg); font-weight:700; text-decoration:underline; text-underline-offset:3px; }
 .sale-banner a:hover { color:#fff; }
 .nav {
-  position: sticky; top: 40px; z-index: 20; border-bottom: 1px solid transparent;
+  position: relative; top: auto; z-index: 20; border-bottom: 1px solid transparent;
   background: rgba(16, 16, 17, .82); backdrop-filter: saturate(140%) blur(12px);
   transition: border-color 200ms ease;
 }
@@ -83,7 +83,6 @@ button { font: inherit; color: inherit; }
   background-size: 224px 14px;
   background-repeat: repeat-x;
 }
-.nav.scrolled { border-bottom-color: var(--line); }
 .nav .wrap { position:relative; width:min(1440px, 100% - 48px); display: flex; align-items: center; height: 64px; gap: 10px; }
 .nav .brand { gap:6px; font-size:16px; font-weight:700; letter-spacing:.01em; }
 .brand { display: flex; align-items: center; gap: 10px; font-weight: 600; letter-spacing: .04em; font-size: 15px; }
