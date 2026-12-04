@@ -43,7 +43,7 @@
   <link rel="icon" href="/favicon.ico">
   <link rel="apple-touch-icon" href="/shared/favicon.png">
   <link rel="stylesheet" href="/site.css?v=20261204-home-refresh-2">
-  <link rel="stylesheet" href="/home.css?v=20261204-home-refresh-2">
+  <link rel="stylesheet" href="/home.css?v=20261204-panel-preview-1">
 </head>
 
 <body>
@@ -93,13 +93,63 @@
         </div>
         <div class="hero-visual reveal">
           <div class="visual-top">
-            <span class="visual-label"><i></i><span data-i18n="hero.preview">Tarayıcı önizlemesi</span></span>
-            <span class="visual-platform">WINDOWS · FIVEM</span>
+            <span class="visual-label"><i></i><span data-i18n="hero.preview">Panel önizlemesi</span></span>
+            <span class="visual-platform" data-i18n="hero.preview_platform">ÖRNEK PANEL</span>
           </div>
-          <div class="app" data-app="demo" aria-hidden="true"></div>
+          <div class="dashboard-preview" aria-hidden="true">
+            <aside class="dashboard-sidebar">
+              <div class="dashboard-brand"><img src="/shared/logo.svg" alt=""><span>Novera</span><small>ADMIN</small></div>
+              <div class="dashboard-server"><span class="dashboard-server-mark">NR</span><span class="dashboard-server-name"><b data-i18n="preview.server">Nova Roleplay</b><small data-i18n="preview.server_active">Aktif sunucu</small></span></div>
+              <span class="dashboard-nav-caption" data-i18n="preview.workspace">SUNUCU</span>
+              <div class="dashboard-nav-item is-active"><svg viewBox="0 0 24 24"><rect x="3" y="3" width="7" height="8" rx="1"/><rect x="14" y="3" width="7" height="5" rx="1"/><rect x="14" y="11" width="7" height="10" rx="1"/><rect x="3" y="14" width="7" height="7" rx="1"/></svg><span data-i18n="preview.overview">Genel bakış</span></div>
+              <div class="dashboard-nav-item"><svg viewBox="0 0 24 24"><path d="M5 4h14v16H5zM8 8h8M8 12h8M8 16h5"/></svg><span data-i18n="preview.scans">Taramalar</span><i>12</i></div>
+              <div class="dashboard-nav-item"><svg viewBox="0 0 24 24"><circle cx="9" cy="8" r="3"/><path d="M3 20c.5-3.2 2.5-5 6-5s5.5 1.8 6 5M16 5.5a3 3 0 0 1 0 5.8M17 15c2.3.5 3.6 2.2 4 5"/></svg><span data-i18n="preview.team">Ekip</span></div>
+              <div class="dashboard-sidebar-footer"><span class="dashboard-avatar">AY</span><span><b>Ayşe Y.</b><small data-i18n="preview.role">Yetkili</small></span><i>•••</i></div>
+            </aside>
+
+            <div class="dashboard-main">
+              <div class="dashboard-topline"><span data-i18n="preview.breadcrumb">Novera / Genel bakış</span><span class="dashboard-sample" data-i18n="preview.sample">ÖRNEK VERİ</span></div>
+              <div class="dashboard-heading">
+                <div><span class="dashboard-eyebrow" data-i18n="preview.eyebrow">YÖNETİM PANELİ</span><h3 data-i18n="preview.title">Genel bakış</h3></div>
+                <div class="dashboard-heading-actions"><span class="dashboard-period" data-i18n="preview.range">Son 30 gün</span><span class="dashboard-new-scan"><i>+</i><span data-i18n="preview.new_scan">Yeni tarama</span></span></div>
+              </div>
+
+              <div class="dashboard-stats">
+                <article><span data-i18n="preview.stat_scans">Kayıtlı tarama</span><strong>128</strong><small data-i18n="preview.stat_total">Son 500 PIN kaydı</small></article>
+                <article><span data-i18n="preview.stat_completed">Tamamlanan rapor</span><strong>94</strong><small><b>12</b> <span data-i18n="preview.stat_week">son 7 günde</span></small></article>
+                <article class="dash-stat-alert"><span data-i18n="preview.stat_matches">Eşleşme</span><strong>18</strong><small data-i18n="preview.stat_review">Tespit veya yetkili kararı</small></article>
+                <article class="dash-stat-rate"><span data-i18n="preview.stat_rate">Tespit oranı</span><strong>19%</strong><small data-i18n="preview.stat_ratio">Tamamlanan raporlar içinde</small></article>
+              </div>
+
+              <div class="dashboard-data-grid">
+                <section class="dashboard-chart-card">
+                  <div class="dashboard-card-heading"><div><span data-i18n="preview.activity">AKTİVİTE</span><b data-i18n="preview.trend">Tarama trendi</b></div><i>30D</i></div>
+                  <div class="dashboard-chart">
+                    <div class="dashboard-y-labels"><span>24</span><span>18</span><span>12</span><span>6</span><span>0</span></div>
+                    <div class="dashboard-chart-area"><div class="dashboard-grid-lines"><i></i><i></i><i></i><i></i><i></i></div><div class="dashboard-bars"><i style="height:30%"></i><i style="height:48%"></i><i style="height:36%"></i><i style="height:70%"></i><i style="height:55%"></i><i style="height:84%"></i><i style="height:62%"></i><i style="height:92%"></i><i style="height:72%"></i><i style="height:100%"></i><i style="height:79%"></i><i style="height:88%"></i></div><div class="dashboard-x-labels"><span>01</span><span>07</span><span>14</span><span>21</span><span>30</span></div></div>
+                  </div>
+                  <div class="dashboard-chart-legend"><span><i></i><span data-i18n="preview.completed">Tamamlandı</span></span><span><i></i><span data-i18n="preview.active">Devam ediyor</span></span></div>
+                </section>
+                <section class="dashboard-distribution-card">
+                  <div class="dashboard-card-heading"><div><span data-i18n="preview.results">SONUÇLAR</span><b data-i18n="preview.distribution">Tarama dağılımı</b></div></div>
+                  <div class="dashboard-donut"><div><strong>94</strong><span data-i18n="preview.records">rapor</span></div></div>
+                  <div class="dashboard-result-legend"><span><i></i><span data-i18n="preview.clean">Temiz</span><b>72</b></span><span><i></i><span data-i18n="preview.suspicious">Şüpheli</span><b>4</b></span><span><i></i><span data-i18n="preview.match">Eşleşme</span><b>18</b></span></div>
+                </section>
+              </div>
+
+              <section class="dashboard-latest-card">
+                <div class="dashboard-latest-heading"><div><span data-i18n="preview.latest">SON HAREKETLER</span><b data-i18n="preview.last_scans">Son taramalar</b></div><span data-i18n="preview.all">Tümünü gör →</span></div>
+                <div class="dashboard-table">
+                  <div class="dashboard-table-row is-heading"><span data-i18n="preview.pin">PIN</span><span data-i18n="preview.player">Oyuncu</span><span data-i18n="preview.status">Durum</span><span data-i18n="preview.result">Sonuç</span></div>
+                  <div class="dashboard-table-row"><b>482913</b><span>Player_04</span><span class="dash-status is-done" data-i18n="preview.done">Tamamlandı</span><span class="dash-result is-clean" data-i18n="preview.clean">Temiz</span></div>
+                  <div class="dashboard-table-row"><b>730154</b><span>Player_12</span><span class="dash-status is-running" data-i18n="preview.scanning">Taranıyor</span><span class="dash-result is-match" data-i18n="preview.match">Eşleşme</span></div>
+                </div>
+              </section>
+            </div>
+          </div>
           <div class="visual-bottom">
-            <span data-i18n="hero.preview_note">PIN ile başlar · Rapor ekibe ulaşır</span>
-            <span class="visual-progress"><i></i><span data-i18n="hero.preview_status">Arayüz önizlemesi</span></span>
+            <span data-i18n="hero.preview_note">Özet metrikler · Tarama trendi · Son kayıtlar</span>
+            <span class="visual-progress"><i></i><span data-i18n="hero.preview_status">Demo panel görünümü</span></span>
           </div>
         </div>
       </div>
@@ -455,7 +505,7 @@
         data-i18n="foot.only"></span></div>
   </footer>
 
-  <script src="/i18n.js?v=20261204-home-refresh-2"></script>
+  <script src="/i18n.js?v=20261204-panel-preview-1"></script>
   <script src="/site.js?v=20261204-home-refresh-2"></script>
 </body>
 
