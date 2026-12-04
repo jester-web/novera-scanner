@@ -241,7 +241,8 @@
     sale.className = 'sale-banner';
     sale.innerHTML = '<span class="sale-spark" aria-hidden="true">✦</span><a data-sale-plans><b data-sale-title></b><span class="sale-separator">:</span><strong data-sale-offer></strong><span class="sale-arrow" aria-hidden="true">→</span></a>';
     sale.querySelector('[data-sale-plans]').href = location.pathname === '/' || location.pathname === '/index.html' ? '#pricing' : '/#pricing';
-    publicNav.parentNode.insertBefore(sale, publicNav);
+    if (location.pathname === '/' || location.pathname === '/index.html') publicNav.insertAdjacentElement('afterend', sale);
+    else publicNav.parentNode.insertBefore(sale, publicNav);
   }
 
   // ---------- nav border on scroll ----------

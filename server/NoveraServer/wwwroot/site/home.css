@@ -757,7 +757,7 @@ body:has(.hero) .dashboard-sidebar-footer small { font-size: 7px; }
 
 /* Full-width header that blends into the page background */
 body:has(.hero) .nav {
-  top: 38px; width: 100%; max-width: none; margin: 0; padding: 0;
+  top: 0; width: 100%; max-width: none; margin: 0; padding: 0;
   border: 0; border-radius: 0; background: transparent; box-shadow: none;
   backdrop-filter: none; transition: background-color .2s ease, box-shadow .2s ease;
 }
@@ -766,6 +766,7 @@ body:has(.hero) .nav.scrolled {
   backdrop-filter: blur(18px) saturate(140%);
 }
 body:has(.hero) .nav .wrap { width: min(1440px, calc(100% - 64px)); min-height: 66px; margin-inline: auto; }
+body:has(.hero) .sale-banner { position: relative; top: auto; z-index: 49; margin: 10px auto 0; }
 body:has(.hero) .nav-legal { color: #c1bfca; font-size: 12px; }
 body:has(.hero) .nav-legal summary { padding: 5px 0; }
 body:has(.hero) .nav-legal > div { z-index: 60; }
