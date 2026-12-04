@@ -2,13 +2,14 @@
 window.NOVERA_I18N = {
   tr: {
     "nav.features": "Özellikler", "nav.how": "Nasıl çalışır", "nav.checks": "Özellikler", "nav.privacy": "Gizlilik", "nav.panel": "Panel", "nav.download": "İndir", "nav.pricing": "Fiyatlar", "nav.faq": "SSS", "nav.tools": "Araçlar", "nav.partner": "Partner", "nav.legal": "Yasal",
-    "nav.pin": "PIN'im var", "nav.login": "Giriş yap",
+    "nav.pin": "PIN'im var", "nav.login": "Giriş yap", "nav.menuOpen": "Menüyü aç", "nav.menuClose": "Menüyü kapat", "nav.landmark": "Ana menü", "social.landmark": "Sosyal medya",
 
-    "hero.kicker_html": "",
-    "hero.title": "Yakalanamayanı yakalamak için.",
-    "hero.lead_html": "Novera Scanner, FiveM sunucu ekiplerinin oyuncu bilgisayarlarındaki teknik izleri incelemesine yardımcı olan bir FiveM güvenlik tarayıcısıdır. Oyuncuya 6 haneli bir PIN ver. Novera bilgisayarını <b>yaklaşık bir dakika içinde</b> tarar ve raporu <b>yalnızca ekibine</b> gönderir. Oyuncu sonucu görmez; raporu panelde ve Discord'da görürsün.",
-    "hero.cta1": "Paketleri gör", "hero.cta2": "Nasıl çalışıyor?",
-    "fact.1": "Kanıta dayalı", "fact.2": "30 gün saklama", "fact.3": "Yalnızca yetkili görür", "fact.4": "",
+    "hero.kicker_html": "FIVEM SUNUCULARI İÇİN GÜVENLİK TARAMASI",
+    "hero.title": "FiveM incelemelerinde kanıtı netleştir, manuel işi azalt.",
+    "hero.lead_html": "Oyuncuya 6 haneli PIN'i ver. Windows aracı, koşullar kabul edildikten sonra ilgili teknik izleri <b>yaklaşık bir dakikada</b> tarar. Rapor panelinde görünür; Discord bildirimi yapılandırıldıysa kanala da gider. <b>Bulguları ekip değerlendirir, son kararı yönetici verir.</b>",
+    "hero.cta1": "Paketleri karşılaştır", "hero.cta2": "Nasıl çalıştığını gör",
+    "hero.preview": "Tarayıcı önizlemesi", "hero.preview_note": "PIN ile başlar · Rapor ekibe ulaşır", "hero.preview_status": "Arayüz önizlemesi",
+    "fact.1": "Kanıt kaynaklarıyla", "fact.2": "PIN ile tek kullanım", "fact.3": "Rapor yetkili ekipte", "fact.4": "",
 
     "app.pin": "PIN'ini gir", "app.pinsub": "6 haneli, sunucu yöneticinden", "app.start": "Taramayı başlat",
     "app.scan": "Sistem analiz ediliyor", "app.done": "Tarama tamamlandı", "app.close": "Bu pencereyi kapatabilirsin.",
@@ -21,7 +22,7 @@ window.NOVERA_I18N = {
     "how.s1": "PIN oluştur", "how.s1p": "Panelde tek tık. Aktif aboneliğin boyunca sınırsız PIN ve tarama oluştur.",
     "how.s2": "İndir, koşulları incele ve çalıştır", "how.s2p": "Oyuncu PIN'i siteye girer, inen dosyayı açar ve tarama başlamadan önce koşulları inceler. Kabul ederse tarama başlar.",
     "how.s3": "Raporu oku", "how.s3p": "Sonuç panele ve Discord kanalına düşer. Bulgular, modüller ve kayıtlar kategoriler halinde görünür.",
-    "how.m1": "PIN 60 dakika geçerli", "how.m2": "Tarayıcıyı indir", "how.m3a": "Otomatik karar", "how.m3b": "%87 hile riski",
+    "how.m1": "PIN 60 dakika geçerli", "how.m2": "Tarayıcıyı indir", "how.m3a": "Kararı yönetici verir", "how.m3b": "Bulgular kaynaklarıyla incelenir",
 
     "checks.title": "Tarama özellikleri ve incelenen alanlar",
     "checks.lead": "Tarama; bellek, çalışan işlemler, dosya izleri, kayıt defteri, adli kayıtlar, sistem ayarları ve programların API tablolarındaki işaretleri inceler.",
@@ -110,13 +111,14 @@ window.NOVERA_I18N = {
 
   en: {
     "nav.features": "Features", "nav.how": "How it works", "nav.checks": "Features", "nav.privacy": "Privacy", "nav.panel": "Panel", "nav.download": "Download", "nav.pricing": "Pricing", "nav.faq": "FAQ", "nav.tools": "Tools", "nav.partner": "Partners", "nav.legal": "Legal",
-    "nav.pin": "I have a PIN", "nav.login": "Log in",
+    "nav.pin": "I have a PIN", "nav.login": "Log in", "nav.menuOpen": "Open menu", "nav.menuClose": "Close menu", "nav.landmark": "Main navigation", "social.landmark": "Social media",
 
-    "hero.kicker_html": "",
-    "hero.title": "Catch what others miss.",
-    "hero.lead_html": "Novera Scanner helps FiveM server teams review technical traces on players' computers with a FiveM security scanner. Give the player a 6-digit PIN. Novera scans their PC in <b>about a minute</b> and sends the report <b>only to your staff</b>. The player never sees the result; you get it in the panel and Discord.",
-    "hero.cta1": "See packages", "hero.cta2": "How does it work?",
-    "fact.1": "Evidence-based", "fact.2": "30-day retention", "fact.3": "Authorised staff only", "fact.4": "",
+    "hero.kicker_html": "SECURITY SCANNING FOR FIVEM SERVERS",
+    "hero.title": "Clearer evidence for FiveM reviews. Less manual work.",
+    "hero.lead_html": "Give the player a 6-digit PIN. After the terms are accepted, the Windows client scans relevant technical traces in <b>about a minute</b>. The report appears in your panel; it also reaches Discord when notifications are configured. <b>Your staff review the findings, and an administrator makes the final call.</b>",
+    "hero.cta1": "Compare plans", "hero.cta2": "See how it works",
+    "hero.preview": "Scanner preview", "hero.preview_note": "Starts with a PIN · Report goes to your team", "hero.preview_status": "Interface preview",
+    "fact.1": "Source-linked evidence", "fact.2": "Single-use PIN", "fact.3": "Reports stay with staff", "fact.4": "",
 
     "app.pin": "Enter your PIN", "app.pinsub": "6 digits, from your server administrator", "app.start": "Start Scan",
     "app.scan": "Analyzing your system", "app.done": "Scan complete", "app.close": "You may now close this window.",
@@ -129,7 +131,7 @@ window.NOVERA_I18N = {
     "how.s1": "Create a PIN", "how.s1p": "One click in the panel. Create unlimited PINs and scans while your subscription is active.",
     "how.s2": "Download, review the terms and run", "how.s2p": "The player enters the PIN on the site, opens the downloaded file and reviews the terms before scanning starts. The scan starts only if they accept.",
     "how.s3": "Read the report", "how.s3p": "The result lands in your panel and Discord channel. Findings, modules and records are grouped into clear categories.",
-    "how.m1": "PIN valid for 60 minutes", "how.m2": "Download scanner", "how.m3a": "Automatic decision", "how.m3b": "87% cheat risk",
+    "how.m1": "PIN valid for 60 minutes", "how.m2": "Download scanner", "how.m3a": "Administrator decides", "how.m3b": "Review findings with their sources",
 
     "checks.title": "Scan features and areas reviewed",
     "checks.lead": "The scan reviews memory, running processes, file traces, the registry, forensic records, system settings and indicators in program API tables.",

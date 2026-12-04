@@ -108,10 +108,13 @@
       else el.textContent = (dict[lang]?.[k] ?? dict.tr[k]) ?? footerText[lang]?.[k] ?? k;
     });
     document.querySelectorAll('[data-lang]').forEach(b => b.setAttribute('aria-pressed', String(b.dataset.lang === lang)));
+    document.querySelectorAll('[data-i18n-aria]').forEach(el => el.setAttribute('aria-label', t(el.dataset.i18nAria)));
     document.querySelectorAll('.lang-menu summary').forEach(s => { s.title = lang.toUpperCase(); });
     document.querySelectorAll('[data-current-lang]').forEach(el => { el.textContent = lang.toUpperCase(); });
     document.querySelectorAll('[data-only]').forEach(el => { el.hidden = el.dataset.only !== lang; });
     document.querySelector('[data-activation-close]')?.setAttribute('aria-label', t('activation.close'));
+    const menuToggle = document.querySelector('.menu-toggle');
+    if (menuToggle) menuToggle.setAttribute('aria-label', t(menuToggle.getAttribute('aria-expanded') === 'true' ? 'nav.menuClose' : 'nav.menuOpen'));
     animateHeroTitle();
     const title = document.querySelector('meta[name="novera-title"]');
     if (title) document.title = title.dataset[lang] || document.title;
@@ -133,16 +136,23 @@
 
   const publicNav = document.querySelector('.nav');
   const menuToggle = document.querySelector('.menu-toggle');
-  menuToggle?.addEventListener('click', () => {
-    const open = menuToggle.getAttribute('aria-expanded') !== 'true';
-    menuToggle.setAttribute('aria-expanded', String(open));
-    menuToggle.setAttribute('aria-label', open ? (lang === 'tr' ? 'Menüyü kapat' : 'Close menu') : (lang === 'tr' ? 'Menüyü aç' : 'Open menu'));
+  const setMenuOpen = open => {
     publicNav?.classList.toggle('menu-open', open);
+    menuToggle?.setAttribute('aria-expanded', String(open));
+    menuToggle?.setAttribute('aria-label', t(open ? 'nav.menuClose' : 'nav.menuOpen'));
+  };
+  menuToggle?.addEventListener('click', () => setMenuOpen(menuToggle.getAttribute('aria-expanded') !== 'true'));
+  document.querySelectorAll('.nav-links a').forEach(link => link.addEventListener('click', () => setMenuOpen(false)));
+  document.addEventListener('click', event => {
+    if (publicNav?.classList.contains('menu-open') && !publicNav.contains(event.target)) setMenuOpen(false);
   });
-  document.querySelectorAll('.nav-links a').forEach(link => link.addEventListener('click', () => {
-    menuToggle?.setAttribute('aria-expanded', 'false');
-    publicNav?.classList.remove('menu-open');
-  }));
+  document.addEventListener('keydown', event => {
+    if (event.key === 'Escape' && publicNav?.classList.contains('menu-open')) {
+      setMenuOpen(false);
+      menuToggle?.focus();
+    }
+  });
+  addEventListener('resize', () => { if (innerWidth > 1120) setMenuOpen(false); }, { passive: true });
   document.querySelectorAll('.socials').forEach(s => {
     s.innerHTML = '<a href="https://discord.gg/k9u7CRqNWe" target="_blank" rel="noopener" aria-label="Discord"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M19.5 5.2A16.7 16.7 0 0 0 15.4 4l-.5 1a15 15 0 0 0-5.8 0l-.5-1a16.7 16.7 0 0 0-4.1 1.2C1.9 9 1.2 12.7 1.5 16.4a16.5 16.5 0 0 0 5 2.5l1.2-1.7a10 10 0 0 1-1.8-.9l.4-.3a11.8 11.8 0 0 0 12.1 0l.4.3a10 10 0 0 1-1.8.9l1.2 1.7a16.5 16.5 0 0 0 5-2.5c.4-4.3-.7-8-2.7-11.2ZM8.5 14.1c-1.1 0-2-1-2-2.2s.9-2.2 2-2.2 2 1 2 2.2-.9 2.2-2 2.2Zm7 0c-1.1 0-2-1-2-2.2s.9-2.2 2-2.2 2 1 2 2.2-.9 2.2-2 2.2Z"/></svg></a><a href="https://www.youtube.com/@noverascanner" target="_blank" rel="noopener" aria-label="YouTube"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M21.6 7.2a2.8 2.8 0 0 0-2-2C17.8 4.7 12 4.7 12 4.7s-5.8 0-7.6.5a2.8 2.8 0 0 0-2 2A29 29 0 0 0 2 12a29 29 0 0 0 .4 4.8 2.8 2.8 0 0 0 2 2c1.8.5 7.6.5 7.6.5s5.8 0 7.6-.5a2.8 2.8 0 0 0 2-2A29 29 0 0 0 22 12a29 29 0 0 0-.4-4.8ZM10 15.3V8.7l6 3.3-6 3.3Z"/></svg></a><a href="https://www.tiktok.com/@noverascanner" target="_blank" rel="noopener" aria-label="TikTok"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15.5 3h3a5.5 5.5 0 0 0 2.5 3v3a8.5 8.5 0 0 1-2.5-.7v6.5a6.2 6.2 0 1 1-6.2-6.2c.4 0 .8 0 1.2.1v3.2a3 3 0 1 0 1.8 2.9V3h.2Z"/></svg></a>';
   });
