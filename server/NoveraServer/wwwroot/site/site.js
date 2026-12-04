@@ -76,6 +76,51 @@
     window.requestAnimationFrame(animate);
   }
   initWinterSnow();
+  function initHeroLight() {
+    const hero = document.querySelector('.hero');
+    if (!hero || reduce || !matchMedia('(pointer: fine)').matches) return;
+    let currentX = 50;
+    let currentY = 0;
+    let currentAngle = 0;
+    let targetX = 50;
+    let targetY = 0;
+    let targetAngle = 0;
+    let frame = 0;
+    const paint = () => {
+      currentX += (targetX - currentX) * .12;
+      currentY += (targetY - currentY) * .12;
+      currentAngle += (targetAngle - currentAngle) * .12;
+      hero.style.setProperty('--hero-light-x', `${currentX.toFixed(2)}%`);
+      hero.style.setProperty('--hero-light-y', `${currentY.toFixed(2)}%`);
+      hero.style.setProperty('--hero-ray-angle', `${currentAngle.toFixed(2)}deg`);
+      if (Math.abs(targetX - currentX) > .08 || Math.abs(targetY - currentY) > .08 || Math.abs(targetAngle - currentAngle) > .08) frame = requestAnimationFrame(paint);
+      else {
+        currentX = targetX;
+        currentY = targetY;
+        currentAngle = targetAngle;
+        hero.style.setProperty('--hero-light-x', `${currentX.toFixed(2)}%`);
+        hero.style.setProperty('--hero-light-y', `${currentY.toFixed(2)}%`);
+        hero.style.setProperty('--hero-ray-angle', `${currentAngle.toFixed(2)}deg`);
+        frame = 0;
+      }
+    };
+    const move = event => {
+      const bounds = hero.getBoundingClientRect();
+      targetX = Math.max(0, Math.min(100, ((event.clientX - bounds.left) / bounds.width) * 100));
+      targetY = Math.max(0, Math.min(100, ((event.clientY - bounds.top) / bounds.height) * 100));
+      targetAngle = (targetX - 50) * .14;
+      if (!frame) frame = requestAnimationFrame(paint);
+    };
+    const reset = () => {
+      targetX = 50;
+      targetY = 0;
+      targetAngle = 0;
+      if (!frame) frame = requestAnimationFrame(paint);
+    };
+    hero.addEventListener('pointermove', move, { passive: true });
+    hero.addEventListener('pointerleave', reset, { passive: true });
+  }
+  initHeroLight();
   let lang = localStorage.getItem('novera_lang') || ((navigator.language || '').toLowerCase().startsWith('tr') ? 'tr' : 'en');
   const t = k => (dict[lang] && dict[lang][k]) ?? dict.tr[k] ?? k;
   const coverageGroups = [...document.querySelectorAll('[data-cover-group]')];
@@ -146,9 +191,9 @@
     document.querySelectorAll('meta[data-tr][data-en][name="description"], meta[data-tr][data-en][property="og:title"], meta[data-tr][data-en][property="og:description"], meta[data-tr][data-en][name="twitter:title"], meta[data-tr][data-en][name="twitter:description"]')
       .forEach(meta => { meta.setAttribute('content', meta.dataset[lang] || meta.getAttribute('content') || ''); });
     const sale = (lang === 'en')
-      ? ['NEW YEAR SALE', '15% off every membership', 'ends December 31', 'See plans →']
-      : ['YILBAŞI İNDİRİMİ', 'tüm aboneliklerde %15 indirim', '31 Aralık’a kadar', 'Paketleri gör →'];
-    [document.querySelector('[data-sale-title]'), document.querySelector('[data-sale-offer]'), document.querySelector('[data-sale-until]'), document.querySelector('[data-sale-plans]')]
+      ? ['NEW YEAR SALE', '15% off every subscription']
+      : ['YILBAŞI İNDİRİMİ', 'Tüm aboneliklerde %15 indirim'];
+    [document.querySelector('[data-sale-title]'), document.querySelector('[data-sale-offer]')]
       .forEach((el, i) => { if (el) el.textContent = sale[i]; });
     refreshCoverage();
     renderPlans();
@@ -185,7 +230,7 @@
   if (publicNav && !document.querySelector('.sale-banner')) {
     const sale = document.createElement('div');
     sale.className = 'sale-banner';
-    sale.innerHTML = '<span class="sale-spark">✦</span><b data-sale-title></b><strong data-sale-offer></strong><span class="sale-until" data-sale-until></span><a data-sale-plans></a>';
+    sale.innerHTML = '<span class="sale-spark" aria-hidden="true">✦</span><a data-sale-plans><b data-sale-title></b><span class="sale-separator">:</span><strong data-sale-offer></strong><span class="sale-arrow" aria-hidden="true">→</span></a>';
     sale.querySelector('[data-sale-plans]').href = location.pathname === '/' || location.pathname === '/index.html' ? '#pricing' : '/#pricing';
     publicNav.parentNode.insertBefore(sale, publicNav);
   }
