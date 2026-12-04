@@ -216,9 +216,18 @@
   document.querySelectorAll('.nav-links a').forEach(link => link.addEventListener('click', () => setMenuOpen(false)));
   document.addEventListener('click', event => {
     if (publicNav?.classList.contains('menu-open') && !publicNav.contains(event.target)) setMenuOpen(false);
+    document.querySelectorAll('.nav-legal[open]').forEach(menu => {
+      if (!menu.contains(event.target)) menu.removeAttribute('open');
+    });
   });
   document.addEventListener('keydown', event => {
-    if (event.key === 'Escape' && publicNav?.classList.contains('menu-open')) {
+    if (event.key !== 'Escape') return;
+    const openLegal = document.querySelector('.nav-legal[open]');
+    if (openLegal) {
+      openLegal.removeAttribute('open');
+      openLegal.querySelector('summary')?.focus();
+    }
+    if (publicNav?.classList.contains('menu-open')) {
       setMenuOpen(false);
       menuToggle?.focus();
     }
@@ -454,15 +463,22 @@
       card.querySelector('.plan-sub').textContent = lang === 'tr'
         ? `${plan.seats} ekip koltuğu`
         : `${plan.seats} ${plan.seats === 1 ? 'team seat' : 'team seats'}`;
-      const listedUsd = product.priceUsd ?? product.priceTry * usdPerTry;
-      const regularMoney = new Intl.NumberFormat('en-US', { style: 'currency', currency: 'USD', maximumFractionDigits: 2 });
-      const discountedMoney = new Intl.NumberFormat('en-US', { style: 'currency', currency: 'USD', minimumFractionDigits: 2, maximumFractionDigits: 2 });
+      const currency = lang === 'tr' ? 'TRY' : 'USD';
+      const locale = lang === 'tr' ? 'tr-TR' : 'en-US';
+      const listedPrice = currency === 'TRY'
+        ? (product.priceTry ?? product.priceUsd / usdPerTry)
+        : (product.priceUsd ?? product.priceTry * usdPerTry);
+      const money = new Intl.NumberFormat(locale, {
+        style: 'currency', currency,
+        minimumFractionDigits: currency === 'TRY' ? 0 : 2,
+        maximumFractionDigits: currency === 'TRY' ? 0 : 2
+      });
       const price = card.querySelector('.price');
       price.replaceChildren();
       const regularPrice = document.createElement('del');
-      regularPrice.textContent = regularMoney.format(listedUsd);
+      regularPrice.textContent = money.format(listedPrice);
       const discountedPrice = document.createElement('b');
-      discountedPrice.textContent = discountedMoney.format(listedUsd * 0.85);
+      discountedPrice.textContent = money.format(listedPrice * 0.85);
       price.append(regularPrice, discountedPrice);
       card.querySelector('.per').textContent = t(`price.period.${billing}`);
       const features = card.querySelectorAll('.features li');
