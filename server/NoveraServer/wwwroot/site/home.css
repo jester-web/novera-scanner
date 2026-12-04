@@ -287,11 +287,9 @@ body:has(.hero) .head .num { margin-bottom: 12px; color: #9888ff; font: 700 10px
 body:has(.hero) .head h2 { font-size: clamp(33px, 4.2vw, 54px); line-height: 1.04; letter-spacing: -.055em; font-weight: 720; }
 body:has(.hero) .head p { margin-top: 14px; color: #a4a2af; font-size: 14px; line-height: 1.75; }
 body:has(.hero) #how .head,
-body:has(.hero) #panel .head,
 body:has(.hero) #pricing .head,
 body:has(.hero) #faq .head { margin-inline: auto; text-align: center; }
 body:has(.hero) #how .head p,
-body:has(.hero) #panel .head p,
 body:has(.hero) #pricing .head p { margin-inline: auto; }
 body:has(.hero) .steps { gap: 0; overflow: hidden; border: 1px solid var(--line); border-radius: 16px; background: rgba(17, 17, 23, .85); }
 body:has(.hero) .step { gap: 15px; padding: 25px; background: linear-gradient(150deg, rgba(255, 255, 255, .025), transparent 65%); }
