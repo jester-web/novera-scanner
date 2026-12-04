@@ -78,6 +78,31 @@
   initWinterSnow();
   let lang = localStorage.getItem('novera_lang') || ((navigator.language || '').toLowerCase().startsWith('tr') ? 'tr' : 'en');
   const t = k => (dict[lang] && dict[lang][k]) ?? dict.tr[k] ?? k;
+  const coverageGroups = [...document.querySelectorAll('[data-cover-group]')];
+  function selectCoverage(button) {
+    const group = button.closest('[data-cover-group]');
+    if (!group) return;
+    group.querySelectorAll('[data-cover-select]').forEach(item => {
+      const active = item === button;
+      item.classList.toggle('is-active', active);
+      item.setAttribute('aria-pressed', String(active));
+    });
+    const title = group.querySelector('[data-cover-output-title]');
+    const detail = group.querySelector('[data-cover-output-detail]');
+    if (title) { title.dataset.i18n = button.dataset.coverTitle; title.textContent = t(button.dataset.coverTitle); }
+    if (detail) { detail.dataset.i18n = button.dataset.coverDetail; detail.textContent = t(button.dataset.coverDetail); }
+  }
+  coverageGroups.forEach(group => {
+    const buttons = [...group.querySelectorAll('[data-cover-select]')];
+    buttons.forEach(button => {
+      button.addEventListener('pointerenter', () => selectCoverage(button));
+      button.addEventListener('focus', () => selectCoverage(button));
+      button.addEventListener('click', () => selectCoverage(button));
+    });
+  });
+  function refreshCoverage() {
+    coverageGroups.forEach(group => selectCoverage(group.querySelector('[data-cover-select].is-active') || group.querySelector('[data-cover-select]')));
+  }
   const footerText = {
     tr: { 'foot.tagline':'Bulunamayanı bulmak için.','foot.product':'Ürün','foot.legal':'Yasal','foot.support':'Destek','foot.features':'Özellikler','foot.how':'Nasıl çalışır','foot.prices':'Fiyatlar','foot.faq':'SSS','foot.tools':'Araçlar','foot.terms':'Şartlar','foot.refund':'İade','foot.dmca':'DMCA','foot.partner':'Partner','foot.security':'Güvenlik','foot.contact':'İletişim','foot.discord':'Discord','foot.privacy':'Gizlilik','foot.pin':'Oyuncu: PIN gir','foot.only':"Bu aracı yalnızca noverascanner.com'dan indir." },
     en: { 'foot.tagline':'Find what others miss.','foot.product':'Product','foot.legal':'Legal','foot.support':'Support','foot.features':'Features','foot.how':'How it works','foot.prices':'Pricing','foot.faq':'FAQ','foot.tools':'Tools','foot.terms':'Terms','foot.refund':'Refunds','foot.dmca':'DMCA','foot.partner':'Partners','foot.security':'Security','foot.contact':'Contact','foot.discord':'Discord','foot.privacy':'Privacy','foot.pin':'Players: enter PIN','foot.only':'Only download this tool from noverascanner.com.' }
@@ -125,6 +150,7 @@
       : ['YILBAŞI İNDİRİMİ', 'tüm aboneliklerde %15 indirim', '31 Aralık’a kadar', 'Paketleri gör →'];
     [document.querySelector('[data-sale-title]'), document.querySelector('[data-sale-offer]'), document.querySelector('[data-sale-until]'), document.querySelector('[data-sale-plans]')]
       .forEach((el, i) => { if (el) el.textContent = sale[i]; });
+    refreshCoverage();
     renderPlans();
   }
   document.querySelectorAll('[data-lang]').forEach(b => b.addEventListener('click', () => {
