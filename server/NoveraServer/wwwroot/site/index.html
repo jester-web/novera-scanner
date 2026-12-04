@@ -42,14 +42,17 @@
   <link rel="icon" type="image/png" sizes="128x128" href="/shared/favicon.png">
   <link rel="icon" href="/favicon.ico">
   <link rel="apple-touch-icon" href="/shared/favicon.png">
-  <link rel="stylesheet" href="/site.css?v=20261203-brand-title-1">
+  <link rel="stylesheet" href="/site.css?v=20261204-home-refresh-1">
 </head>
 
 <body>
   <header class="nav">
     <div class="wrap">
       <a class="brand" href="/"><img src="/shared/logo.svg" alt="">NoveraScanner</a>
-      <nav class="nav-links">
+      <button class="menu-toggle" type="button" aria-expanded="false" aria-controls="siteNavLinks" aria-label="Menüyü aç">
+        <span></span><span></span>
+      </button>
+      <nav class="nav-links" id="siteNavLinks">
         <a href="#how" data-i18n="nav.how"></a>
         <a href="#checks" data-i18n="nav.checks"></a>
         <a href="#privacy" data-i18n="nav.privacy"></a>
@@ -466,8 +469,8 @@
         data-i18n="foot.only"></span></div>
   </footer>
 
-  <script src="/i18n.js?v=20261203-header-nav-1"></script>
-  <script src="/site.js?v=20261203-header-nav-1"></script>
+  <script src="/i18n.js?v=20261204-home-refresh-1"></script>
+  <script src="/site.js?v=20261204-home-refresh-1"></script>
 </body>
 
 </html>

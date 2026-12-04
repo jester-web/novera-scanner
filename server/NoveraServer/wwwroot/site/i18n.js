@@ -5,7 +5,7 @@ window.NOVERA_I18N = {
     "nav.pin": "PIN'im var", "nav.login": "Giriş yap",
 
     "hero.kicker_html": "",
-    "hero.title": "Novera Scanner – FiveM Sunucuları İçin Güvenlik Tarayıcısı",
+    "hero.title": "Yakalanamayanı yakalamak için.",
     "hero.lead_html": "Novera Scanner, FiveM sunucu ekiplerinin oyuncu bilgisayarlarındaki teknik izleri incelemesine yardımcı olan bir FiveM güvenlik tarayıcısıdır. Oyuncuya 6 haneli bir PIN ver. Novera bilgisayarını <b>yaklaşık bir dakika içinde</b> tarar ve raporu <b>yalnızca ekibine</b> gönderir. Oyuncu sonucu görmez; raporu panelde ve Discord'da görürsün.",
     "hero.cta1": "Paketleri gör", "hero.cta2": "Nasıl çalışıyor?",
     "fact.1": "Kanıta dayalı", "fact.2": "30 gün saklama", "fact.3": "Yalnızca yetkili görür", "fact.4": "",
@@ -113,7 +113,7 @@ window.NOVERA_I18N = {
     "nav.pin": "I have a PIN", "nav.login": "Log in",
 
     "hero.kicker_html": "",
-    "hero.title": "Novera Scanner – Security Scanner for FiveM Servers",
+    "hero.title": "Catch what others miss.",
     "hero.lead_html": "Novera Scanner helps FiveM server teams review technical traces on players' computers with a FiveM security scanner. Give the player a 6-digit PIN. Novera scans their PC in <b>about a minute</b> and sends the report <b>only to your staff</b>. The player never sees the result; you get it in the panel and Discord.",
     "hero.cta1": "See packages", "hero.cta2": "How does it work?",
     "fact.1": "Evidence-based", "fact.2": "30-day retention", "fact.3": "Authorised staff only", "fact.4": "",
