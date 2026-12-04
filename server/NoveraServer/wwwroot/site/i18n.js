@@ -31,7 +31,7 @@ window.NOVERA_I18N = {
 
     "checks.title": "Tarama kapsamı ve kanıt kaynakları",
     "checks.lead": "Tarama; bellek, çalışan işlemler, dosya izleri, kayıt defteri, adli kayıtlar, sistem ayarları ve programların API tablolarındaki işaretleri inceler.",
-    "coverage.eyebrow": "02 / TARAMA KAPSAMI", "coverage.modules_title": "Her tarama izi tek görünümde.", "coverage.modules_subtitle": "Bellekten çalışan işlemlere kadar.",
+    "coverage.eyebrow": "03 / TARAMA KAPSAMI", "coverage.modules_title": "Her tarama izi tek görünümde.", "coverage.modules_subtitle": "Bellekten çalışan işlemlere kadar.",
     "coverage.memory": "Bellek", "coverage.process": "İşlemler", "coverage.files": "Dosyalar", "coverage.registry": "Kayıt defteri", "coverage.forensics": "Adli kayıtlar", "coverage.system": "Sistem kontrolleri", "coverage.api": "API analizi",
     "coverage.memory_detail": "FiveM/GTA belleğindeki yüklenmiş modüller, manual-map izleri, kritik API hook'ları ve bellek imzaları incelenir.",
     "coverage.process_detail": "Çalışan işlemler, pencere başlıkları ve yüklenmiş çekirdek sürücüleri incelenir.",
@@ -167,7 +167,7 @@ window.NOVERA_I18N = {
 
     "checks.title": "Scan coverage and evidence sources",
     "checks.lead": "The scan reviews memory, running processes, file traces, the registry, forensic records, system settings and indicators in program API tables.",
-    "coverage.eyebrow": "02 / SCAN COVERAGE", "coverage.modules_title": "Every scan trail, in one view.", "coverage.modules_subtitle": "From memory to running processes.",
+    "coverage.eyebrow": "03 / SCAN COVERAGE", "coverage.modules_title": "Every scan trail, in one view.", "coverage.modules_subtitle": "From memory to running processes.",
     "coverage.memory": "Memory", "coverage.process": "Processes", "coverage.files": "Files", "coverage.registry": "Registry", "coverage.forensics": "Forensic records", "coverage.system": "System checks", "coverage.api": "API analysis",
     "coverage.memory_detail": "Reviews loaded modules in FiveM/GTA memory, manual-map traces, critical API hooks and memory signatures.",
     "coverage.process_detail": "Reviews running processes, window titles and loaded kernel drivers.",

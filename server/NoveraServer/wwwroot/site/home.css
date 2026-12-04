@@ -755,24 +755,26 @@ body:has(.hero) .dashboard-sidebar-footer small { font-size: 7px; }
   body:has(.hero) .sale-arrow { margin-left: 1px; }
 }
 
-/* Full-width header that blends into the page background */
+/* Floating header and page-level sale pill */
 body:has(.hero) .nav {
-  top: 0; width: 100%; max-width: none; margin: 0; padding: 0;
-  border: 0; border-radius: 0; background: transparent; box-shadow: none;
-  backdrop-filter: none; transition: background-color .2s ease, box-shadow .2s ease;
+  top: 0; width: min(1800px, calc(100% - 64px)); max-width: none; margin: 12px auto 0; padding: 0;
+  border: 1px solid rgba(255, 255, 255, .13); border-radius: 999px; background: rgba(12, 12, 17, .82);
+  box-shadow: 0 12px 42px rgba(0, 0, 0, .32); backdrop-filter: blur(18px) saturate(140%);
+  transition: background-color .2s ease, border-color .2s ease, box-shadow .2s ease;
 }
 body:has(.hero) .nav.scrolled {
-  border: 0; background: rgba(9, 9, 13, .92); box-shadow: 0 10px 28px rgba(0, 0, 0, .2);
+  border-color: rgba(255, 255, 255, .17); background: rgba(9, 9, 13, .94); box-shadow: 0 12px 36px rgba(0, 0, 0, .34);
   backdrop-filter: blur(18px) saturate(140%);
 }
-body:has(.hero) .nav .wrap { width: min(1440px, calc(100% - 64px)); min-height: 66px; margin-inline: auto; }
-body:has(.hero) .sale-banner { position: relative; top: auto; z-index: 49; margin: 10px auto 0; }
+body:has(.hero) .nav .wrap { width: min(1720px, calc(100% - 48px)); min-height: 66px; margin-inline: auto; }
+body:has(.hero) .sale-banner { position: relative; top: auto; z-index: auto; margin: 0 auto; }
 body:has(.hero) .nav-legal { color: #c1bfca; font-size: 12px; }
 body:has(.hero) .nav-legal summary { padding: 5px 0; }
 body:has(.hero) .nav-legal > div { z-index: 60; }
 body:has(.hero) .nav-legal summary:focus-visible { outline: 2px solid #a99cff; outline-offset: 3px; }
 
 @media (max-width: 1120px) {
+  body:has(.hero) .nav { width: calc(100% - 40px); margin-top: 10px; border-radius: 999px; }
   body:has(.hero) .nav .wrap { width: calc(100% - 40px); }
   body:has(.hero) .nav-links .nav-legal { grid-column: 1 / -1; }
   body:has(.hero) .nav-legal summary { justify-content: space-between; padding: 11px 12px; border-radius: 8px; }
@@ -783,6 +785,6 @@ body:has(.hero) .nav-legal summary:focus-visible { outline: 2px solid #a99cff; o
 }
 
 @media (max-width: 760px) {
-  body:has(.hero) .nav { width: 100%; margin: 0; border: 0; border-radius: 0; }
-  body:has(.hero) .nav .wrap { width: calc(100% - 32px); min-height: 58px; padding-inline: 0; }
+  body:has(.hero) .nav { width: calc(100% - 24px); margin: 8px auto 0; border-radius: 18px; }
+  body:has(.hero) .nav .wrap { width: calc(100% - 28px); min-height: 58px; padding-inline: 0; }
 }
