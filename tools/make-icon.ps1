@@ -41,7 +41,7 @@ function New-IconPng([int]$size) {
     $pen.Dispose()
     $path.Dispose()
 
-    $inner = [float]($size * 0.72)
+    $inner = [float]($size * 0.88)
     $offset = [float](($size - $inner) / 2.0)
     $g.DrawImage($logo, [System.Drawing.RectangleF]::new($offset, $offset, $inner, $inner))
     $g.Dispose()

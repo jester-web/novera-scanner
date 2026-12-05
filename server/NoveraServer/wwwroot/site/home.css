@@ -760,7 +760,7 @@ body:has(.hero) .nav {
   transition: background-color .2s ease, border-color .2s ease, box-shadow .2s ease;
 }
 body:has(.hero) .nav .wrap { width: min(1480px, calc(100% - 48px)); min-height: 66px; margin-inline: auto; }
-body:has(.hero) .sale-banner { position: relative; top: auto; z-index: auto; margin: 0 auto; }
+body:has(.hero) .sale-banner { position: relative; top: -18px; z-index: auto; margin: 0 auto; }
 body:has(.hero) .facts { margin-top: 48px; }
 body:has(.hero) .nav-legal { color: #c1bfca; font-size: 12px; }
 body:has(.hero) .nav-legal summary { padding: 5px 0; }
