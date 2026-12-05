@@ -89,7 +89,7 @@ namespace NoveraScanner
                 Strings.T("What the scan collects") + "\n" + Strings.T("The report includes technical Windows and FiveM scan results, process names and paths, selected file names, paths and hashes, and system traces. Some selected files are read locally to calculate a hash; file contents are not uploaded as files."),
                 Strings.T("If you accept, one JPEG screenshot of your primary display is captured around 20% scan progress while the scanner window remains visible. The image may also include other private content visible on your screen."),
                 Strings.T("The scan may show the Discord profile attached to this PIN and public Steam profile details for Steam IDs found by the scanner. Passwords, Discord or Steam session tokens, messages, keystrokes, camera and microphone data are not collected."),
-                Strings.T("The report, including an accepted screenshot, is sent to the server team that issued this PIN and is kept until that team deletes the PIN and report. Declining stops the scan and sends no scan report.")
+                Strings.T("The report, including an accepted screenshot, is sent to the server team that issued this PIN and is automatically deleted after 30 days. The team may delete it sooner. Declining stops the scan and sends no scan report.")
             });
             if (!await RequestConsentAsync())
             {

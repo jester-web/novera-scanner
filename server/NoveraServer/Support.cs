@@ -9,10 +9,11 @@ public sealed class NoveraOptions
     public string PublicUrl { get; set; } = "";
     public string ClientExePath { get; set; } = "client-bin/NoveraScanner.exe";
     public string DataDir { get; set; } = "data";
-    // A PIN remains usable for one day, including the downloaded scanner run.
-    // This avoids accidental expiry during long queues or a Render restart.
-    public int PinTtlMinutes { get; set; } = 1440;
+    // Unused PINs expire after one hour. A downloaded scan keeps its own run window.
+    public int PinTtlMinutes { get; set; } = 60;
     public int RunWindowMinutes { get; set; } = 1440;
+    public string[] TrustedProxyIps { get; set; } = [];
+    public string[] TrustedProxyNetworks { get; set; } = [];
     public string SuperAdminUser { get; set; } = "superadmin";
     public string DiscordClientId { get; set; } = "";
     public string DiscordClientSecret { get; set; } = "";
@@ -26,6 +27,8 @@ public sealed class NoveraOptions
     public string PanelUrl { get; set; } = "";
     public int MaxTeamMembers { get; set; } = 15;
 }
+
+public sealed record MaxRequestBodySizeMetadata(long MaxBytes);
 
 public sealed record UserCtx(long Id, string Username, long TeamId, string TeamRole, bool IsSuper, bool OwnerIsSuper, string? SubscriptionExpiresAt, string? SubscriptionPlan)
 {

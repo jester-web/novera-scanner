@@ -134,6 +134,9 @@ namespace NoveraScanner
     {
         private readonly HttpClient _http;
         private readonly string _token;
+        private string _sessionId;
+        private string _scanId;
+        private string _nonce;
 
         public ApiClient(LaunchConfig cfg)
         {
@@ -162,6 +165,11 @@ namespace NoveraScanner
                 res.EnsureSuccessStatusCode();
                 var d = Json.Parse(body) as Dictionary<string, object>;
                 var list = new List<Dictionary<string, object>>();
+                _sessionId = d?.Str("sessionId");
+                _scanId = d?.Str("scanId");
+                _nonce = d?.Str("nonce");
+                if (string.IsNullOrWhiteSpace(_sessionId) || string.IsNullOrWhiteSpace(_scanId) || string.IsNullOrWhiteSpace(_nonce))
+                    throw new ApiRejectedException("invalid_challenge");
                 if (d != null && d.TryGetValue("signatures", out var s) && s is object[] arr)
                     foreach (var o in arr) if (o is Dictionary<string, object> sig) list.Add(sig);
                 return list;
@@ -181,26 +189,38 @@ namespace NoveraScanner
 
         public async Task SendReportAsync(string json)
         {
+            if (string.IsNullOrWhiteSpace(_sessionId) || string.IsNullOrWhiteSpace(_scanId) || string.IsNullOrWhiteSpace(_nonce))
+                throw new ApiRejectedException("invalid_challenge");
+            var report = Json.Parse(json) as Dictionary<string, object> ?? throw new ApiRejectedException("bad_report");
+            report["scanSession"] = new Dictionary<string, object>
+            {
+                ["sessionId"] = _sessionId, ["scanId"] = _scanId, ["nonce"] = _nonce
+            };
+            json = Json.Serialize(report);
+            var bodyBytes = Encoding.UTF8.GetBytes(json);
+            var bodyHash = Convert.ToHexString(SHA256.HashData(bodyBytes)).ToLowerInvariant();
+            var proofText = $"NoveraScanner/1\n{_sessionId}\n{_scanId}\n{_nonce}\n{bodyHash}";
             using var mac = new HMACSHA256(Encoding.UTF8.GetBytes(_token));
-            var signature = BitConverter.ToString(mac.ComputeHash(Encoding.UTF8.GetBytes(json))).Replace("-", "").ToLowerInvariant();
+            var signature = BitConverter.ToString(mac.ComputeHash(Encoding.UTF8.GetBytes(proofText))).Replace("-", "").ToLowerInvariant();
             byte[] gz;
             using (var ms = new MemoryStream())
             {
                 using (var z = new GZipStream(ms, CompressionLevel.Optimal, true))
                 {
-                    var raw = Encoding.UTF8.GetBytes(json);
-                    z.Write(raw, 0, raw.Length);
+                    z.Write(bodyBytes, 0, bodyBytes.Length);
                 }
                 gz = ms.ToArray();
             }
             var content = new ByteArrayContent(gz);
             content.Headers.ContentType = new MediaTypeHeaderValue("application/json");
             content.Headers.ContentEncoding.Add("gzip");
-            content.Headers.Add("X-Novera-Report-Signature", signature);
+            content.Headers.Add("X-Novera-Report-Proof", signature);
             using (var res = await _http.PostAsync("api/client/report", content).ConfigureAwait(false))
             {
-                if (res.StatusCode == HttpStatusCode.Unauthorized || (int)res.StatusCode == 410)
-                    throw new ApiRejectedException(ErrorOf(await res.Content.ReadAsStringAsync().ConfigureAwait(false)) ?? "rejected");
+                var responseBody = await res.Content.ReadAsStringAsync().ConfigureAwait(false);
+                if (res.StatusCode == HttpStatusCode.Conflict && ErrorOf(responseBody) == "report_already_received") return;
+                if (res.StatusCode == HttpStatusCode.Unauthorized || (int)res.StatusCode == 410 || res.StatusCode == HttpStatusCode.Conflict)
+                    throw new ApiRejectedException(ErrorOf(responseBody) ?? "rejected");
                 res.EnsureSuccessStatusCode();
             }
         }

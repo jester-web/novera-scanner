@@ -77,6 +77,16 @@ public sealed class FirestoreMirror
     public async Task SaveScanReportAsync(long pinId, string reportJson, CancellationToken cancellationToken = default) =>
         await SavePayloadAsync(_db.Collection("scan_reports"), pinId.ToString(CultureInfo.InvariantCulture), reportJson, cancellationToken);
 
+    public async Task DeleteScanReportAsync(long pinId, CancellationToken cancellationToken = default)
+    {
+        var collection = _db.Collection("scan_reports");
+        var document = collection.Document(pinId.ToString(CultureInfo.InvariantCulture));
+        var snapshot = await document.GetSnapshotAsync(cancellationToken);
+        if (snapshot.Exists && snapshot.TryGetValue<long>("chunkCount", out var oldChunkCount) && oldChunkCount > 0)
+            await DeleteChunksAsync(collection, document.Id, 0, (int)Math.Min(oldChunkCount, 4096), cancellationToken);
+        await document.DeleteAsync(cancellationToken: cancellationToken);
+    }
+
     public async Task<bool> TestAsync(CancellationToken cancellationToken = default)
     {
         await _db.Collection("system").Document("health").SetAsync(new Dictionary<string, object>
@@ -89,15 +99,21 @@ public sealed class FirestoreMirror
 
     private static async Task SavePayloadAsync(CollectionReference col, string docId, string payload, CancellationToken ct)
     {
+        var document = col.Document(docId);
+        var previous = await document.GetSnapshotAsync(ct);
+        var previousChunkCount = previous.Exists && previous.TryGetValue<long>("chunkCount", out var oldCount) && oldCount > 0
+            ? (int)Math.Min(oldCount, 4096)
+            : 0;
         var gz = Compress(payload);
         if (gz.Length <= MaxChunkBytes)
         {
-            await col.Document(docId).SetAsync(new Dictionary<string, object>
+            await document.SetAsync(new Dictionary<string, object>
             {
                 ["format"] = "gzip-v1",
                 ["payloadGzip"] = Convert.ToBase64String(gz),
                 ["updatedAt"] = Timestamp.GetCurrentTimestamp()
             }, cancellationToken: ct);
+            await DeleteChunksAsync(col, docId, 0, previousChunkCount, ct);
             return;
         }
 
@@ -116,12 +132,22 @@ public sealed class FirestoreMirror
         }
         await Task.WhenAll(tasks);
 
-        await col.Document(docId).SetAsync(new Dictionary<string, object>
+        await document.SetAsync(new Dictionary<string, object>
         {
             ["format"] = "gzip-chunks-v1",
             ["chunkCount"] = chunkCount,
             ["updatedAt"] = Timestamp.GetCurrentTimestamp()
         }, cancellationToken: ct);
+        if (previousChunkCount > chunkCount)
+            await DeleteChunksAsync(col, docId, chunkCount, previousChunkCount, ct);
+    }
+
+    private static async Task DeleteChunksAsync(CollectionReference col, string docId, int start, int end, CancellationToken ct)
+    {
+        if (end <= start) return;
+        var deletes = Enumerable.Range(start, end - start)
+            .Select(i => col.Document($"{docId}_chunk_{i}").DeleteAsync(cancellationToken: ct));
+        await Task.WhenAll(deletes);
     }
 
     private static async Task<string?> LoadPayloadAsync(CollectionReference col, string docId, CancellationToken ct)

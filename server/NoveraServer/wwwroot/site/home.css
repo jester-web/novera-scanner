@@ -668,7 +668,14 @@ body:has(.hero) .coverage-tool-detail { min-height: 42px; margin-top: 0; padding
 body:has(.hero) .hero {
   --hero-light-x: 50%; --hero-light-y: 0%; --hero-ray-angle: 0deg;
   isolation: isolate; padding: clamp(54px, 6vw, 88px) 0 82px;
-  background: transparent;
+  background-color: #09090d;
+  background-image:
+    radial-gradient(ellipse 38% 38% at 50% 53%, rgba(8, 9, 13, .82) 0%, rgba(8, 9, 13, .42) 58%, transparent 100%),
+    linear-gradient(180deg, rgba(8, 9, 13, .14) 0%, rgba(8, 9, 13, .06) 54%, rgba(9, 9, 13, .96) 100%),
+    url("/shared/hero-architecture.webp?v=20261205-hero-bg-1");
+  background-size: cover, cover, 100% auto;
+  background-position: center, center, center top;
+  background-repeat: no-repeat;
 }
 body:has(.hero) .hero::before {
   z-index: -2; inset: 0; height: auto;
@@ -701,7 +708,7 @@ body:has(.hero) .hero .lead { max-width: 690px; margin: 20px 0 25px; text-wrap: 
 body:has(.hero) .hero .cta { justify-content: center; }
 body:has(.hero) .facts { justify-content: center; }
 body:has(.hero) .hero-visual {
-  width: 100%; max-width: 1180px; margin: 0 auto; padding: 0;
+  width: 100%; max-width: 1180px; margin: 18px auto 0; padding: 0;
   border: 0; border-radius: 0; background: transparent; box-shadow: none;
 }
 body:has(.hero) .dashboard-preview { min-height: 430px; grid-template-columns: 196px minmax(0, 1fr); border-radius: 17px; }
@@ -722,7 +729,7 @@ body:has(.hero) .dashboard-sidebar-footer small { font-size: 7px; }
 
 @media (max-width: 760px) {
   body:has(.hero) .hero { padding: 54px 0 58px; }
-  body:has(.hero) .hero-watermark { top: 43%; width: min(92vw, 580px); opacity: .04; }
+  body:has(.hero) .hero { background-size: cover, cover, auto 680px; background-position: center, center, center top; }
   body:has(.hero) .hero .wrap { gap: 30px; }
   body:has(.hero) .hero-copy { max-width: 650px; }
   body:has(.hero) .hero h1 { max-width: 660px; font-size: clamp(39px, 9vw, 61px); }

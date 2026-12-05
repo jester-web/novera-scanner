@@ -16,7 +16,6 @@ WORKDIR /app
 COPY --from=build /app/publish .
 
 ENV ASPNETCORE_ENVIRONMENT=Production
-ENV ASPNETCORE_FORWARDEDHEADERS_ENABLED=true
 
 # The platform supplies PORT. Keep the image usable locally as well.
 ENV PORT=10000

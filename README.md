@@ -58,7 +58,7 @@ The server owner adds members on the Team page:
 2. **EXE**: fills the 6 boxes in about 2 seconds with an animation, presses "Start Scan" itself, scans, reports progress to the panel every 2 seconds, sends the report gzip-compressed, and shows "Scan complete".
 3. **Admin**: the report appears on the Scans page (refreshes every 2.5 s while a scan is in progress).
 
-PIN lifetime: 60 minutes to download; after download, 120 minutes to run (`appsettings.json` → `Novera`). A PIN cannot be used again once its scan is complete.
+PIN lifetime: 60 minutes to download; after download, 24 hours to finish the run (`appsettings.json` → `Novera`). A PIN cannot be used again once its scan is complete. Scan reports and HWID matching data are automatically deleted 30 days after receipt.
 
 ## What it checks
 
@@ -83,7 +83,7 @@ Browser history, passwords, tokens and file contents are **not** collected. Only
 - No finding is proof of cheating on its own; make the call after looking at the whole report.
 
 ## Going live
-- Deploy with the .NET 10 Docker image and run the server behind HTTPS. Set `Novera__PublicUrl` to the public API address the EXE will connect to and set `Novera__PanelUrl` to the panel address used in Discord report links.
+- Deploy with the .NET 10 Docker image and run the server behind HTTPS. Set `Novera__PublicUrl` to the public API address the EXE will connect to and set `Novera__PanelUrl` to the panel address used in Discord report links. Configure only the verified reverse-proxy IPs or CIDR ranges with `Novera__TrustedProxyIps__0` / `Novera__TrustedProxyNetworks__0`; forwarded headers from all other peers are ignored.
 - Back up `data/` (database + session keys).
 - If the EXE is not code-signed, Windows SmartScreen/Defender may warn. Getting a code-signing certificate is recommended.
 "# noverascanner" 

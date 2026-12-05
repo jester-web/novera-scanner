@@ -13,6 +13,8 @@
   async function load() {
     const d = await api('/api/team');
     const members = d.members;
+    const sharing = document.getElementById('lookupSharing');
+    sharing.checked = !!d.lookup_sharing_enabled;
     document.getElementById('limit').textContent = `${members.length} / ${d.max} üye · ${d.max} kişilik paket`;
     rowsEl.innerHTML = members.map(m => {
       const owner = m.role === 'owner';
@@ -30,6 +32,19 @@
       </tr>`;
     }).join('');
   }
+
+  document.getElementById('lookupSharing').addEventListener('change', async e => {
+    const input = e.currentTarget;
+    input.disabled = true;
+    try {
+      const result = await api('/api/team/lookup-sharing', { body: { enabled: input.checked } });
+      input.checked = !!result.lookup_sharing_enabled;
+      toast(input.checked ? 'Lookup paylaşımı açıldı.' : 'Lookup paylaşımı kapatıldı.');
+    } catch (err) {
+      toast(err.message, true);
+      input.checked = !input.checked;
+    } finally { input.disabled = false; }
+  });
 
   rowsEl.addEventListener('change', async e => {
     const id = e.target.getAttribute('data-role');

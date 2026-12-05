@@ -52,10 +52,14 @@ public static class ShopierActivation
 
         var expected = HMACSHA256.HashData(Encoding.UTF8.GetBytes(secret), body);
         byte[]? actual = null;
-        try { actual = Convert.FromBase64String(supplied); }
-        catch (FormatException)
+        if (supplied.Length == 64 && supplied.All(char.IsAsciiHexDigit))
         {
             try { actual = Convert.FromHexString(supplied); }
+            catch (FormatException) { }
+        }
+        else
+        {
+            try { actual = Convert.FromBase64String(supplied); }
             catch (FormatException) { }
         }
         return actual is { Length: 32 } && CryptographicOperations.FixedTimeEquals(expected, actual);

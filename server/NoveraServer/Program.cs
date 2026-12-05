@@ -16,12 +16,14 @@ using Microsoft.AspNetCore.Authentication.Cookies;
 using Microsoft.AspNetCore.DataProtection;
 using Microsoft.Extensions.FileProviders;
 using Microsoft.AspNetCore.HttpOverrides;
+using Microsoft.AspNetCore.Http.Features;
 using NoveraServer;
 
 var builder = WebApplication.CreateBuilder(args);
 
 var opts = new NoveraOptions();
 builder.Configuration.GetSection("Novera").Bind(opts);
+var trustForwardedHeaders = opts.TrustedProxyIps.Length > 0 || opts.TrustedProxyNetworks.Length > 0;
 var root = builder.Environment.ContentRootPath;
 var dataDir = Path.GetFullPath(Path.Combine(root, opts.DataDir));
 Directory.CreateDirectory(dataDir);
@@ -54,14 +56,31 @@ builder.Services.AddSingleton<Ga4Analytics>();
 builder.Services.AddHostedService(sp => sp.GetRequiredService<Ga4Analytics>());
 builder.Services.AddDataProtection().PersistKeysToFileSystem(new DirectoryInfo(Path.Combine(dataDir, "keys")));
 builder.Services.AddRequestDecompression();
-// Docker deployments are normally behind one reverse proxy. Trust its public
-// client IP and HTTPS scheme, but never let forwarded-host headers choose the
-// scanner's API origin.
+// Forwarded client IP and HTTPS scheme are honored only from configured
+// TrustedProxyIps/TrustedProxyNetworks. Forwarded hosts never choose API origins.
 builder.Services.Configure<ForwardedHeadersOptions>(o =>
 {
-    o.ForwardedHeaders = ForwardedHeaders.XForwardedFor | ForwardedHeaders.XForwardedProto;
+    o.ForwardedHeaders = trustForwardedHeaders
+        ? ForwardedHeaders.XForwardedFor | ForwardedHeaders.XForwardedProto
+        : ForwardedHeaders.None;
     o.ForwardLimit = null;
     o.KnownProxies.Clear();
+    o.KnownIPNetworks.Clear();
+#pragma warning disable ASPDEPR005 // Clear the legacy collection too; the middleware still honors it.
+    o.KnownNetworks.Clear();
+#pragma warning restore ASPDEPR005
+    foreach (var raw in opts.TrustedProxyIps)
+    {
+        if (!IPAddress.TryParse(raw.Trim(), out var proxy))
+            throw new InvalidOperationException($"Novera:TrustedProxyIps değeri geçerli bir IP değil: {raw}");
+        o.KnownProxies.Add(proxy);
+    }
+    foreach (var raw in opts.TrustedProxyNetworks)
+    {
+        if (!System.Net.IPNetwork.TryParse(raw.Trim(), out var network))
+            throw new InvalidOperationException($"Novera:TrustedProxyNetworks değeri geçerli bir CIDR değil: {raw}");
+        o.KnownIPNetworks.Add(network);
+    }
 });
 builder.WebHost.ConfigureKestrel(k => k.Limits.MaxRequestBodySize = 20 * 1024 * 1024);
 
@@ -93,19 +112,6 @@ builder.Services.AddAuthorization(o => o.AddPolicy("super", p => p.RequireRole("
 
 static string ClientIp(HttpContext ctx)
 {
-    foreach (var header in new[] { "CF-Connecting-IP", "True-Client-IP", "X-Real-IP", "X-Forwarded-For" })
-    {
-        var raw = ctx.Request.Headers[header].ToString();
-        if (string.IsNullOrWhiteSpace(raw)) continue;
-        foreach (var part in raw.Split(',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries))
-        {
-            if (IPAddress.TryParse(part, out var parsed))
-            {
-                if (parsed.IsIPv4MappedToIPv6) parsed = parsed.MapToIPv4();
-                if (!IPAddress.IsLoopback(parsed)) return parsed.ToString();
-            }
-        }
-    }
     var remote = ctx.Connection.RemoteIpAddress;
     if (remote != null)
     {
@@ -122,6 +128,13 @@ builder.Services.AddRateLimiter(o =>
         RateLimitPartition.GetFixedWindowLimiter(ClientIp(ctx),
             _ => new FixedWindowRateLimiterOptions { PermitLimit = limit, Window = TimeSpan.FromMinutes(1) });
     o.AddPolicy("pin", ctx => PerIp(ctx, 10));
+    o.AddPolicy("widget", ctx => PerIp(ctx, 20));
+    o.AddPolicy("lookup", ctx => RateLimitPartition.GetFixedWindowLimiter(
+        ctx.User.FindFirstValue(ClaimTypes.NameIdentifier) is string id ? "user:" + id : "ip:" + ClientIp(ctx),
+        _ => new FixedWindowRateLimiterOptions { PermitLimit = 30, Window = TimeSpan.FromMinutes(1) }));
+    o.AddPolicy("pin-create", ctx => RateLimitPartition.GetFixedWindowLimiter(
+        ctx.User.FindFirstValue(ClaimTypes.NameIdentifier) is string id ? "user:" + id : "ip:" + ClientIp(ctx),
+        _ => new FixedWindowRateLimiterOptions { PermitLimit = 30, Window = TimeSpan.FromMinutes(1) }));
     o.AddPolicy("login", ctx => PerIp(ctx, 10));
     o.AddPolicy("client", ctx => PerIp(ctx, 120));
     o.AddPolicy("webhook", ctx => PerIp(ctx, 5));
@@ -138,7 +151,7 @@ var siteFiles = new PhysicalFileProvider(Path.Combine(web, "site"));
 var panelFiles = new PhysicalFileProvider(Path.Combine(web, "panel"));
 var sharedFiles = new PhysicalFileProvider(Path.Combine(web, "shared"));
 
-app.UseForwardedHeaders();
+if (trustForwardedHeaders) app.UseForwardedHeaders();
 app.Use(async (ctx, next) =>
 {
     try { await next(); }
@@ -426,6 +439,14 @@ app.UseWhen(ctx => !IsPanel(ctx) &&
 {
     b.UseDefaultFiles(new DefaultFilesOptions { FileProvider = siteFiles });
     b.UseStaticFiles(new StaticFileOptions { FileProvider = siteFiles });
+});
+app.UseRouting();
+app.Use(async (ctx, next) =>
+{
+    if (ctx.GetEndpoint()?.Metadata.GetMetadata<MaxRequestBodySizeMetadata>() is { } limit &&
+        ctx.Features.Get<IHttpMaxRequestBodySizeFeature>() is { IsReadOnly: false } bodySize)
+        bodySize.MaxRequestBodySize = limit.MaxBytes;
+    await next();
 });
 app.UseRateLimiter();
 app.UseAuthorization();
@@ -773,6 +794,7 @@ object Embed(string title, string description, int color, IEnumerable<object> fi
 };
 
 const string ActivePin = "status IN ('waiting','downloaded','scanning') AND expires_at > $now";
+const string RequiredScannerConsentVersion = "2026-12-02-v1";
 
 static string? ShopierJsonText(JsonElement node, string name)
 {
@@ -865,10 +887,11 @@ app.MapPost("/api/shopier/webhook", (Func<HttpContext, Task<IResult>>)(async (Ht
                 email_hash=excluded.email_hash,
                 updated_at=excluded.updated_at
             WHERE shopier_orders.activated_at IS NULL
+              AND (shopier_orders.payment_status <> 'refunded' OR excluded.payment_status = 'refunded')
             """, new { order = orderId, product = distinctProducts[0], status = paymentStatus, email = emailHash, now });
         return Results.Ok(new { received = true });
     }
-})).RequireRateLimiting("shopier-webhook");
+})).RequireRateLimiting("shopier-webhook").WithMetadata(new MaxRequestBodySizeMetadata(512 * 1024));
 
 app.MapPost("/api/shopier/activate", (Func<ShopierActivationReq, HttpContext, ClaimsPrincipal, Task<IResult>>)(async (ShopierActivationReq req, HttpContext ctx, ClaimsPrincipal principal) =>
 {
@@ -945,7 +968,7 @@ app.MapPost("/api/shopier/activate", (Func<ShopierActivationReq, HttpContext, Cl
         Path = "/api/auth/discord"
     });
     return Results.Json(new { authorization_required = true, redirect_url = "/api/auth/discord" });
-})).RequireRateLimiting("shopier");
+})).RequireRateLimiting("shopier").WithMetadata(new MaxRequestBodySizeMetadata(16 * 1024));
 
 // ---------- auth ----------
 app.MapPost("/api/auth/login", () => Err(410, "discord_only"));
@@ -1301,8 +1324,10 @@ app.MapGet("/api/lookup", async (string? q, ClaimsPrincipal user) =>
     }
 
     var allRecent = db.Rows("""
-        SELECT p.id,p.pin,p.owner_id,p.label,p.player_discord_id,p.player_name,p.player_avatar,s.verdict,s.high,s.medium,s.low,s.machine,s.win_user,s.hwid,s.decision,s.received_at,s.report
+        SELECT p.id,p.pin,p.owner_id,p.label,p.player_discord_id,p.player_name,p.player_avatar,s.verdict,s.high,s.medium,s.low,s.machine,s.win_user,s.hwid,s.decision,s.received_at,s.report,
+               COALESCE(u.lookup_sharing_enabled,0) AS lookup_shared
         FROM pins p JOIN scans s ON s.pin_id=p.id
+        JOIN users u ON u.id=p.owner_id
         WHERE s.received_at >= $since365
         ORDER BY s.received_at DESC
         """, new { since365 });
@@ -1330,8 +1355,9 @@ app.MapGet("/api/lookup", async (string? q, ClaimsPrincipal user) =>
     foreach (var r in allRecent)
     {
         if (!MatchesTarget(r)) continue;
-        if (r["hwid"] is string hw && !string.IsNullOrWhiteSpace(hw)) matchedHwids.Add(hw);
         var ownerId = Convert.ToInt64(r["owner_id"]);
+        if (ownerId != c.TeamId && Convert.ToInt64(r["lookup_shared"] ?? 0) != 1) continue;
+        if (r["hwid"] is string hw && !string.IsNullOrWhiteSpace(hw)) matchedHwids.Add(hw);
         if (ownerId != c.TeamId) continue;
         var receivedAt = (r["received_at"] as string) ?? "";
         if (string.CompareOrdinal(receivedAt, since30) < 0) continue;
@@ -1366,6 +1392,7 @@ app.MapGet("/api/lookup", async (string? q, ClaimsPrincipal user) =>
     {
         var ownerId = Convert.ToInt64(r["owner_id"]);
         if (ownerId == c.TeamId) continue;
+        if (Convert.ToInt64(r["lookup_shared"] ?? 0) != 1) continue;
         var hwidMatch = r["hwid"] is string hw && !string.IsNullOrWhiteSpace(hw) && matchedHwids.Contains(hw);
         if (!MatchesTarget(r) && !hwidMatch) continue;
 
@@ -1384,7 +1411,11 @@ app.MapGet("/api/lookup", async (string? q, ClaimsPrincipal user) =>
     {
         foreach (var r in allRecent)
         {
-            if (r["hwid"] is not string hw || !matchedHwids.Contains(hw)) continue;
+            var ownerId = Convert.ToInt64(r["owner_id"]);
+            if (ownerId != c.TeamId && Convert.ToInt64(r["lookup_shared"] ?? 0) != 1) continue;
+            var directMatch = MatchesTarget(r);
+            var hasMatchingHwid = r["hwid"] is string hw && !string.IsNullOrWhiteSpace(hw) && matchedHwids.Contains(hw);
+            if (!directMatch && !hasMatchingHwid) continue;
             var label = (r["label"] as string) ?? "";
             var pDid = (r["player_discord_id"] as string) ?? "";
             if (Regex.IsMatch(pDid, @"^\d{15,22}$") && !string.Equals(pDid, target, StringComparison.Ordinal))
@@ -1419,7 +1450,7 @@ app.MapGet("/api/lookup", async (string? q, ClaimsPrincipal user) =>
         linked_discord = linkedDiscord.Take(20).ToArray(),
         linked_steam = linkedSteam.Take(20).ToArray()
     });
-}).RequireAuthorization();
+}).RequireAuthorization().RequireRateLimiting("lookup");
 
 app.MapGet("/api/notifications", (HttpContext ctx, ClaimsPrincipal user) =>
 {
@@ -1490,7 +1521,7 @@ app.MapPost("/api/pins", async (PinReq req, ClaimsPrincipal user, HttpContext ct
     if (!c.Unlimited)
         db.Exec("INSERT INTO credit_log(team_id,delta,reason,user_id,pin,created_at) VALUES($t,-1,'PIN oluşturuldu',$u,$p,$now)",
             new { t = c.TeamId, u = c.Id, p = pin, now = Db.Now() });
-    Audit(c, "pin.created", pin, $"{playerName} ({playerUser.Id})");
+    Audit(c, "pin.created", id.ToString(CultureInfo.InvariantCulture), "PIN oluşturuldu");
     return Results.Json(new
     {
         id,
@@ -1500,9 +1531,9 @@ app.MapPost("/api/pins", async (PinReq req, ClaimsPrincipal user, HttpContext ct
         player_name = playerName,
         player_avatar_url = playerAvatar
     });
-}).RequireAuthorization();
+}).RequireAuthorization().RequireRateLimiting("pin-create").WithMetadata(new MaxRequestBodySizeMetadata(4 * 1024));
 
-app.MapDelete("/api/pins/{id:long}", (long id, ClaimsPrincipal user) =>
+app.MapDelete("/api/pins/{id:long}", async (long id, ClaimsPrincipal user, HttpContext ctx) =>
 {
     var c = Ctx(user);
     if (!c.CanOperate) return Err(403, "Bu işlem için yetkin yok.");
@@ -1510,8 +1541,9 @@ app.MapDelete("/api/pins/{id:long}", (long id, ClaimsPrincipal user) =>
     if (p == null || (!c.IsSuper && (long)p["owner_id"]! != c.TeamId)) return Err(404, "Kayıt bulunamadı.");
     bool refund = Convert.ToInt64(p["charged"]) == 1 && Convert.ToInt64(p["refunded"]) == 0 && (string)p["status"]! == "waiting";
     db.Exec("DELETE FROM pins WHERE id=$id", new { id });
+    await db.FlushPendingReportDeletesAsync(ctx.RequestAborted);
     if (refund) Credit((long)p["owner_id"]!, 1, "Kullanılmamış PIN silindi (iade)", c.Id, (string)p["pin"]!);
-    Audit(c, "pin.deleted", (string)p["pin"]!, refund ? "refunded" : null);
+    Audit(c, "pin.deleted", id.ToString(CultureInfo.InvariantCulture), refund ? "refunded" : null);
     return Results.Json(new { refunded = refund });
 }).RequireAuthorization();
 
@@ -1573,6 +1605,7 @@ app.MapPost("/api/scans/{pinId:long}/decision", (long pinId, DecisionReq req, Cl
 app.MapGet("/api/team", (ClaimsPrincipal user) =>
 {
     var c = Ctx(user);
+    if (!c.CanManage) return Err(403, "Ekip üyelerini yalnızca hesap sahibi yönetebilir.");
     var members = db.Rows("""
         SELECT u.id,u.username,u.discord_id,u.discord_username,u.discord_avatar,u.team_role AS role,u.disabled,u.created_at,
                (SELECT COUNT(*) FROM pins p WHERE p.created_by=u.id) AS pin_count
@@ -1584,12 +1617,24 @@ app.MapGet("/api/team", (ClaimsPrincipal user) =>
         m["avatar_url"] = DiscordAvatarUrl(m["discord_id"], m["discord_avatar"]);
         m.Remove("discord_avatar");
     }
-    return Results.Json(new { can_manage = c.CanManage, max = TeamMaxMembers(c.TeamId), members });
+    var lookupSharing = db.Scalar("SELECT COALESCE(lookup_sharing_enabled,0) FROM users WHERE id=$team", new { team = c.TeamId });
+    return Results.Json(new { can_manage = c.CanManage, max = TeamMaxMembers(c.TeamId), lookup_sharing_enabled = Convert.ToInt64(lookupSharing ?? 0) == 1, members });
+}).RequireAuthorization();
+
+app.MapPost("/api/team/lookup-sharing", (LookupSharingReq req, ClaimsPrincipal user) =>
+{
+    var c = Ctx(user);
+    if (!c.CanManage) return Err(403, "Lookup paylaşımını yalnızca hesap sahibi değiştirebilir.");
+    var enabled = req.Enabled;
+    db.Exec("UPDATE users SET lookup_sharing_enabled=$enabled WHERE id=$team", new { enabled = enabled ? 1 : 0, team = c.TeamId });
+    Audit(c, "team.lookup_sharing.updated", c.TeamId.ToString(CultureInfo.InvariantCulture), enabled ? "enabled" : "disabled");
+    return Results.Json(new { lookup_sharing_enabled = enabled });
 }).RequireAuthorization();
 
 app.MapGet("/api/team/audit", (ClaimsPrincipal user) =>
 {
     var c = Ctx(user);
+    if (!c.CanManage) return Err(403, "İşlem kayıtlarını yalnızca hesap sahibi görüntüleyebilir.");
     return Results.Json(db.Rows("SELECT id,user_id,action,target,details,created_at FROM audit_log WHERE team_id=$team ORDER BY id DESC LIMIT 500", new { team = c.TeamId }));
 }).RequireAuthorization();
 
@@ -1608,7 +1653,7 @@ app.MapPost("/api/team/members", async (MemberReq req, ClaimsPrincipal user) =>
     var username = "discord_" + discordId;
     var id = db.Insert("INSERT INTO users(username,pass_hash,role,parent_id,team_role,discord_id,discord_username,discord_avatar,created_at) VALUES($u,$h,'admin',$t,$r,$d,$dn,$da,$now)",
         new { u = username, h = Passwords.Hash(Keys.Password()), t = c.TeamId, r = req.Role, d = discordId, dn = du?.DisplayName, da = du?.AvatarHash ?? du?.AvatarUrl, now = Db.Now() });
-    Audit(c, "team.member.created", discordId, req.Role);
+    Audit(c, "team.member.created", id.ToString(CultureInfo.InvariantCulture), req.Role);
     NotifyTeam(c.TeamId);
     return Results.Json(new { id });
 }).RequireAuthorization();
@@ -1772,6 +1817,7 @@ app.MapGet("/api/team/sessions", (HttpContext ctx, ClaimsPrincipal user) =>
 {
     ctx.Response.Headers.CacheControl = "no-store";
     var c = Ctx(user);
+    if (!c.CanManage) return Err(403, "Oturum ve abonelik bilgilerini yalnızca hesap sahibi görüntüleyebilir.");
     RefundExpired(c.TeamId);
     var credits = db.Scalar("SELECT credits FROM users WHERE id=$t", new { t = c.TeamId });
     var log = db.Rows("""
@@ -1877,12 +1923,14 @@ app.MapPost("/api/widget/lookup", (WidgetLookupReq req) =>
 {
     if (string.IsNullOrWhiteSpace(widgetToken)) return Err(503, "widget_unconfigured");
     var providedToken = (req.Token ?? "").Trim();
+    if (providedToken.Length > 256) return Err(401, "invalid_widget_token");
     var expected = SHA256.HashData(Encoding.UTF8.GetBytes(widgetToken));
     var actual = SHA256.HashData(Encoding.UTF8.GetBytes(providedToken));
     if (string.IsNullOrWhiteSpace(providedToken) || !CryptographicOperations.FixedTimeEquals(actual, expected))
         return Err(401, "invalid_widget_token");
 
     var query = (req.Query ?? "").Trim();
+    if (query.Length > 80) return Err(400, "discord_or_steam_required");
     var steam = Regex.Match(query, @"(?:steamcommunity\.com/profiles/)?(7656119\d{10})$", RegexOptions.IgnoreCase);
     var discord = Regex.IsMatch(query, @"^\d{15,22}$") ? query : null;
     var steamId = steam.Success ? steam.Groups[1].Value : null;
@@ -1914,7 +1962,7 @@ app.MapPost("/api/widget/lookup", (WidgetLookupReq req) =>
         last_scan_at = latest["received_at"] as string,
         scan_count = matches.Count
     });
-});
+}).RequireRateLimiting("widget").WithMetadata(new MaxRequestBodySizeMetadata(4 * 1024));
 
 app.MapPost("/api/download", (DownloadReq req, HttpContext ctx) =>
 {
@@ -1970,7 +2018,7 @@ app.MapPost("/api/download", (DownloadReq req, HttpContext ctx) =>
         if (bytes == null) return Err(503, "exe_missing");
     }
     return Results.File(bytes, "application/octet-stream", $"NoveraScanner_{pin}.exe");
-}).RequireRateLimiting("pin");
+}).RequireRateLimiting("pin").WithMetadata(new MaxRequestBodySizeMetadata(4 * 1024));
 
 // ---------- scanner client ----------
 Dictionary<string, object?>? PinByToken(HttpContext ctx)
@@ -1989,13 +2037,40 @@ app.MapPost("/api/client/hello", async (HttpContext ctx) =>
     catch { return Err(400, "bad_request"); }
     var consentAccepted = string.Equals(hello?["consentAccepted"]?.ToString(), "true", StringComparison.OrdinalIgnoreCase);
     var consentVersion = hello?["consentVersion"]?.ToString();
-    if (consentAccepted && !string.Equals(consentVersion, "2026-12-02-v1", StringComparison.Ordinal))
+    if (!consentAccepted) return Err(403, "consent_required");
+    if (!string.Equals(consentVersion, RequiredScannerConsentVersion, StringComparison.Ordinal))
         return Err(400, "consent_version_required");
     var st = EffectiveStatus(p);
-    if (st != "downloaded") return Err(410, st == "completed" ? "already_completed" : st == "scanning" ? "already_started" : "expired");
+    if (st == "completed") return Err(410, "already_completed");
+    if (st == "expired") return Err(410, "expired");
+    var existing = db.Row("SELECT id,scan_id,nonce,expires_at,consumed_at FROM scan_sessions WHERE pin_id=$id", new { id = p["id"] });
+    if (st == "scanning")
+    {
+        if (existing == null || existing["consumed_at"] != null ||
+            !DateTime.TryParse(existing["expires_at"] as string, out var priorExpiry) || priorExpiry <= DateTime.UtcNow)
+            return Err(410, "already_started");
+    }
+    else if (st != "downloaded") return Err(410, "expired");
+
     var now = Db.Now();
-    if (db.Exec("UPDATE pins SET status='scanning', started_at=$t, last_heartbeat=$t, aborted_notified=0, client_ip=$ip, progress=0, stage=NULL, consent_accepted_at=CASE WHEN $accepted=1 THEN COALESCE(consent_accepted_at,$t) ELSE consent_accepted_at END, consent_version=CASE WHEN $accepted=1 THEN $version ELSE consent_version END WHERE id=$id AND status='downloaded' AND expires_at>$now",
-        new { t = now, now, ip = ClientIp(ctx), id = p["id"], accepted = consentAccepted, version = consentVersion }) != 1) return Err(410, "already_started");
+    var sessionId = existing?["id"] as string ?? Keys.Token();
+    var scanId = existing?["scan_id"] as string ?? Keys.Token();
+    var nonce = existing?["nonce"] as string ?? Keys.Token();
+    var challengeExpires = existing?["expires_at"] as string ?? Db.Iso(DateTime.UtcNow.AddMinutes(60));
+    if (existing == null)
+    {
+        var created = db.Transaction((connection, transaction) =>
+        {
+            if (db.Exec(connection, transaction,
+                "UPDATE pins SET status='scanning',started_at=$t,last_heartbeat=$t,aborted_notified=0,client_ip=$ip,progress=0,stage=NULL,consent_accepted_at=COALESCE(consent_accepted_at,$t),consent_version=$version WHERE id=$id AND status='downloaded' AND expires_at>$now",
+                new { t = now, now, ip = ClientIp(ctx), id = p["id"], version = consentVersion }) != 1) return false;
+            db.Exec(connection, transaction,
+                "INSERT INTO scan_sessions(id,scan_id,pin_id,owner_id,nonce,created_at,expires_at) VALUES($sid,$scan,$pin,$owner,$nonce,$t,$expiry)",
+                new { sid = sessionId, scan = scanId, pin = p["id"], owner = p["owner_id"], nonce, t = now, expiry = challengeExpires });
+            return true;
+        });
+        if (!created) return Err(410, "already_started");
+    }
     var gaClientId = p["ga_client_id"] as string;
     if (string.IsNullOrWhiteSpace(gaClientId))
     {
@@ -2004,8 +2079,8 @@ app.MapPost("/api/client/hello", async (HttpContext ctx) =>
     }
     await analytics.TrackAsync("scanner_start", gaClientId, $"pin:{p["id"]}");
     var sigs = db.Rows("SELECT id,type,value,label,severity FROM signatures WHERE enabled=1 AND (owner_id IS NULL OR owner_id=$team)", new { team = p["owner_id"] });
-    return Results.Json(new { pin = p["pin"], signatures = sigs });
-}).RequireRateLimiting("client");
+    return Results.Json(new { pin = p["pin"], sessionId, scanId, nonce, expiresAt = challengeExpires, signatures = sigs });
+}).RequireRateLimiting("client").WithMetadata(new MaxRequestBodySizeMetadata(32 * 1024));
 
 app.MapPost("/api/client/progress", (ProgressReq req, HttpContext ctx) =>
 {
@@ -2017,21 +2092,22 @@ app.MapPost("/api/client/progress", (ProgressReq req, HttpContext ctx) =>
     if (db.Exec("UPDATE pins SET progress=$p, stage=$s, last_heartbeat=$now, aborted_notified=0 WHERE id=$id AND status='scanning' AND expires_at>$now",
         new { p = Math.Clamp(req.Percent, 0, 100), s = stage, now = Db.Now(), id = p["id"] }, mirrorToFirestore: false) != 1) return Err(410, "not_scanning");
     return Results.Ok();
-}).RequireRateLimiting("client");
+}).RequireRateLimiting("client").WithMetadata(new MaxRequestBodySizeMetadata(4 * 1024));
 
 app.MapPost("/api/client/report", async (HttpContext ctx) =>
 {
     var p = PinByToken(ctx);
     if (p == null) return Err(401, "invalid_token");
-    // A response can be lost after the report is committed. A retry for an
-    // already completed PIN is idempotent and must not be shown as expired.
     var status = EffectiveStatus(p);
-    if (status == "completed") return Results.Ok(new { already_received = true });
+    if (status == "completed") return Results.Conflict(new { error = "report_already_received" });
     if (status == "expired") return Err(410, "expired");
-    if (status is not ("scanning" or "downloaded")) return Err(410, "not_scanning");
-    var providedSignature = ctx.Request.Headers["X-Novera-Report-Signature"].ToString();
+    if (p["consent_accepted_at"] is not string acceptedAt || string.IsNullOrWhiteSpace(acceptedAt) ||
+        !string.Equals(p["consent_version"] as string, RequiredScannerConsentVersion, StringComparison.Ordinal))
+        return Err(403, "consent_required");
+    if (status != "scanning") return Err(410, "not_scanning");
+    var providedSignature = ctx.Request.Headers["X-Novera-Report-Proof"].ToString();
     var tokenText = p["token"] as string ?? "";
-    if (!Regex.IsMatch(providedSignature, "^[0-9a-fA-F]{64}$") || string.IsNullOrWhiteSpace(tokenText)) return Err(401, "invalid_report_signature");
+    if (!Regex.IsMatch(providedSignature, "^[0-9a-fA-F]{64}$") || string.IsNullOrWhiteSpace(tokenText)) return Err(401, "invalid_report_proof");
 
     const int maxReportBytes = 16 * 1024 * 1024;
     if (ctx.Request.ContentLength is long contentLength && contentLength > maxReportBytes) return Err(413, "report_too_large");
@@ -2044,19 +2120,29 @@ app.MapPost("/api/client/report", async (HttpContext ctx) =>
         reportBuffer.Write(chunk, 0, read);
     }
     var body = Encoding.UTF8.GetString(reportBuffer.ToArray());
-    using (var mac = new HMACSHA256(Encoding.UTF8.GetBytes(tokenText)))
-    {
-        var expected = Convert.ToHexString(mac.ComputeHash(Encoding.UTF8.GetBytes(body)));
-        if (!CryptographicOperations.FixedTimeEquals(Encoding.UTF8.GetBytes(expected), Encoding.UTF8.GetBytes(providedSignature.ToUpperInvariant()))) return Err(401, "invalid_report_signature");
-    }
     JsonNode? node;
     try { node = JsonNode.Parse(body, documentOptions: new JsonDocumentOptions { MaxDepth = 48 }); } catch { return Err(400, "bad_json"); }
     if (node is not JsonObject obj) return Err(400, "bad_json");
+    if (obj["scanSession"] is not JsonObject scanSession) return Err(401, "invalid_challenge");
+    var sessionId = scanSession["sessionId"]?.ToString() ?? "";
+    var scanId = scanSession["scanId"]?.ToString() ?? "";
+    var nonce = scanSession["nonce"]?.ToString() ?? "";
+    var session = db.Row("SELECT * FROM scan_sessions WHERE id=$id AND scan_id=$scan AND pin_id=$pin AND owner_id=$owner", new { id = sessionId, scan = scanId, pin = p["id"], owner = p["owner_id"] });
+    if (session == null || session["consumed_at"] != null || !string.Equals(session["nonce"] as string, nonce, StringComparison.Ordinal) ||
+        !DateTime.TryParse(session["expires_at"] as string, out var sessionExpiry) || sessionExpiry <= DateTime.UtcNow)
+        return Err(401, "invalid_or_expired_challenge");
+    var bodyHash = Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes(body))).ToLowerInvariant();
+    var proofText = $"NoveraScanner/1\n{sessionId}\n{scanId}\n{nonce}\n{bodyHash}";
+    using (var mac = new HMACSHA256(Encoding.UTF8.GetBytes(tokenText)))
+    {
+        var expected = Convert.ToHexString(mac.ComputeHash(Encoding.UTF8.GetBytes(proofText)));
+        if (!CryptographicOperations.FixedTimeEquals(Encoding.UTF8.GetBytes(expected), Encoding.UTF8.GetBytes(providedSignature.ToUpperInvariant()))) return Err(401, "invalid_report_proof");
+    }
     var screenshots = obj["screenCaptures"] as JsonArray;
     if (screenshots is { Count: > 1 }) return Err(400, "too_many_screenshots");
     if (screenshots is { Count: > 0 })
     {
-        if (p["consent_accepted_at"] is not string acceptedAt || string.IsNullOrWhiteSpace(acceptedAt))
+        if (p["consent_accepted_at"] is not string screenshotConsentAt || string.IsNullOrWhiteSpace(screenshotConsentAt))
             return Err(403, "consent_required");
         if (screenshots[0] is not JsonObject capture ||
             !string.Equals(capture["mimeType"]?.ToString(), "image/jpeg", StringComparison.Ordinal))
@@ -2102,13 +2188,17 @@ app.MapPost("/api/client/report", async (HttpContext ctx) =>
     var saved = db.Transaction((connection, transaction) =>
     {
         if (db.Exec(connection, transaction,
-            "UPDATE pins SET status='completed', started_at=COALESCE(started_at,$t), completed_at=$t, progress=100 WHERE id=$id AND status IN ('scanning','downloaded') AND expires_at>$now",
+            "UPDATE scan_sessions SET consumed_at=$t WHERE id=$sid AND scan_id=$scan AND pin_id=$pid AND consumed_at IS NULL AND expires_at>$now",
+            new { t = finishedAt, now = finishedAt, sid = sessionId, scan = scanId, pid = p["id"] }) != 1) return false;
+        if (db.Exec(connection, transaction,
+            "UPDATE pins SET status='completed', started_at=COALESCE(started_at,$t), completed_at=$t, progress=100 WHERE id=$id AND status='scanning' AND expires_at>$now",
             new { t = finishedAt, now = finishedAt, id = p["id"] }) != 1) return false;
+        obj.Remove("scanSession");
         db.Exec(connection, transaction, """
-        INSERT INTO scans(pin_id,received_at,verdict,high,medium,low,info,machine,win_user,hwid,duration_ms,report)
-        VALUES($pid,$t,$verdict,$high,$medium,$low,$info,$machine,$user,$hwid,$dur,$report)
+        INSERT INTO scans(pin_id,scan_session_id,scan_id,received_at,verdict,high,medium,low,info,machine,win_user,hwid,duration_ms,report)
+        VALUES($pid,$sid,$scan,$t,$verdict,$high,$medium,$low,$info,$machine,$user,$hwid,$dur,$report)
         """,
-        new { pid = p["id"], t = receivedAt, verdict, high, medium, low, info, machine = Str("machineName"), user = Str("userName"), hwid = Str("hwid"), dur, report = obj.ToJsonString() });
+        new { pid = p["id"], sid = sessionId, scan = scanId, t = receivedAt, verdict, high, medium, low, info, machine = Str("machineName"), user = Str("userName"), hwid = Str("hwid"), dur, report = obj.ToJsonString() });
         return true;
     });
     // The client may retry when the response was lost after the transaction
@@ -2116,8 +2206,8 @@ app.MapPost("/api/client/report", async (HttpContext ctx) =>
     if (!saved)
     {
         var alreadyCompleted = db.Scalar("SELECT COUNT(*) FROM scans WHERE pin_id=$id", new { id = p["id"] });
-        if (alreadyCompleted is long count && count > 0) return Results.Ok(new { already_received = true });
-        return Err(410, "report_already_received");
+        if (alreadyCompleted is long count && count > 0) return Results.Conflict(new { error = "report_already_received" });
+        return Err(410, "invalid_or_expired_challenge");
     }
 
     var completeClientId = p["ga_client_id"] as string;
@@ -2152,7 +2242,7 @@ app.MapPost("/api/client/report", async (HttpContext ctx) =>
         _ = Webhook(hook, Embed($"Tarama tamamlandı: {title}", "Raporu panelde aç.", color, fields, $"{panelUrl}/scan.html?id={p["id"]}"));
     }
     return Results.Ok(new { ok = true });
-}).RequireRateLimiting("client");
+}).RequireRateLimiting("client").WithMetadata(new MaxRequestBodySizeMetadata(16 * 1024 * 1024));
 
 // ---------- super admin ----------
 var super = app.MapGroup("/api/super").RequireAuthorization("super");
@@ -2244,13 +2334,14 @@ super.MapPost("/users/{id:long}", async (long id, UpdateUserReq req, ClaimsPrinc
     return Results.Ok();
 });
 
-super.MapDelete("/users/{id:long}", (long id, ClaimsPrincipal me) =>
+super.MapDelete("/users/{id:long}", async (long id, ClaimsPrincipal me, HttpContext ctx) =>
 {
     var u = db.Row("SELECT id,role,server_name,username FROM users WHERE id=$id AND parent_id IS NULL", new { id });
     if (u == null) return Err(404, "Sunucu bulunamadı.");
     if (id == me.Id() || (string?)u["role"] == "super") return Err(400, "Süper yönetici hesabı silinemez.");
     db.Exec("DELETE FROM users WHERE parent_id=$id", new { id });
     db.Exec("DELETE FROM users WHERE id=$id", new { id });
+    await db.FlushPendingReportDeletesAsync(ctx.RequestAborted);
     Audit(Ctx(me), "super.user.deleted", id.ToString(), (u["server_name"] as string) ?? (u["username"] as string));
     NotifyTeam(id);
     return Results.Ok();
@@ -2602,12 +2693,30 @@ async Task<(string? name, string? iconUrl, string? inviteUrl, string? error)> Re
 _ = Task.Run(async () =>
 {
     using var monitorTimer = new PeriodicTimer(TimeSpan.FromSeconds(15));
+    var nextRetentionRun = DateTime.MinValue;
     try
     {
         while (await monitorTimer.WaitForNextTickAsync(app.Lifetime.ApplicationStopping))
         {
             try { CheckAbortedScans(); }
             catch (Exception ex) { app.Logger.LogWarning(ex, "Yarıda kesilen tarama kontrolü başarısız."); }
+
+            if (DateTime.UtcNow < nextRetentionRun) continue;
+            try
+            {
+                var now = DateTime.UtcNow;
+                var removed = db.PurgeExpiredScanData(now.AddDays(-30));
+                var cloudReports = await db.FlushPendingReportDeletesAsync(app.Lifetime.ApplicationStopping);
+                if (removed > 0 || cloudReports > 0)
+                    app.Logger.LogInformation("30 günlük saklama süresi dolan kayıtlar temizlendi: {RemovedRows} satır, {CloudReports} bulut raporu.", removed, cloudReports);
+                nextRetentionRun = now.AddHours(24);
+            }
+            catch (OperationCanceledException) when (app.Lifetime.ApplicationStopping.IsCancellationRequested) { break; }
+            catch (Exception ex)
+            {
+                app.Logger.LogError(ex, "30 günlük tarama raporu temizliği başarısız; 5 dakika sonra yeniden denenecek.");
+                nextRetentionRun = DateTime.UtcNow.AddMinutes(5);
+            }
         }
     }
     catch (OperationCanceledException) { }
@@ -2626,6 +2735,7 @@ record MemberUpdateReq(string? Role, bool? Disabled);
 record BrandingReq(string? BrandName, string? BrandColor, string? ScanLang, string? WebhookUrl, string? Logo, bool RemoveLogo, string? BrandTag, string? Warning, string? PinTitle, string? PinDesc, string? PinButton, string? LoadTitle, string? ScanTitle, string? DoneTitle, string? DoneDesc, string? Background, bool RemoveBackground, double BgOpacity, int BgBlur);
 record CodeReq(string? Code);
 record ProgressReq(int Percent, string? Stage);
+record LookupSharingReq(bool Enabled);
 record CreateUserReq(string? DiscordId, string? ServerName, string? InviteUrl = null, int Credits = 0);
 record UpdateUserReq(bool? Disabled, int? AddCredits, string? DiscordId);
 record SubscriptionReq(int Days = 0, bool Unlimited = false, bool Revoke = false, string? Plan = null, int? MaxMembers = null);

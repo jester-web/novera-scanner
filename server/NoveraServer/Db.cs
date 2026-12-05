@@ -158,7 +158,7 @@ public sealed class Db
             lock (_backupGate)
             {
                 var snapshot = new Dictionary<string, object?>();
-                foreach (var table in new[] { "users", "pins", "scans", "signatures", "licenses", "codes", "plans", "settings", "credit_log", "audit_log", "notifications", "ga4_events", "shopier_orders" })
+                foreach (var table in new[] { "users", "pins", "scan_sessions", "scans", "scan_report_retention_queue", "signatures", "licenses", "codes", "plans", "settings", "credit_log", "audit_log", "notifications", "ga4_events", "shopier_orders" })
                     snapshot[table] = Rows($"SELECT * FROM {table}");
                 var json = JsonSerializer.Serialize(snapshot);
                 var temp = _backupPath + ".tmp";
@@ -205,6 +205,64 @@ public sealed class Db
         }
     }
 
+    public int PurgeExpiredScanData(DateTime cutoffUtc)
+    {
+        var cutoff = Iso(cutoffUtc);
+        var now = Now();
+        using var connection = Open();
+        using var transaction = connection.BeginTransaction();
+        var deletedScans = Exec(connection, transaction,
+            "DELETE FROM scans WHERE received_at <= $cutoff", new { cutoff });
+        var deletedPins = Exec(connection, transaction, """
+            DELETE FROM pins
+            WHERE created_at <= $cutoff AND expires_at <= $now
+              AND NOT EXISTS (SELECT 1 FROM scans WHERE scans.pin_id=pins.id)
+            """, new { cutoff, now });
+        transaction.Commit();
+        if (deletedScans > 0 || deletedPins > 0) WriteJsonBackup();
+        return deletedScans + deletedPins;
+    }
+
+    public async Task<int> FlushPendingReportDeletesAsync(CancellationToken cancellationToken = default)
+    {
+        var pinIds = Rows("SELECT pin_id FROM scan_report_retention_queue ORDER BY queued_at LIMIT 250")
+            .Select(row => Convert.ToInt64(row["pin_id"], CultureInfo.InvariantCulture)).ToArray();
+        if (pinIds.Length == 0) return 0;
+
+        var completed = new List<long>(pinIds.Length);
+        foreach (var pinId in pinIds)
+        {
+            cancellationToken.ThrowIfCancellationRequested();
+            if (_firestore == null)
+            {
+                completed.Add(pinId);
+                continue;
+            }
+
+            try
+            {
+                await _firestore.DeleteScanReportAsync(pinId, cancellationToken);
+                completed.Add(pinId);
+            }
+            catch (Exception ex) when (ex is not OperationCanceledException)
+            {
+                _firestore.Logger.LogError(ex, "Süresi dolan tarama raporu Firestore'dan silinemedi: {PinId}", pinId);
+            }
+        }
+
+        if (completed.Count == 0) return 0;
+        using (var connection = Open())
+        using (var transaction = connection.BeginTransaction())
+        {
+            foreach (var pinId in completed)
+                Exec(connection, transaction,
+                    "DELETE FROM scan_report_retention_queue WHERE pin_id=$id", new { id = pinId });
+            transaction.Commit();
+        }
+        WriteJsonBackup();
+        return completed.Count;
+    }
+
     private void RestoreFromFirestore()
     {
         if (_firestore == null) return;
@@ -215,7 +273,7 @@ public sealed class Db
             var payload = _firestore.LoadSnapshotAsync().GetAwaiter().GetResult();
             if (string.IsNullOrWhiteSpace(payload)) return;
             using var doc = JsonDocument.Parse(payload);
-            var order = new[] { "users", "plans", "settings", "signatures", "licenses", "codes", "pins", "credit_log", "audit_log", "scans", "notifications", "ga4_events", "shopier_orders" };
+            var order = new[] { "users", "plans", "settings", "signatures", "licenses", "codes", "pins", "scan_sessions", "credit_log", "audit_log", "scans", "scan_report_retention_queue", "notifications", "ga4_events", "shopier_orders" };
             using var c = Open();
             using var tx = c.BeginTransaction();
             foreach (var table in order)
@@ -321,6 +379,8 @@ public sealed class Db
             CREATE TABLE IF NOT EXISTS scans (
                 id INTEGER PRIMARY KEY AUTOINCREMENT,
                 pin_id INTEGER NOT NULL UNIQUE REFERENCES pins(id) ON DELETE CASCADE,
+                scan_session_id TEXT,
+                scan_id TEXT UNIQUE,
                 received_at TEXT NOT NULL,
                 verdict TEXT NOT NULL,
                 high INTEGER NOT NULL DEFAULT 0,
@@ -332,6 +392,26 @@ public sealed class Db
                 duration_ms INTEGER,
                 report TEXT NOT NULL
             );
+            CREATE TABLE IF NOT EXISTS scan_sessions (
+                id TEXT PRIMARY KEY,
+                scan_id TEXT NOT NULL UNIQUE,
+                pin_id INTEGER NOT NULL UNIQUE REFERENCES pins(id) ON DELETE CASCADE,
+                owner_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+                nonce TEXT NOT NULL,
+                created_at TEXT NOT NULL,
+                expires_at TEXT NOT NULL,
+                consumed_at TEXT
+            );
+            CREATE TABLE IF NOT EXISTS scan_report_retention_queue (
+                pin_id INTEGER PRIMARY KEY,
+                queued_at TEXT NOT NULL
+            );
+            CREATE TRIGGER IF NOT EXISTS trg_scans_queue_report_delete
+            AFTER DELETE ON scans
+            BEGIN
+                INSERT OR IGNORE INTO scan_report_retention_queue(pin_id, queued_at)
+                VALUES(OLD.pin_id, strftime('%Y-%m-%dT%H:%M:%fZ', 'now'));
+            END;
             CREATE TABLE IF NOT EXISTS signatures (
                 id INTEGER PRIMARY KEY AUTOINCREMENT,
                 type TEXT NOT NULL,
@@ -432,6 +512,7 @@ public sealed class Db
         // Columns added after the first version (idempotent migrations).
         EnsureColumn(c, "users", "parent_id", "INTEGER REFERENCES users(id) ON DELETE CASCADE");
         EnsureColumn(c, "users", "team_role", "TEXT");
+        EnsureColumn(c, "users", "lookup_sharing_enabled", "INTEGER NOT NULL DEFAULT 0");
         EnsureColumn(c, "users", "credits", "INTEGER NOT NULL DEFAULT 0");
         EnsureColumn(c, "users", "brand_name", "TEXT");
         EnsureColumn(c, "users", "brand_color", "TEXT");
@@ -478,6 +559,8 @@ public sealed class Db
         EnsureColumn(c, "ga4_events", "last_error", "TEXT");
         EnsureColumn(c, "ga4_events", "sent_at", "TEXT");
         EnsureColumn(c, "scans", "hwid", "TEXT");
+        EnsureColumn(c, "scans", "scan_session_id", "TEXT");
+        EnsureColumn(c, "scans", "scan_id", "TEXT");
         EnsureColumn(c, "scans", "decision", "TEXT");
         EnsureColumn(c, "scans", "decision_note", "TEXT");
         EnsureColumn(c, "scans", "decided_by", "TEXT");
@@ -485,7 +568,7 @@ public sealed class Db
         EnsureColumn(c, "signatures", "owner_id", "INTEGER REFERENCES users(id) ON DELETE CASCADE");
 
         using var idx = c.CreateCommand();
-        idx.CommandText = "CREATE INDEX IF NOT EXISTS ix_scans_hwid ON scans(hwid); CREATE INDEX IF NOT EXISTS ix_pins_owner ON pins(owner_id);";
+        idx.CommandText = "CREATE INDEX IF NOT EXISTS ix_scans_hwid ON scans(hwid); CREATE INDEX IF NOT EXISTS ix_scans_received ON scans(received_at); CREATE UNIQUE INDEX IF NOT EXISTS ix_scans_scan_id ON scans(scan_id) WHERE scan_id IS NOT NULL; CREATE INDEX IF NOT EXISTS ix_scan_sessions_expiry ON scan_sessions(expires_at); CREATE INDEX IF NOT EXISTS ix_pins_owner ON pins(owner_id); CREATE INDEX IF NOT EXISTS ix_pins_created ON pins(created_at);";
         idx.ExecuteNonQuery();
     }
 
