@@ -39,7 +39,7 @@ body:has(.hero) .nav {
   border-radius: 16px;
   width: min(1240px, calc(100% - 40px));
   margin: 10px auto 0;
-  background: rgba(13, 13, 19, .84);
+  background: rgba(11, 11, 16, .52);
   box-shadow: 0 16px 60px rgba(0, 0, 0, .24);
   backdrop-filter: blur(18px) saturate(140%);
 }
@@ -50,7 +50,7 @@ body:has(.hero) .nav .wrap {
   gap: 22px;
   padding: 0 18px;
 }
-body:has(.hero) .nav .brand { flex: none; gap: 8px; font-size: 16px; letter-spacing: -.025em; }
+body:has(.hero) .nav .brand { flex: none; gap: 8px; font-size: 17px; font-weight: 750; letter-spacing: -.025em; }
 body:has(.hero) .nav .brand img { width: 28px; height: 28px; }
 body:has(.hero) .nav-links {
   position: static;
@@ -60,12 +60,13 @@ body:has(.hero) .nav-links {
   gap: clamp(13px, 1.6vw, 23px);
   margin-inline: auto;
   color: #c1bfca;
-  font-size: 12px;
+  font-size: 13px;
+  font-weight: 650;
 }
 body:has(.hero) .nav-links a { transition: color .16s ease; }
 body:has(.hero) .nav-links a:hover { color: #fff; }
 body:has(.hero) .nav-actions { display: flex; align-items: center; gap: 8px; flex: none; }
-body:has(.hero) .nav .btn.small { width: auto; min-width: 76px; height: 36px; padding-inline: 13px; border-radius: 9px; font-size: 12px; }
+body:has(.hero) .nav .btn.small { width: auto; min-width: 76px; height: 36px; padding-inline: 13px; border-radius: 9px; font-size: 13px; font-weight: 650; }
 body:has(.hero) .nav .btn.primary {
   border-color: #806cff;
   background: linear-gradient(135deg, #8877ff, #705cf1);
@@ -73,7 +74,7 @@ body:has(.hero) .nav .btn.primary {
   box-shadow: 0 7px 22px rgba(112, 92, 241, .25);
 }
 body:has(.hero) .nav .btn.primary:hover { border-color: #9b8dff; background: #8877ff; }
-body:has(.hero) .lang-menu summary { min-width: 66px; height: 36px; border-color: var(--line-2); border-radius: 9px; color: #c9c7d1; }
+body:has(.hero) .lang-menu summary { min-width: 66px; height: 36px; border-color: var(--line-2); border-radius: 9px; color: #c9c7d1; font-size: 13px; font-weight: 650; }
 body:has(.hero) .lang-menu > div { z-index: 55; padding: 5px; border: 1px solid var(--line-2); border-radius: 10px; background: #17171f; box-shadow: 0 12px 32px #0008; }
 body:has(.hero) .lang-menu button { padding: 8px 10px; border: 0; border-radius: 7px; background: transparent; color: #d6d3df; text-align: left; cursor: pointer; }
 body:has(.hero) .lang-menu button:hover, body:has(.hero) .lang-menu button[aria-pressed="true"] { background: rgba(128, 108, 255, .16); color: #fff; }
@@ -458,10 +459,10 @@ body:has(.hero) .footer-bottom { width: min(1200px, calc(100% - 48px)); border-c
   body:has(.hero) .footer-bottom { width: calc(100% - 36px); }
   body:has(.hero) .nav { width: calc(100% - 24px); margin-top: 7px; border-radius: 13px; }
   body:has(.hero) .nav .wrap { height: 58px; padding: 0 11px; gap: 8px; }
-  body:has(.hero) .nav .brand { font-size: 14px; }
+  body:has(.hero) .nav .brand { font-size: 15px; }
   body:has(.hero) .nav .brand img { width: 25px; height: 25px; }
   body:has(.hero) .nav-actions { gap: 6px; }
-  body:has(.hero) .nav .btn.small { min-width: 0; height: 33px; padding-inline: 9px; font-size: 10px; }
+  body:has(.hero) .nav .btn.small { min-width: 0; height: 33px; padding-inline: 9px; font-size: 11px; font-weight: 650; }
   body:has(.hero) .lang-menu summary { min-width: 54px; height: 33px; gap: 4px; padding-inline: 7px; }
   body:has(.hero) .lang-menu summary svg { width: 14px; height: 14px; }
   body:has(.hero) .menu-toggle { width: 35px; height: 35px; }
@@ -685,7 +686,7 @@ body:has(.hero) .hero::after {
   mask-image: radial-gradient(ellipse 76% 83% at 50% 0%, #000 0%, transparent 100%);
 }
 body:has(.hero) .hero-watermark {
-  position: absolute; z-index: -1; top: 51%; left: 50%; width: min(72vw, 860px);
+  position: absolute; z-index: -1; top: 46%; left: 50%; width: min(72vw, 860px);
   transform: translate(-50%, -50%); opacity: .05; pointer-events: none; user-select: none;
 }
 body:has(.hero) .hero-watermark img { display: block; width: 100%; height: auto; filter: grayscale(1); }
@@ -721,7 +722,7 @@ body:has(.hero) .dashboard-sidebar-footer small { font-size: 7px; }
 
 @media (max-width: 760px) {
   body:has(.hero) .hero { padding: 54px 0 58px; }
-  body:has(.hero) .hero-watermark { top: 48%; width: min(92vw, 580px); opacity: .04; }
+  body:has(.hero) .hero-watermark { top: 43%; width: min(92vw, 580px); opacity: .04; }
   body:has(.hero) .hero .wrap { gap: 30px; }
   body:has(.hero) .hero-copy { max-width: 650px; }
   body:has(.hero) .hero h1 { max-width: 660px; font-size: clamp(39px, 9vw, 61px); }
@@ -755,17 +756,21 @@ body:has(.hero) .dashboard-sidebar-footer small { font-size: 7px; }
 /* Floating header and page-level sale pill */
 body:has(.hero) .nav {
   position: sticky; top: 12px; width: min(1560px, calc(100% - 64px)); max-width: none; margin: 12px auto 0; padding: 0;
-  border: 1px solid rgba(255, 255, 255, .13); border-radius: 999px; background: rgba(12, 12, 17, .82);
-  box-shadow: 0 12px 42px rgba(0, 0, 0, .32); backdrop-filter: blur(18px) saturate(140%);
+  border: 1px solid rgba(255, 255, 255, .11); border-radius: 999px; background: rgba(11, 11, 16, .48);
+  box-shadow: 0 8px 35px rgba(0, 0, 0, .18); backdrop-filter: blur(22px) saturate(150%);
   transition: background-color .2s ease, border-color .2s ease, box-shadow .2s ease;
 }
 body:has(.hero) .nav .wrap { width: min(1480px, calc(100% - 48px)); min-height: 66px; margin-inline: auto; }
 body:has(.hero) .sale-banner { position: relative; top: -18px; z-index: auto; margin: 0 auto; }
 body:has(.hero) .facts { margin-top: 48px; }
-body:has(.hero) .nav-legal { color: #c1bfca; font-size: 12px; }
+body:has(.hero) .nav-legal { color: #c1bfca; font-size: 13px; font-weight: 650; }
 body:has(.hero) .nav-legal summary { padding: 5px 0; }
 body:has(.hero) .nav-legal > div { z-index: 60; }
 body:has(.hero) .nav-legal summary:focus-visible { outline: 2px solid #a99cff; outline-offset: 3px; }
+
+@media (max-width: 420px) {
+  body:has(.hero) .nav .btn.small { font-size: 10px; }
+}
 
 @media (max-width: 1120px) {
   body:has(.hero) .nav { width: calc(100% - 40px); margin-top: 10px; border-radius: 999px; }
